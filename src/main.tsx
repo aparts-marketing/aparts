@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import Dexie from "dexie";
 import {
   Package,
   ReceiptText,
@@ -21,16 +20,14 @@ import {
   type Product,
   type Sale,
 } from "./model";
+import { getApartsDb } from "./data/apartsDb";
 import Inventory from "./Inventory";
 import { Billing, History, Receipt } from "./Billing";
 import { Details, ProductForm } from "./Product";
 import { Dialog } from "./ui";
 
-const db = new Dexie("aparts-prototype");
-db.version(1).stores({ demo: "id" });
-const table = db.table<{ id: string; revision: number; data: Store }, string>(
-  "demo",
-);
+const db = getApartsDb();
+const table = db.demo;
 let revision = 0;
 let queue = Promise.resolve();
 function persist(data: Store) {

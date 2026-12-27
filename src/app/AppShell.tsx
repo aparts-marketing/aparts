@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { GlobalProductSearch } from "../inventory";
+import { ProductFormHeader } from "../products/ProductFormHeader";
+import {
+  NavigationGuardProvider,
+  useNavigationGuard,
+} from "./NavigationGuardContext";
 import {
   AppLayout,
   DesktopSidebarNav,
@@ -48,11 +53,21 @@ export interface AppShellProps {
  * and history-backed overlays (so Android/browser Back closes overlays first
  * without unmounting underlying pages, billing drafts, or unfinished forms).
  */
-export function AppShell({ syncState, onSyncNow }: AppShellProps) {
+export function AppShell(props: AppShellProps) {
+  return (
+    <NavigationGuardProvider>
+      <AppShellInner {...props} />
+    </NavigationGuardProvider>
+  );
+}
+
+function AppShellInner({ syncState, onSyncNow }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationGuard = useNavigationGuard();
   const pathname = normalizePathname(location.pathname);
   const routeMeta = getRouteMeta(pathname);
+  const isAddProductRoute = pathname === "/inventory/new";
 
   // Unique per-mount session token prevents stale overlays after hard reload.
   const sessionIdRef = useRef<string>(
@@ -159,12 +174,19 @@ export function AppShell({ syncState, onSyncNow }: AppShellProps) {
   function navigateIfChanged(targetPath: string, nextState?: object) {
     const normalizedTarget = normalizePathname(targetPath);
     if (normalizedTarget === pathname && !activeOverlay) return;
-    saveCurrentScrollPosition(pathname);
-    navigate(normalizedTarget, {
-      state: nextState,
-      // Avoid duplicate history entries when replacing an open overlay or same path.
-      replace: normalizedTarget === pathname,
-    });
+    const go = () => {
+      saveCurrentScrollPosition(pathname);
+      navigate(normalizedTarget, {
+        state: nextState,
+        // Avoid duplicate history entries when replacing an open overlay or same path.
+        replace: normalizedTarget === pathname,
+      });
+    };
+    if (navigationGuard) {
+      navigationGuard.requestNavigation(go);
+      return;
+    }
+    go();
   }
 
   function handleSelectPrimary(tab: NavItemId) {
@@ -183,6 +205,11 @@ export function AppShell({ syncState, onSyncNow }: AppShellProps) {
     navigateIfChanged("/");
   }
 
+  function handleFormBack() {
+    if (navigationGuard?.triggerBack()) return;
+    navigate("/inventory", { replace: true });
+  }
+
   return (
     <>
       <AppLayout
@@ -190,6 +217,17 @@ export function AppShell({ syncState, onSyncNow }: AppShellProps) {
         onLogoClick={handleLogoClick}
         sidebarCollapsed={sidebarCollapsed}
         onToggleSidebarCollapse={() => setSidebarCollapsed((c) => !c)}
+        showBottomNav={!isAddProductRoute}
+        flushContent={isAddProductRoute}
+        customHeader={
+          isAddProductRoute ? (
+            <ProductFormHeader
+              title={headerTitle}
+              onBack={handleFormBack}
+              onOpenSearch={() => openOverlay("search")}
+            />
+          ) : undefined
+        }
         headerActions={
           <HeaderActions
             syncState={syncState}
@@ -221,9 +259,13 @@ export function AppShell({ syncState, onSyncNow }: AppShellProps) {
           />
         }
       >
-        <PageContainer maxWidth="xl">
+        {isAddProductRoute ? (
           <Outlet />
-        </PageContainer>
+        ) : (
+          <PageContainer maxWidth="xl">
+            <Outlet />
+          </PageContainer>
+        )}
       </AppLayout>
 
       {/* History-backed mutually-exclusive overlays (underlying route stays mounted!) */}

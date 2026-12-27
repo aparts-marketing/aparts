@@ -1,15 +1,14 @@
 import { useCallback, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigationGuard } from "../app/NavigationGuardContext";
 import {
   getProductPhotos,
   ProductImageViewer,
   useProductImageViewer,
 } from "../image-viewer";
+import { useProductCatalog } from "../data";
 import { GlobalSearchOverlay } from "./GlobalSearchOverlay";
-import {
-  sampleInventoryProducts,
-  type InventoryProduct,
-} from "./inventoryData";
+import type { InventoryProduct } from "./inventoryData";
 import { ProductQuickPreview } from "./ProductQuickPreview";
 
 interface GlobalPreviewHistoryState {
@@ -38,10 +37,13 @@ export function GlobalProductSearch({
   query,
   onQueryChange,
   onCloseSearch,
-  products = sampleInventoryProducts,
+  products: providedProducts,
 }: GlobalProductSearchProps) {
+  const { products: catalogProducts } = useProductCatalog();
+  const products = providedProducts ?? catalogProducts;
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationGuard = useNavigationGuard();
   const sessionIdRef = useRef<string>(
     Math.random().toString(36).slice(2) + Date.now().toString(36),
   );
@@ -125,17 +127,28 @@ export function GlobalProductSearch({
 
   const handleViewDetails = useCallback(
     (product: InventoryProduct) => {
-      navigate(`/inventory/${encodeURIComponent(product.sku)}`);
+      const go = () =>
+        navigate(`/inventory/${encodeURIComponent(product.sku)}`);
+      if (navigationGuard) {
+        navigationGuard.requestNavigation(go);
+        return;
+      }
+      go();
     },
-    [navigate],
+    [navigate, navigationGuard],
   );
 
   const handleViewAllResults = useCallback(
     (submittedQuery: string) => {
       const encoded = encodeURIComponent(submittedQuery);
-      navigate(`/inventory?q=${encoded}`);
+      const go = () => navigate(`/inventory?q=${encoded}`);
+      if (navigationGuard) {
+        navigationGuard.requestNavigation(go);
+        return;
+      }
+      go();
     },
-    [navigate],
+    [navigate, navigationGuard],
   );
 
   return (
@@ -167,6 +180,7 @@ export function GlobalProductSearch({
         initialIndex={viewerInitialIndex}
         onClose={closeViewer}
         returnFocusTo={viewerTriggerRef.current}
+        revokeBlobUrlsOnUnmount={false}
       />
     </>
   );

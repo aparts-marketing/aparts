@@ -1,29 +1,38 @@
 import { ArrowLeft } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Card, StatusBadge } from "../design-system/components";
+import { ProductRepositoryError, useProductCatalog } from "../data";
+import { Button, Card, StatusBadge } from "../design-system/components";
 import { findSampleProductBySku, ProductThumbnail } from "../home";
 import {
   getProductPhotos,
   ProductImageViewer,
   useProductImageViewer,
 } from "../image-viewer";
-import { findInventoryProductBySku } from "../inventory/inventoryData";
 import { ProductStockBadge } from "../inventory/ProductStockBadge";
 import { StockInformationSheet } from "../inventory/StockInformationSheet";
 import { useStockInfoSheet } from "../inventory/useStockInfoSheet";
+import { OpeningStockSheet } from "../products/OpeningStockSheet";
+import { isStockAlreadyConfigured } from "../products/stockTrackingLogic";
 import { hasInternalHistory } from "./routes";
 
 /**
- * Temporary product details placeholder route (/inventory/:sku).
- * Never exposes purchase prices or supplier costs and provides no stock editing.
+ * Product details route (/inventory/:sku).
+ * Never exposes purchase prices or supplier costs.
+ * Allows configuring Opening Stock later for persisted products still "Stock not set".
  */
 export function ProductDetailPlaceholderPage() {
   const { sku = "" } = useParams();
   const navigate = useNavigate();
   const decodedSku = decodeURIComponent(sku);
-  const product =
-    findInventoryProductBySku(decodedSku) ?? findSampleProductBySku(decodedSku);
+  const { findProductBySku, recordOpeningStock } = useProductCatalog();
+
+  const catalogProduct = findProductBySku(decodedSku);
+  const product = catalogProduct ?? findSampleProductBySku(decodedSku);
+
+  const [openingOpen, setOpeningOpen] = useState(false);
+  const [openingSaving, setOpeningSaving] = useState(false);
+  const [openingError, setOpeningError] = useState<string | null>(null);
 
   const {
     openSku: viewerSku,
@@ -42,6 +51,12 @@ export function ProductDetailPlaceholderPage() {
   const viewerPhotos = useMemo(
     () => (product ? getProductPhotos(product) : []),
     [product],
+  );
+
+  const canSetOpeningStock = Boolean(
+    catalogProduct?.isPersistedLocal &&
+    catalogProduct.id &&
+    !isStockAlreadyConfigured(catalogProduct.stock),
   );
 
   function handleBack() {
@@ -80,7 +95,7 @@ export function ProductDetailPlaceholderPage() {
             <ProductThumbnail
               photo={product.photo}
               alt={product.name}
-              size={64}
+              size={80}
             />
           </button>
         ) : (
@@ -97,6 +112,18 @@ export function ProductDetailPlaceholderPage() {
           <span className="ds-numeric text-[13px] font-medium text-fg-muted">
             SKU: {product?.sku ?? decodedSku}
           </span>
+          {catalogProduct && (
+            <span className="text-[12px] text-fg-secondary">
+              {[
+                catalogProduct.category,
+                catalogProduct.subcategory,
+                catalogProduct.brand,
+                catalogProduct.modelNumber,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -106,15 +133,69 @@ export function ProductDetailPlaceholderPage() {
               onClick={(_p, el) => openStockInfo(product.sku, el)}
             />
           )}
-          <StatusBadge variant="info" dot>
-            Coming soon
-          </StatusBadge>
+          {!catalogProduct?.isPersistedLocal && (
+            <StatusBadge variant="info" dot>
+              Coming soon
+            </StatusBadge>
+          )}
         </div>
 
-        <p className="max-w-sm text-[14px] leading-5 text-fg-secondary">
-          Full product details and stock management will be implemented in an
-          upcoming phase.
-        </p>
+        {canSetOpeningStock && catalogProduct && (
+          <Button
+            type="button"
+            variant="primary"
+            data-testid="detail-set-opening-stock"
+            onClick={() => {
+              setOpeningError(null);
+              setOpeningOpen(true);
+            }}
+            className="mt-1 min-h-touch"
+          >
+            Set Opening Stock
+          </Button>
+        )}
+
+        {catalogProduct?.isPersistedLocal && (
+          <div className="mt-2 flex w-full max-w-md flex-col gap-1.5 rounded-lg border border-edge-subtle bg-surface-subtle p-3 text-left text-[12px] text-fg-secondary">
+            {catalogProduct.capacity && (
+              <p>
+                <strong className="text-fg-primary">Capacity:</strong>{" "}
+                {catalogProduct.capacity}
+              </p>
+            )}
+            {catalogProduct.size && (
+              <p>
+                <strong className="text-fg-primary">Size:</strong>{" "}
+                {catalogProduct.size}
+              </p>
+            )}
+            {catalogProduct.material && (
+              <p>
+                <strong className="text-fg-primary">Material:</strong>{" "}
+                {catalogProduct.material}
+              </p>
+            )}
+            {catalogProduct.compatibleModels &&
+              (typeof catalogProduct.compatibleModels === "string"
+                ? catalogProduct.compatibleModels.trim().length > 0
+                : catalogProduct.compatibleModels.length > 0) && (
+                <p>
+                  <strong className="text-fg-primary">Compatible:</strong>{" "}
+                  {typeof catalogProduct.compatibleModels === "string"
+                    ? catalogProduct.compatibleModels
+                    : catalogProduct.compatibleModels.join(", ")}
+                </p>
+              )}
+            <p className="text-fg-muted">Saved on this device.</p>
+          </div>
+        )}
+
+        {!catalogProduct?.isPersistedLocal && (
+          <p className="max-w-sm text-[14px] leading-5 text-fg-secondary">
+            Full product details and stock management will be implemented in an
+            upcoming phase.
+          </p>
+        )}
       </Card>
 
       {product && (
@@ -127,12 +208,46 @@ export function ProductDetailPlaceholderPage() {
             initialIndex={viewerInitialIndex}
             onClose={closeViewer}
             returnFocusTo={viewerTriggerRef.current}
+            revokeBlobUrlsOnUnmount={false}
           />
           <StockInformationSheet
             product={stockSheetSku ? product : null}
             onClose={closeStockInfo}
           />
         </>
+      )}
+
+      {catalogProduct && (
+        <OpeningStockSheet
+          open={openingOpen}
+          product={catalogProduct}
+          saving={openingSaving}
+          errorMessage={openingError}
+          onCancel={() => setOpeningOpen(false)}
+          onSave={async (payload) => {
+            if (!catalogProduct.id) return;
+            setOpeningSaving(true);
+            setOpeningError(null);
+            try {
+              await recordOpeningStock({
+                operationId: payload.operationId,
+                productId: catalogProduct.id,
+                countedQty: payload.countedQty,
+                manualLevel: payload.manualLevel,
+                openingDate: payload.openingDate,
+              });
+              setOpeningOpen(false);
+            } catch (err) {
+              setOpeningError(
+                err instanceof ProductRepositoryError
+                  ? err.userMessage
+                  : "Unable to save opening stock. Please try again.",
+              );
+            } finally {
+              setOpeningSaving(false);
+            }
+          }}
+        />
       )}
     </div>
   );

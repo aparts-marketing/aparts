@@ -2,9 +2,9 @@ import { ArrowRight, CheckCircle2, Package } from "lucide-react";
 import { memo, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { saveCurrentScrollPosition } from "../app/useScrollRestoration";
+import { useProductCatalog } from "../data";
 import { HomeSection } from "./HomeSection";
 import { LowStockAlertsSkeleton } from "./HomeSkeletons";
-import { sampleStockProducts } from "./lowStockSampleData";
 import { SectionErrorState } from "./SectionErrorState";
 import { StockAlertRow } from "./StockAlertRow";
 import {
@@ -16,7 +16,7 @@ import {
 const MAX_HOME_ROWS = 4;
 
 export interface LowStockAlertsProps {
-  /** Optional product dataset; defaults to isolated preview sample inventory. */
+  /** Optional product dataset override; defaults to unified live catalog. */
   products?: readonly StockAlertProduct[];
   /** Override max visible rows (defaults to 4 on Home Screen). */
   maxVisible?: number;
@@ -46,9 +46,10 @@ export const LowStockAlerts = memo(function LowStockAlerts({
   className,
 }: LowStockAlertsProps) {
   const navigate = useNavigate();
+  const { products: catalogProducts } = useProductCatalog();
 
   const hasExplicitProducts = products !== undefined;
-  const sourceProducts = products ?? sampleStockProducts;
+  const sourceProducts = products ?? catalogProducts;
 
   const summary = useMemo(
     () =>

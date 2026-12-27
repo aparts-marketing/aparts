@@ -1,5 +1,77 @@
 # മാറ്റങ്ങൾ
 
+## Phase 07.5 · സ്റ്റോക്ക് ട്രാക്കിങ്, അന്തിമ വാലിഡേഷൻ & സമ്പൂർണ്ണ പ്രാദേശിക സേവ് (Stock Tracking & Save Workflow)
+
+- **ഏകീകൃത Dexie v2 ഡാറ്റാബേസ് & അറ്റോമിക് സേവ് (`src/data/`):**
+  - `apartsDb.ts` (`aparts-prototype` v1 `demo` സ്റ്റോർ സംരക്ഷിച്ച് നോൺ-ഡിസ്ട്രക്റ്റീവ് v2 മൈഗ്രേഷൻ: `catalogProducts`, `productPhotos` Blob-കൾ, ഉടമ-മാത്ര `productCosts`, `priceHistory`, `stockMovements`, `productSubmissions`). `src/main.tsx`-ഉം ഇതേ `getApartsDb()` പങ്കിടുന്നു.
+  - `productRepository.ts` (`saveNewProductAtomic` — പ്രോസസ്സ് ചെയ്ത Blob-കൾ ഇടപാടിന് മുമ്പ് പൂർത്തിയാക്കി ഒറ്റ `"rw"` ഇടപാടിൽ സേവ്; `submissionId` idempotency, ആക്ടീവ് + ആർക്കൈവ് + സീഡ് + legacy `demo` ഡ്യൂപ്ലിക്കേറ്റ് & SKU കൂട്ടിയിടി സുരക്ഷ, ഇനീഷ്യൽ `priceHistory` എൻട്രികൾ; `recordOpeningStockAtomic` — വേറിട്ട `"Opening Stock"` ഇടപാടും `operationId` idempotency-യും ഇരട്ട ഓപ്പണിങ് സ്റ്റോക്ക് തടയലും).
+  - `ProductCatalogContext.tsx` — `InventoryPage`, `GlobalProductSearch`, `ProductDetailPlaceholderPage`, `LowStockAlerts`, `AddProductPage` എന്നിവയ്ക്ക് ഏകീകൃത ലൈവ് കാറ്റലോഗും managed Blob URL കാഷും `BroadcastChannel` ക്രോസ്-ടാബ് അപ്‌ഡേറ്റും. `ProductImageViewer` കാൾ-സൈറ്റുകളിൽ `revokeBlobUrlsOnUnmount={false}` ചേർത്തു. `getProductPhotos` യഥാർഥ `galleryPhotos`-ന് മുൻഗണന നൽകുന്നു.
+- **ഭാഗം A, D, E — UI ഘടകങ്ങൾ (`src/products/`):**
+  - `stockTrackingLogic.ts`, `useProductStockTracking.ts`, `ProductStockTrackingSection.tsx` (`Counted Stock` റേഡിയോ കാർഡ് + `Low Stock Alert Level` `pcs`, ഡീഫോൾട്ട് `5`, `0` സാധുതം; `Manual Stock` റേഡിയോ കാർഡ് + ന്യൂമറിക് പരിധിയില്ലാതെ ലെവൽ വിശദീകരണം; പൊരുത്തപ്പെടാത്ത ഫീൽഡുകൾ ഒരുമിച്ച് സൂക്ഷിക്കില്ല; ഓപ്പണിങ് സ്റ്റോക്ക് എല്ലായ്‌പ്പോഴും `"Stock not set"`).
+  - `ProductFormActions.tsx` (`Save & Add Another`, `"Saving Product..."` ലോഡർ/ലോക്ക്), `ProductAddedSuccessSheet.tsx` (`"Product Added Successfully"`, `"Saved on this device."`, `"Stock not set"`, `Set Opening Stock` / `View Product` / `Skip for Now`), `OpeningStockSheet.tsx` (കൗണ്ടഡ് `Opening Quantity` `pcs` `0` സാധുതം / മാനുവൽ `High`..`Out of Stock` നിർബന്ധിത തിരഞ്ഞെടുപ്പ്, തീയതി).
+  - `ProductDetailPlaceholderPage.tsx` — സേവ് ചെയ്ത ഉൽപ്പന്നങ്ങൾക്കായി `Set Opening Stock` ആക്ഷനും (`Stock not set` ആയിരിക്കുമ്പോൾ മാത്രം) വിവര പ്രദർശനവും.
+- **പരിശോധനകൾ & ബിൽഡ്:**
+  - `npm test`: **`134/134`** വിജയിച്ചു (`32` സ്യൂട്ടുകൾ, `tests/phase075-save-stock.test.ts` ഉൾപ്പെടെ).
+  - `npm run build`: വിജയിച്ചു (`dist/assets/main-CH4xfPg-.js`: **`492.11 kB`** raw / **`126.27 kB`** gzip).
+  - Playwright: `phase075-save-stock.spec.ts` **`5/5`**, `add-product.spec.ts` **`5/5`**, `product-photos.spec.ts`, `duplicate-detection.spec.ts`, `product-pricing-specs.spec.ts`, `inventory.spec.ts`, `sorting-global-search.spec.ts` വിജയിച്ചു (യഥാർഥ IndexedDB പെർസിസ്റ്റൻസ്, Blob റീലോഡ്, `v1 → v2` (`native 20`) നോൺ-ഡിസ്ട്രക്റ്റീവ് മൈഗ്രേഷൻ, കോംപാറ്റിബിൾ മോഡൽ തിരച്ചിൽ, വാങ്ങൽ വില ചോരാത്ത ലിസ്റ്റിങ്, `320px` `0px` ഓവർഫ്ലോ).
+
+## Phase 07.4 · ഉൽപ്പന്ന വിലകളും ഡൈനാമിക് സവിശേഷതകളും (Pricing & Dynamic Specifications)
+
+- **ഭാഗം A — ഐച്ഛിക ഉൽപ്പന്ന വിലകൾ (`src/products/`):**
+  - `productPricing.ts`, `useProductPricing.ts`, `CurrencyInput.tsx`, `ProductPricingSection.tsx` (കൊളാപ്സിബിൾ `Pricing · Optional`, മൊബൈൽ 1-കോളം / ഡെസ്‌ക്ടോപ്പ് 3-കോളം — നോൺ-ഓണർ 2-കോളം).
+  - **പൈസ അടിസ്ഥാനമാക്കിയ വാലിഡേഷൻ:** സ്ട്രിങ്-സ്പ്ലിറ്റ് പൂർണ്ണസംഖ്യ പൈസ ഗണിതം (`MAX_PRICE_PAISE = 9,999,999,999`, `validMoney` അനുസൃതം). ശൂന്യമായ വില `null` ആക്കുന്നു (`0` ആക്കില്ല), `0`/`0.00` സാധുതം, നെഗറ്റീവ്/`>2` ദശാംശങ്ങൾ/കറൻസി ചിഹ്നങ്ങൾ/അക്ഷരങ്ങൾ തടയുന്നു.
+  - **ഉടമ-മാത്ര വാങ്ങൽ വില & മുന്നറിയിപ്പുകൾ:** `Purchase Price` `owner` റോളിന് മാത്രം. വാങ്ങൽ വില അറിയാമെങ്കിൽ മാത്രം അതിൽ താഴെയുള്ള വിൽപ്പന വിലകൾക്ക് നോൺ-ബ്ലോക്കിങ് മുന്നറിയിപ്പ് (`"Wholesale/Retail price is below the purchase price."`). കൊളാപ്സ് ചെയ്ത ചുരുക്കം `usePriceVisibility()` പാലിക്കുന്നു; വാങ്ങൽ വില ഒരിക്കലും കാണിക്കില്ല. വിൽപ്പന വിലകൾ സ്വയമേ കണക്കാക്കില്ല.
+- **ഭാഗം B & D — ഡൈനാമിക് സവിശേഷതകളും കസ്റ്റം ഫീൽഡുകളും:**
+  - `CategoryAttributeConfig.ts` (`DEFAULT_ATTRIBUTE_DEFINITIONS`: `pressure-cooker`, `gas-stove`, `washing-machine`, `refrigerator`, `others` — `text`, `number`, `decimal`, `dropdown`, `multiselect`, `boolean`, `measurement`, `archived` പിന്തുണ).
+  - `useProductAttributes.ts`, `SearchableOptionField.tsx` (താൽക്കാലിക കസ്റ്റം ഓപ്ഷനുകളും കേസ്/സ്പേസ് ഡ്യൂപ്ലിക്കേറ്റ് തടയലും, `__apartsSelectionSheet` ഹിസ്റ്ററി പിന്തുണ), `BrandSelector.tsx`, `MaterialSelector.tsx`, `ProductModelField.tsx` (സാങ്കേതിക കോഡുകൾ അതേപടി സംരക്ഷിക്കുന്നു), `MeasurementInput.tsx` (ദശാംശങ്ങളും `1/2`, `3/4`, `1/4` ഭിന്നസംഖ്യകളും), `DynamicAttributeField.tsx`, `DynamicAttributeRenderer.tsx`, `ProductSpecificationsSection.tsx`.
+  - **കാറ്റഗറി മാറ്റ സുരക്ഷ:** `CategoryChangeConfirmDialog.tsx` (`"Changing the category may remove some product specifications."`, ബാധിക്കപ്പെടുന്ന ഫീൽഡുകൾ പട്ടികപ്പെടുത്തുന്നു; `Keep Current Category` / `Change Category`, shared `Brand`/`Model Number`/`Compatible Models` നിലനിർത്തുന്നു).
+- **ഭാഗം C — `Compatible Models` & സെർച്ച് സംയോജന തയ്യാറെടുപ്പ്:**
+  - `CompatibleModelsSection.tsx`, `CompatibleModelEditor.tsx` (ഒന്നിലധികം അപ്ലയൻസ് ബ്രാൻഡ്+മോഡൽ ജോഡികൾ ചേർക്കാനും തിരുത്താനും നീക്കം ചെയ്യാനും; ഡ്യൂപ്ലിക്കേറ്റ് ജോഡി തടയൽ). `buildFilterableSpecificationsPayload()` `ProductSearchEngine`/`ProductFilterEngine` കീകളുമായി പൊരുത്തപ്പെടുന്നു (ഒരു ഉൽപ്പന്നം ഒരിക്കൽ മാത്രം തിരച്ചിൽ ഫലത്തിൽ വരുന്നു).
+- **സംയോജനവും പരിശോധനകളും:** `ProductForm.tsx`, `AddProductPage.tsx`, `src/products/index.ts` പുതുക്കി (`pricing.isDirty || attributes.isDirty` അൺസേവ്ഡ്-ചേഞ്ച് സംരക്ഷണത്തിലും `Discard Changes` റീസെറ്റിലും ചേർത്തു; `Save Product` Phase 07.5 വരെ ഡിസേബിൾഡ്). `tests/product-pricing-specs.test.ts` (`13` പുതിയ യൂണിറ്റ് ടെസ്റ്റുകൾ; `npm test` ആകെ **`129/129`**), `tests/product-pricing-specs.spec.ts` (`5` പുതിയ Playwright ടെസ്റ്റുകൾ; 4 സ്യൂട്ടുകളിൽ **`15/15`** വിജയിച്ചു). `npm run build` വിജയിച്ചു (`dist/assets/main-B5Jpz4sl.js`: `446K` raw / `117,036` bytes gzip).
+
+## Phase 07.3 · ഡ്യൂപ്ലിക്കേറ്റ് ഉൽപ്പന്ന പരിശോധനയും സമാന ഉൽപ്പന്ന നിർദ്ദേശങ്ങളും (Duplicate Detection & Similar Suggestions)
+
+- **പുതിയ ലോജിക് & UI ഘടകങ്ങൾ (`src/products/`):**
+  - `DuplicateProductDetector.ts` (`normalizeProductNameKey`, `O(1)` `Map` ഇൻഡക്സ് — ആക്ടീവ്, ആർക്കൈവ് ചെയ്തവ, ഓഫ്‌ലൈൻ അൺസിങ്ക് ചെയ്തവ ഉൾപ്പെടുന്നു; ദശാംശങ്ങൾ `1.5L`, ഭിന്നസംഖ്യകൾ `1/2` vs `3/4`, `5L` vs `15L`, `110V` vs `220V`, `500W` vs `550W`, `6mm` vs `16mm` എന്നിവ സംരക്ഷിക്കുന്നു).
+  - `SimilarProductEngine.ts` (കൺസർവേറ്റീവ് റാങ്കിങ്: spelling typo, same core with different measurements/voltage, brand & type / reordered keywords, partial matches; വ്യാജ AI കോൺഫിഡൻസ് ശതമാനങ്ങളില്ല; `fuzzyProductSearch.ts` പുനരുപയോഗം).
+  - `ProductNameValidator.ts` (`validateProductNameAuthoritative` — Phase 07.5 സേവ് സമയത്തെ നിർണായക റീ-ചെക്കിങ്ങിന് തയ്യാറാണ്), `useProductNameValidation.ts` (തൽക്ഷണ `O(1)` കൃത്യമായ ഡ്യൂപ്ലിക്കേറ്റ് + `120ms` ഡീബൗൺസ് ചെയ്ത സമാന തിരച്ചിൽ).
+  - UI: `DuplicateProductWarning` (`"A product with this name already exists."` / `"An archived product already uses this name."` + `Archived` ബാഡ്ജ്, `Continue Anyway` ഇല്ല), `SimilarProductsPanel` (`Similar Products Found (N)`, പരമാവധി `3` ഇനങ്ങൾ, `Continue as New Product`, `View all similar products`), `SimilarProductRow`, `SimilarProductsSheet`, `ProductPhotoComparison` (വിലകളില്ലാത്ത ഫോട്ടോ താരതമ്യവും `ProductImageViewer` സൂമും), `EditExistingProductDialog` (ഫോം നഷ്ടപ്പെടാതിരിക്കാൻ സ്ഥിരീകരണം).
+- **പുനരുപയോഗം:** `ProductQuickPreview.tsx`-ൽ `showViewDetailsButton?: boolean` ചേർത്ത് Add Product-ലെ റീഡ്-ഒൺലി പ്രിവ്യൂവിനായി പുനരുപയോഗിച്ചു. `useProductForm.ts` കേന്ദ്രീകൃത `DuplicateProductDetector` ഉപയോഗിക്കുന്ന വിധം പുതുക്കി.
+- **പ്രകടനം (`5,000` സാമ്പിൾ ഉൽപ്പന്നങ്ങൾ, Node.js):** ഇൻഡക്സ് നിർമ്മാണം **`123.4 ms`**, കൃത്യമായ ഡ്യൂപ്ലിക്കേറ്റ് പരിശോധന **`0.036 ms`**, ഫസി സമാന തിരച്ചിൽ **`34.1 ms`** (`167` പൊരുത്തങ്ങൾ, UI-ൽ ആദ്യം `3`).
+- **പരിശോധനകൾ:** `tests/duplicate-detection.test.ts` (`7/7`; `npm test` ആകെ `116/116`), `tests/duplicate-detection.spec.ts` (`3/3`).
+
+## Phase 07.2 · ക്യാമറ, ഗാലറി, ഒന്നിലധികം ഫോട്ടോകൾ & ഇമേജ് കംപ്രഷൻ (Product Photos)
+
+- **പുതിയ ഫോട്ടോ പ്രോസസ്സിങ്ങും മാനേജ്മെന്റ് ഘടകങ്ങളും (`src/products/`):**
+  - `photoTypes.ts`, `photoLogic.ts` (DOM-രഹിത വാലിഡേഷൻ/അളവ്/റൊട്ടേഷൻ/ക്രോപ്പ്/മെയിൻ ഫോട്ടോ നിയമങ്ങൾ), `ImageCompressionService.ts`, `ThumbnailGenerator.ts`, `useProductPhotos.ts`.
+  - UI: `ProductPhotoSection`, `CameraCaptureButton` (`accept="image/*" capture="environment"`), `GalleryPicker` (മൾട്ടി-സെലക്ട് & നീക്കംചെയ്ത ഫയൽ വീണ്ടും തിരഞ്ഞെടുക്കൽ), `ProductPhotoGallery`, `ProductPhotoThumbnail` (ഓവർലാപ്പില്ലാത്ത `96×76` പ്രിവ്യൂ + `44px` `Options` ബട്ടൺ), `MainPhotoBadge`, `PhotoActionSheet` (`View Photo`, `Set as Main Photo`, `Replace Photo`, `Rotate Left/Right`, `Crop Photo`, `Remove Photo`), `PhotoCropEditor` (`Free` & `Square`, ഡ്രാഗ്/റീസൈസ്/റീസെറ്റ്), `PhotoProcessingIndicator`, `RemoveLastPhotoDialog`.
+- **പ്രധാന ഗുണങ്ങൾ:**
+  - **പ്രാദേശിക ഓഫ്‌ലൈൻ കംപ്രഷൻ & തംബ്നെയിൽ:** WebP (JPEG ഫാൾബാക്ക്), മെയിൻ പരമാവധി `1600px` (ഗുണനിലവാരം `0.80 → 0.62`, ചെറിയ ചിത്രങ്ങൾ അപ്‌സ്കെയിൽ ചെയ്യാതെ), വേറിട്ട `320px` തംബ്നെയിൽ, EXIF ഓറിയന്റേഷൻ സംരക്ഷണം + ക്യാൻവാസ് റീ-എൻകോഡ് വഴി EXIF/GPS മെറ്റാഡാറ്റ നീക്കം.
+  - **സീക്വൻഷ്യൽ ക്യൂ & മെമ്മറി സുരക്ഷ:** താഴ്ന്ന ശേഷിയുള്ള Android ഫോണുകളിൽ 1 സമയം 1 ചിത്രം മാത്രം ഡീകോഡ് ചെയ്യുന്നു, `bitmap.close()`, `canvas.width = 0`, `URL.revokeObjectURL`. `SHA-256` ഫിംഗർപ്രിന്റ് വഴി ഒരേ ഫോട്ടോ വീണ്ടും ചേർക്കുന്നത് തടയുന്നു (`"This photo has already been added."`).
+  - **വാലിഡേഷനും സുരക്ഷയും:** മാജിക്-ബൈറ്റ് പരിശോധന + യഥാർഥ ഡീകോഡിങ് (`SVG`/കറപ്റ്റഡ്/വ്യാജ `.jpg` തടയുന്നു; HEIC ബ്രൗസർ സപ്പോർട്ടുണ്ടെങ്കിൽ മാത്രം). പരാജയപ്പെട്ട ചിത്രങ്ങൾക്ക് `Retry` / `Remove`.
+  - **പുനരുപയോഗം:** `ProductImageViewer.tsx`-ൽ `revokeBlobUrlsOnUnmount?: boolean` (ഡീഫോൾട്ട് `true`) ചേർത്ത് Add Product ഫോട്ടോ വ്യൂവർ ആയി അതേ Phase 05.4 വ്യൂവർ തന്നെ പുനരുപയോഗിച്ചു (`revokeBlobUrlsOnUnmount={false}`).
+  - **ബഗ് പരിഹാരങ്ങൾ:** തംബ്നെയിലിലെ `Options` ബട്ടൺ ഓവർലാപ്പും പ്രിവ്യൂവിലെ `"View"` പിൽ മെറ്റാ ബാർ ഓവർലാപ്പും നീക്കി; `PhotoActionSheet` നീക്കം ചെയ്യൽ `history` ടൈമിങ്ങും `useUnsavedChangesGuard`-ലെ `ignoringGuardPopRef` റീസെറ്റും പരിഹരിച്ചു.
+- **യഥാർഥ Chrome അളവുകൾ (സിന്തറ്റിക് ഫിക്ഷണൽ സാമ്പിളുകൾ):**
+  - `2800×2100` JPEG (`230.8 KB`) → `1600×1200` · **`24 KB` (89% ചെറുത്)**
+  - `1500×2000` JPEG (`111.6 KB`) → `1200×1600` · **`21 KB` (82% ചെറുത്)**
+  - `480×480` WebP (`13.1 KB`) → `480×480` · **`9 KB` (30% ചെറുത്)**
+  - `900×900` Transparent PNG (`37.8 KB`) → `900×900` · **`9 KB` (75% ചെറുത്)**
+  - `320px` WebP തംബ്നെയിലുകൾ: **`4.8 KB – 5.5 KB`**.
+- **പരിശോധനകൾ:** `tests/product-photos.test.ts` (യൂണിറ്റ്), `tests/product-photos.spec.ts` (Playwright).
+
+## Phase 07.1 · ഉൽപ്പന്നം ചേർക്കൽ: അടിസ്ഥാന ഫോം (Add Product: Basic Product Form)
+
+- **പുതിയ `src/products/` മൊഡ്യൂൾ (`/inventory/new`):**
+  - `AddProductPage`, `ProductForm`, `ProductFormHeader`, `ProductNameField`, `ProductSKUDisplay`, `CategorySelector`, `SubcategorySelector`, `SearchableSelectionSheet`, `ProductFormSection`, `ProductFormActions`, `DiscardChangesDialog`, `useProductForm`, `useUnsavedChangesGuard`, `productFormTypes.ts`, `skuGenerator.ts`, `categoryData.ts`.
+  - എല്ലാ എൻട്രി പോയിന്റുകളും (`Inventory → Add Product`, `Home → Quick Actions → Add Product`, `Empty Inventory → Add Product`, `Search No Results → Add Product`) ഒരേ `/inventory/new` പേജിലേക്ക് ബന്ധിപ്പിച്ചു. `/prototype.html` പ്രോട്ടോടൈപ്പും `/dev/*` പ്രിവ്യൂകളും സംരക്ഷിച്ചു.
+  - **നിർബന്ധിത നിയമങ്ങൾ:** ഉൽപ്പന്നത്തിന്റെ പേരും കുറഞ്ഞത് ഒരു സാധുവായ ഫോട്ടോയും മാത്രമേ നിർബന്ധമാകൂ. Category, Subcategory, വിലകൾ, സവിശേഷതകൾ, ഓപ്പണിങ് സ്റ്റോക്ക് എന്നിവയെല്ലാം ഐച്ഛികം. ഫോട്ടോ ഇല്ലാത്ത ഡ്രാഫ്റ്റുകൾ `localStorage`/IndexedDB-യിൽ സംഭരിക്കുന്നില്ല; ഫോട്ടോ അപ്‌ലോഡും സേവ് ഫ്ലോയും പൂർത്തിയാകുന്നതുവരെ (Phase 07.2–07.5) `Save Product` വ്യക്തമായ വിശദീകരണത്തോടെ ഡിസേബിൾ ചെയ്തിട്ടുണ്ട്.
+  - **ഹെഡറും ലേഔട്ടും:** `AppLayout`-ൽ `customHeader` & `flushContent` ചേർത്ത് `/inventory/new`-ൽ ഇരട്ട ഹെഡർ ഒഴിവാക്കി (`ArrowLeft` + `Add Product` + ഒരൊറ്റ ഗ്ലോബൽ സെർച്ച് ബട്ടൺ). മൊബൈൽ താഴത്തെ നാവിഗേഷൻ മറച്ചുവച്ചു; ഡെസ്‌ക്ടോപ്പ് സൈഡ്ബാർ നിലനിർത്തി.
+  - **ഓട്ടോമാറ്റിക് SKU:** `skuGenerator.ts` (`products.length` മാത്രം ഉപയോഗിക്കുന്നില്ല, ആർക്കൈവ് ചെയ്ത SKU വീണ്ടും ഉപയോഗിക്കുന്നില്ല, സാമ്പിൾ കാറ്റലോഗിലെ `AP-1009` ഗ്യാപ്പ് പരിഗണിച്ച് അടുത്ത സുരക്ഷിത ഫോർമാറ്റ് `AP-1017`). ഫോം തുറന്ന് റദ്ദാക്കുമ്പോൾ SKU നഷ്ടപ്പെടാതിരിക്കാൻ `"Assigned on save"` കാണിക്കുന്നു.
+  - **ഡൈനാമിക് കാറ്റഗറി & സബ്‌കാറ്റഗറി:** തിരയാനാവുന്ന മൊബൈൽ ബോട്ടം ഷീറ്റ് (`SearchableSelectionSheet`), സ്ഥിരമായ ഐഡികൾ, ആർക്കൈവ് ചെയ്തവ ഒഴിവാക്കൽ, ഡ്യൂപ്ലിക്കേറ്റ് പ്രതിരോധം. മാതൃ കാറ്റഗറി തിരഞ്ഞെടുക്കും വരെ സബ്‌കാറ്റഗറി ഡിസേബിൾ; മാതൃ കാറ്റഗറി മാറ്റുമ്പോൾ പൊരുത്തപ്പെടാത്ത സബ്‌കാറ്റഗറി സ്വയമേ മായ്ക്കുന്നു; സബ്‌കാറ്റഗറികളില്ലാത്ത `Others`-ന് `"No subcategories available."`.
+  - **സേവ് ചെയ്യാത്ത മാറ്റങ്ങളുടെ സുരക്ഷ:** `src/app/NavigationGuardContext.tsx` & `useUnsavedChangesGuard.ts` (BrowserRouter അനുയോജ്യം) — Header Back, Cancel, Android/Browser Back, ഡെസ്‌ക്ടോപ്പ് സൈഡ്ബാർ, ഗ്ലോബൽ സെർച്ചിലെ നാവിഗേഷൻ എന്നിവ സംരക്ഷിക്കുന്നു. കാറ്റഗറി ഷീറ്റ്/ഗ്ലോബൽ സെർച്ച് തുറന്ന് Back അമർത്തുമ്പോൾ അവ ആദ്യം അടയുന്നു; ഡാറ്റ സുരക്ഷിതമായി നിലനിൽക്കുന്നു.
+  - **വിഭാഗങ്ങളുടെ നില:** `A. Product Photos` (Phase 07.2 പ്ലേസ്ഹോൾഡർ), `B. Product Name` (നടപ്പാക്കി), `C. Automatic SKU` (നടപ്പാക്കി), `D. Category` (നടപ്പാക്കി), `E. Subcategory` (നടപ്പാക്കി), `F. Pricing` (Phase 07.3 കൊളാപ്സിബിൾ), `G. Product Specifications` (Phase 07.4 കൊളാപ്സിബിൾ), `H. Stock Tracking` (Phase 07.5 കൊളാപ്സിബിൾ), `I. Form Actions` (Cancel + ഡിസേബിൾ ചെയ്ത `Save Product`).
+- **പരിശോധനകൾ:** `tests/add-product.test.ts` (യൂണിറ്റ്), `tests/add-product.spec.ts` (Playwright, `320px`–`1440px` ഓവർഫ്ലോ ഇല്ലാതെ).
+
 ## Phase 06.5 · തിരച്ചിലും ഫിൽറ്ററുകളും അന്തിമ പരിശോധന (Search & Filters Final Testing)
 
 - **കണ്ടെത്തി പരിഹരിച്ച ബഗുകൾ:**

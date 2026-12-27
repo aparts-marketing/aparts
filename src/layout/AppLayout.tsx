@@ -25,6 +25,10 @@ export interface AppLayoutProps {
   bottomNavContent?: ReactNode;
   /** Whether the bottom navigation container is rendered below 1024px. */
   showBottomNav?: boolean;
+  /** Optional custom sticky header replacing AppHeader (prevents duplicate headers on form routes). */
+  customHeader?: ReactNode;
+  /** Removes outer bottom padding when a screen provides its own full-bleed sticky action bar. */
+  flushContent?: boolean;
   className?: string;
 }
 
@@ -45,6 +49,8 @@ export function AppLayout({
   sidebarFooter,
   bottomNavContent,
   showBottomNav = true,
+  customHeader,
+  flushContent = false,
   className,
 }: AppLayoutProps) {
   return (
@@ -66,13 +72,20 @@ export function AppLayout({
       </DesktopSidebar>
 
       <div className="flex min-h-[100dvh] min-w-0 flex-1 flex-col">
-        <AppHeader
-          title={headerTitle}
-          onLogoClick={onLogoClick}
-          actions={headerActions}
-        />
+        {customHeader ?? (
+          <AppHeader
+            title={headerTitle}
+            onLogoClick={onLogoClick}
+            actions={headerActions}
+          />
+        )}
 
-        <MainContent hasBottomNav={showBottomNav}>{children}</MainContent>
+        <MainContent
+          hasBottomNav={showBottomNav}
+          className={flushContent ? "!pb-0 flex flex-col" : undefined}
+        >
+          {children}
+        </MainContent>
       </div>
 
       {showBottomNav && <BottomNavigation>{bottomNavContent}</BottomNavigation>}

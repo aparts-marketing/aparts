@@ -18,12 +18,12 @@ import {
 } from "../home/stockAlerts";
 import { ActiveFilterChips } from "./ActiveFilterChips";
 import { CategoryChips } from "./CategoryChips";
+import { useProductCatalog } from "../data";
 import {
   getActiveInventoryProducts,
   getCategoryCounts,
   getToolbarLabel,
   INVENTORY_CATEGORIES,
-  sampleInventoryProducts,
   type InventoryCategory,
   type InventoryProduct,
 } from "./inventoryData";
@@ -65,7 +65,7 @@ import type { VirtualListScrollHandle } from "./VirtualProductList";
 const sortCollator = new Intl.Collator("en");
 
 export interface InventoryPageProps {
-  /** Optional product catalog; defaults to isolated preview sample data. */
+  /** Optional product catalog override; defaults to unified IndexedDB + sample catalog. */
   products?: readonly InventoryProduct[];
   /** Optional virtualization override (used strictly by dev performance benchmarks). */
   forceVirtual?: boolean;
@@ -85,9 +85,11 @@ export interface InventoryPageProps {
  * - Preserves incoming ?filter=stock-alerts from Home Low Stock Alerts
  */
 export function InventoryPage({
-  products = sampleInventoryProducts,
+  products: providedProducts,
   forceVirtual,
 }: InventoryPageProps) {
+  const { products: catalogProducts } = useProductCatalog();
+  const products = providedProducts ?? catalogProducts;
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -666,6 +668,7 @@ export function InventoryPage({
         initialIndex={viewerInitialIndex}
         onClose={closeViewer}
         returnFocusTo={viewerTriggerRef.current}
+        revokeBlobUrlsOnUnmount={false}
       />
 
       {/* Read-only Stock Information bottom sheet (Phase 05.6) */}

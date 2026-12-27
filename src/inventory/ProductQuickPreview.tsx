@@ -15,10 +15,13 @@ export interface ProductQuickPreviewProps {
   ) => void;
   onViewDetails: (product: InventoryProduct) => void;
   onClose: () => void;
+  /** When false, hides the route-leaving View Details button (used inside Add Product). */
+  showViewDetailsButton?: boolean;
 }
 
 /**
- * Read-only Product Quick Preview sheet opened from Global Search (Phase 06.4).
+ * Read-only Product Quick Preview sheet opened from Global Search (Phase 06.4)
+ * and reused in Add Product duplicate/similar inspection (Phase 07.3).
  *
  * - Larger tappable photograph opens the existing full-screen ProductImageViewer
  * - Displays name, SKU, category, stock status, and permitted selling prices
@@ -30,6 +33,7 @@ export function ProductQuickPreview({
   onOpenImagePreview,
   onViewDetails,
   onClose,
+  showViewDetailsButton = true,
 }: ProductQuickPreviewProps) {
   if (!open || !product) return null;
   const stock = formatProductStockStatus(product);
@@ -106,16 +110,18 @@ export function ProductQuickPreview({
           >
             Close
           </Button>
-          <Button
-            variant="primary"
-            fullWidth
-            data-testid="quick-preview-view-details"
-            leadingIcon={<Eye aria-hidden="true" />}
-            onClick={() => onViewDetails(product)}
-            className="sm:w-auto"
-          >
-            View Details
-          </Button>
+          {showViewDetailsButton && (
+            <Button
+              variant="primary"
+              fullWidth
+              data-testid="quick-preview-view-details"
+              leadingIcon={<Eye aria-hidden="true" />}
+              onClick={() => onViewDetails(product)}
+              className="sm:w-auto"
+            >
+              View Details
+            </Button>
+          )}
         </div>
       </div>
     </BottomSheet>

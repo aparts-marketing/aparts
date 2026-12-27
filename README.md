@@ -25,7 +25,8 @@ npm run dev
 
 - `/` — Phase 04.1–04.6 ഹോം സ്ക്രീൻ (IST ആശംസ, `Quick Actions`, പങ്കിട്ട പ്രൈവസി ടോഗിളുള്ള `Today's Summary`, `Low Stock Alerts`, `Recent Transactions`, സ്കെലിറ്റണുകൾ & പിശക് അതിരുകൾ) & React Router ആപ്പ് ഷെൽ (23 റൂട്ടുകൾ + `/inventory/:sku` + 404; Cloudflare Pages-ന് `public/_redirects`).
 - `/inventory` — Phase 05.1–06.5 ഇൻവെന്ററി പേജ് (സ്മാർട്ട് & ഫസി തിരച്ചിൽ, `"Did you mean"`, സമീപകാല തിരച്ചിലുകൾ, ഡാറ്റാ-അധിഷ്ഠിത വിപുലമായ ഫിൽറ്ററുകൾ, സോർട്ടിങ്, ഗ്ലോബൽ പ്രൊഡക്ട് സെർച്ച്, ലിസ്റ്റ് & ഗ്രിഡ് കാർഡുകൾ, ഫുൾ-സ്ക്രീൻ ചിത്ര പ്രിവ്യൂ, വില ദൃശ്യത, ഏകീകൃത സ്റ്റോക്ക് നില & ഷീറ്റ്, ക്വിക്ക് ആക്ഷനുകൾ, സ്ഥിരമായ വ്യൂ സ്വിച്ചിങ്, `48+` വെർച്വലൈസേഷൻ — [പ്രകടന റിപ്പോർട്ട്](docs/PERFORMANCE.md)).
-- `/prototype.html` — പഴയ Dexie ഇൻവെന്ററി/ബില്ലിങ് പ്രോട്ടോടൈപ്പ് (സംരക്ഷിച്ചിരിക്കുന്നു).
+- `/inventory/new` — Phase 07.1–07.5 സമ്പൂർണ്ണ Add Product വർക്ക്‌ഫ്ലോ (ക്യാമറ/ഗാലറി, പ്രാദേശിക WebP/JPEG കംപ്രഷൻ + `320px` തംബ്നെയിൽ, തത്സമയ ഡ്യൂപ്ലിക്കേറ്റ് തടയലും സമാന നിർദ്ദേശങ്ങളും, ഐച്ഛിക വിലകളും ഡൈനാമിക് സവിശേഷതകളും `Compatible Models`-ഉം, `Counted`/`Manual` സ്റ്റോക്ക് ട്രാക്കിങ്, അറ്റോമിക് IndexedDB `aparts-prototype` v2 സേവ്, `Save & Add Another`, വേറിട്ട `Set Opening Stock` ഫ്ലോ).
+- `/prototype.html` — പഴയ Dexie ഇൻവെന്ററി/ബില്ലിങ് പ്രോട്ടോടൈപ്പ് (സംരക്ഷിച്ചിരിക്കുന്നു; `aparts-prototype` v2-ഉമായി നോൺ-ഡിസ്ട്രക്റ്റീവ് പങ്കിടൽ).
 - ഡെവലപ്മെന്റ്-മാത്രമായ പ്രിവ്യൂ റൂട്ടുകൾ (`npm run dev`-ൽ മാത്രം): `/dev/design-system`, `/dev/logo-concepts`, `/dev/logo-final`, `/dev/branding`, `/dev/inventory-perf`.
 - സ്റ്റാൻഡ്‌അലോൺ റഫറൻസ് HTML പേജുകൾ: `/design-system.html`, `/logo-concepts.html`, `/logo-final.html`, `/branding.html`, `/layout.html`.
 

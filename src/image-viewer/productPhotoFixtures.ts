@@ -133,15 +133,21 @@ export interface ProductPhotoSource {
   sku: string;
   name: string;
   photo: number | string | null;
+  galleryPhotos?: readonly ProductPhotoItem[];
 }
 
 /**
  * Resolves preview photos for a product without mutating or duplicating
  * underlying saved inventory records.
+ * Prefers real persisted Blob-backed `galleryPhotos` when present.
  */
 export function getProductPhotos(
   product: ProductPhotoSource,
 ): ProductPhotoItem[] {
+  if (product.galleryPhotos && product.galleryPhotos.length > 0) {
+    return product.galleryPhotos.map((item) => ({ ...item }));
+  }
+
   const sample = SAMPLE_GALLERIES_BY_SKU[product.sku.toUpperCase()];
   if (sample) {
     return sample.map((item) => ({ ...item }));

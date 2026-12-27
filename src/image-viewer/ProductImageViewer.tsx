@@ -22,6 +22,11 @@ export interface ProductImageViewerProps {
   onClose: () => void;
   /** Optional ref or callback returning the trigger element to restore focus on close. */
   returnFocusTo?: HTMLElement | null;
+  /**
+   * When false, the caller (e.g. useProductPhotos inside Add Product) owns
+   * blob: object URL lifecycles and prevents premature revocation on close.
+   */
+  revokeBlobUrlsOnUnmount?: boolean;
 }
 
 /**
@@ -43,6 +48,7 @@ export function ProductImageViewer({
   initialIndex = 0,
   onClose,
   returnFocusTo,
+  revokeBlobUrlsOnUnmount = true,
 }: ProductImageViewerProps) {
   const safeInitial =
     photos.length > 0
@@ -72,8 +78,9 @@ export function ProductImageViewer({
     setTransform(IDENTITY_TRANSFORM);
   }, [activeIndex]);
 
-  // Release temporary blob: object URLs when photo lists change or unmount.
+  // Release temporary blob: object URLs when owned by the viewer.
   useEffect(() => {
+    if (!revokeBlobUrlsOnUnmount) return;
     const activePhotos = photos;
     return () => {
       for (const item of activePhotos) {
@@ -85,7 +92,7 @@ export function ProductImageViewer({
         }
       }
     };
-  }, [photos]);
+  }, [photos, revokeBlobUrlsOnUnmount]);
 
   // Lock background scroll & manage focus entry/restoration.
   useEffect(() => {

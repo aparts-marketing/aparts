@@ -26,6 +26,8 @@ export type InventoryCategory = (typeof INVENTORY_CATEGORIES)[number];
  * Intentionally excludes purchase prices and supplier costs.
  */
 export interface InventoryProduct extends StockAlertProduct, SearchableProduct {
+  /** Stable internal UUID for persisted IndexedDB products. */
+  id?: string;
   category: Exclude<InventoryCategory, "All">;
   /** Retail selling price in integer paise; null when not set. Never default to 0. */
   retailPricePaise: number | null;
@@ -33,6 +35,16 @@ export interface InventoryProduct extends StockAlertProduct, SearchableProduct {
   wholesalePricePaise: number | null;
   /** Optional future data-driven custom technical attributes (never mandatory). */
   customAttributes?: Readonly<Record<string, string | readonly string[]>>;
+  /** Optional persisted gallery photos (main + additional ordered Blob URLs). */
+  galleryPhotos?: readonly {
+    id: string;
+    src: string | number;
+    thumbnailSrc?: string | number;
+    alt: string;
+    label?: string;
+  }[];
+  /** True when backed by IndexedDB catalogProducts on this device. */
+  isPersistedLocal?: boolean;
   /** Optional real creation timestamp (never invented on sample records). */
   createdAt?: string | number | null;
   /** Optional real modification timestamp (never invented on sample records). */

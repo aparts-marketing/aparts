@@ -1,6 +1,13 @@
 # ഫോണിൽ പരീക്ഷിക്കാം
 
-### 1. ഉൽപ്പന്നം ചേർക്കുക
+### 0. പുതിയ Add Product (`/inventory/new` — Phase 07.1–07.5)
+
+1. **Home → Add Product** അല്ലെങ്കിൽ **Inventory → Add Product** തുറക്കുക.
+2. നിർബന്ധമായും **Take Photo** / **Gallery** വഴി കുറഞ്ഞത് ഒരു ഫോട്ടോയും **Product Name** ഉം നൽകുക. **Category**, **Subcategory**, **Pricing**, **Product Specifications**, **Compatible Models** എന്നിവയെല്ലാം ഐച്ഛികമാണ്.
+3. **Stock Tracking**-ൽ **Counted Stock** (`Low Stock Alert Level` `pcs`, `0` സാധുതം) അല്ലെങ്കിൽ **Manual Stock** തിരഞ്ഞെടുക്കുക. ഉൽപ്പന്നം സേവ് ചെയ്യുമ്പോൾ സ്റ്റോക്ക് ആദ്യം **Stock not set** ആയിരിക്കും.
+4. **Save Product** അമർത്തിയാൽ ഉടൻ **Set Opening Stock** (`0+` പീസുകൾ അല്ലെങ്കിൽ മാനുവൽ ലെവൽ), **View Product**, അല്ലെങ്കിൽ **Skip for Now** തിരഞ്ഞെടുക്കാം. തുടർച്ചയായി കൂടുതൽ ഉൽപ്പന്നങ്ങൾ ചേർക്കാൻ **Save & Add Another** ഉപയോഗിക്കുക.
+
+### 1. പഴയ പ്രോട്ടോടൈപ്പിൽ (`/prototype.html`) ഉൽപ്പന്നം ചേർക്കുക
 
 **Inventory → Add product → Use sample** തുറന്ന് ബർണറിന്റെ ചിത്രം തിരഞ്ഞെടുക്കുക. **Add photo** ഉപയോഗിച്ച് ഉപകരണത്തിൽ നിന്നുള്ള മാതൃകാ ചിത്രവും തിരഞ്ഞെടുക്കാം.
 
