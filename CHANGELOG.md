@@ -1,5 +1,12 @@
 # മാറ്റങ്ങൾ
 
+## Phase 05.1 · ഇൻവെന്ററി പേജ് ലേഔട്ട് (Inventory Page Layout)
+
+- `/inventory` റൂട്ടിലെ താൽക്കാലിക പ്ലേസ്ഹോൾഡറിന് പകരം `src/inventory/`-ൽ `InventoryPage`, `InventoryHeader`, `ProductSearchBar`, `InventoryFilterButton`, `CategoryChips`, `ProductListToolbar`, `ProductContentArea`, `InventoryEmptyState`, `inventoryData.ts` എന്നിവ ചേർത്തു.
+- യഥാർഥ സജീവ ഉൽപ്പന്നങ്ങളുടെ എണ്ണം (`13 Products`; ആർക്കൈവ് ചെയ്ത `AP-1010` ഒഴിവാക്കി, വാങ്ങൽ വിലകൾ കാണിക്കുന്നില്ല), ഹെഡറിനു താഴെ സ്റ്റിക്കിയായി നിൽക്കുന്ന തിരച്ചിൽ ബാറും ഫിൽറ്റർ ബട്ടണും (Phase 06 നോട്ടീസ് ഷീറ്റ്).
+- ഒരു വരിയിൽ തിരശ്ചീനമായി സ്ക്രോൾ ചെയ്യാവുന്ന കാറ്റഗറി ചിപ്പുകൾ (`All`, `Pressure Cooker`, `Gas Stove`, `Washing Machine`, `Refrigerator`, `Others`), List/Grid ലേഔട്ട് സ്വിച്ചർ (44×44px ടാർഗെറ്റുകൾ), താൽക്കാലിക പേര് + തംബ്നെയിൽ സ്പേസ് വരികൾ (വിശദമായ കാർഡുകൾ Phase 05.2-ൽ).
+- ഹോമിലെ `Low Stock Alerts → View all` (`/inventory?filter=stock-alerts`) പൂർണ്ണമായും സംരക്ഷിച്ച് 8 അലേർട്ട് ഇനങ്ങളും ബാനറും കാട്ടി; ശൂന്യമായ കാറ്റലോഗ് / ശൂന്യമായ കാറ്റഗറി (`Others`) / തിരച്ചിൽ അവസ്ഥകൾ, `tests/inventory.test.ts` (4 പുതിയ ടെസ്റ്റുകൾ; ആകെ `31/31`), `tests/inventory.spec.ts`, `320–1440px` 7-വ്യൂപോയിന്റ് Chrome ഓഡിറ്റ്.
+
 ## Phase 04.6 · ഹോം സ്ക്രീൻ അന്തിമ പരിഷ്കരണം (Home Screen Final Refinement)
 
 - ഡാറ്റയെ ആശ്രയിച്ചുള്ള 3 വിഭാഗങ്ങൾക്കും (`Today's Summary`, `Low Stock Alerts`, `Recent Transactions`) ലേഔട്ടിന് യോജിച്ച ലോഡിങ് സ്കെലിറ്റണുകൾ (`HomeSkeletons.tsx`, കൃത്രിമ കാലതാമസമില്ലാതെ) ചേർത്തു; `prefers-reduced-motion` പിന്തുണയോടെ.

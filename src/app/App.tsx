@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { HomePage } from "../home";
+import { InventoryPage } from "../inventory";
 import type { SyncState } from "../layout/HeaderActions";
 import { AppShell } from "./AppShell";
 import { MoreRoutePage } from "./MoreRoutePage";
@@ -107,16 +108,7 @@ export function App() {
           }
         >
           <Route path="/" element={<HomePage />} />
-          <Route
-            path="/inventory"
-            element={
-              <PrimaryPlaceholderPage
-                tabId="inventory"
-                title="Inventory"
-                purpose="Products and stock management"
-              />
-            }
-          />
+          <Route path="/inventory" element={<InventoryPage />} />
           <Route
             path="/billing"
             element={

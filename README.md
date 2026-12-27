@@ -24,6 +24,7 @@ npm run dev
 ## റൂട്ടിങ്ങും പ്രിവ്യൂ പേജുകളും
 
 - `/` — Phase 04.1–04.6 ഹോം സ്ക്രീൻ (IST ആശംസ, `Quick Actions`, പങ്കിട്ട പ്രൈവസി ടോഗിളുള്ള `Today's Summary`, `Low Stock Alerts`, `Recent Transactions`, സ്കെലിറ്റണുകൾ & പിശക് അതിരുകൾ) & React Router ആപ്പ് ഷെൽ (23 റൂട്ടുകൾ + `/inventory/:sku` + 404; Cloudflare Pages-ന് `public/_redirects`).
+- `/inventory` — Phase 05.1 ഇൻവെന്ററി പേജ് ലേഔട്ട് (സ്റ്റിക്കി തിരച്ചിൽ, കാറ്റഗറി ചിപ്പുകൾ, List/Grid സ്വിച്ചർ, `?filter=stock-alerts` ഏകീകരണം, താൽക്കാലിക വരികൾ).
 - `/prototype.html` — പഴയ Dexie ഇൻവെന്ററി/ബില്ലിങ് പ്രോട്ടോടൈപ്പ് (സംരക്ഷിച്ചിരിക്കുന്നു).
 - ഡെവലപ്മെന്റ്-മാത്രമായ പ്രിവ്യൂ റൂട്ടുകൾ (`npm run dev`-ൽ മാത്രം): `/dev/design-system`, `/dev/logo-concepts`, `/dev/logo-final`, `/dev/branding`.
 - സ്റ്റാൻഡ്‌അലോൺ റഫറൻസ് HTML പേജുകൾ: `/design-system.html`, `/logo-concepts.html`, `/logo-final.html`, `/branding.html`, `/layout.html`.

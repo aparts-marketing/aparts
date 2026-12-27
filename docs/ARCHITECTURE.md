@@ -17,6 +17,7 @@ React, TypeScript, Vite, Tailwind CSS എന്നിവയാണ് അടി�
 | src/more/ | Phase 03.4 `More` മെനു (`MorePage`, `MenuSection`, `MenuItem`, `FeaturePlaceholder`, റൂട്ട് പാത്തുകൾ ഉള്ള റോൾ-അധിഷ്ഠിത `menuConfig.ts`) |
 | src/app/ | Phase 03.6–04.5 React Router ആപ്പ് (`App`, `AppShell`, `routes.ts` — പ്രധാന/സെക്കൻഡറി റൂട്ടുകൾ + `/inventory/new`, `/inventory/:sku`, `/purchases/new`, `/transactions`, `useScrollRestoration.ts`, `PrimaryPlaceholderPage`, `ProductDetailPlaceholderPage`, `TransactionHistoryPlaceholderPage`, `MoreRoutePage`, `SecondaryFeaturePage`, `NotFoundPage`) |
 | src/home/ | Phase 04.1–04.6 ഹോം സ്ക്രീൻ (`HomePage`, `WelcomeSection`, `HomeSection`, `SectionHeader`, `QuickActions`, `TodaySalesSummary`, `LowStockAlerts`, `RecentTransactions`, `TransactionDetailsSheet`, `HomeSkeletons.tsx`, `SectionErrorState.tsx`, `SectionErrorBoundary.tsx`, `useFinancialPrivacy.ts`, ബിസിനസ് ലോജിക്കുകൾ, ഒറ്റപ്പെട്ട മാതൃകാ ഡാറ്റാ ഫയലുകൾ) |
+| src/inventory/ | Phase 05.1 ഇൻവെന്ററി പേജ് ലേഔട്ട് (`InventoryPage`, `InventoryHeader`, `ProductSearchBar`, `InventoryFilterButton`, `CategoryChips`, `ProductListToolbar`, `ProductContentArea`, `InventoryEmptyState`, `inventoryData.ts`) |
 | public/_redirects | Cloudflare Pages SPA റൂട്ടിങ് ഫാൾബാക്ക് (`/* /index.html 200`) |
 | prototype.html | പഴയ v0.1 Dexie പ്രോട്ടോടൈപ്പിന്റെ (`src/main.tsx`) സംരക്ഷിച്ച എൻട്രി പോയിന്റ് |
 
