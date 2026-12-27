@@ -35,6 +35,7 @@ export interface VirtualProductListProps {
   ) => void;
   activeActionsSku?: string | null;
   scrollHandleRef?: React.MutableRefObject<VirtualListScrollHandle | null>;
+  highlightQuery?: string;
 }
 
 const LIST_ITEM_ESTIMATE_PX = 162;
@@ -59,6 +60,7 @@ export function VirtualProductList({
   onActionsClick,
   activeActionsSku,
   scrollHandleRef,
+  highlightQuery,
 }: VirtualProductListProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
@@ -199,6 +201,7 @@ export function VirtualProductList({
               onActionsClick={onActionsClick}
               actionsExpanded={activeActionsSku === product.sku}
               priority={virtualRow.index < PRIORITY_VISIBLE_COUNT}
+              highlightQuery={highlightQuery}
             />
           </div>
         );

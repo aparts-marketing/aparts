@@ -32,6 +32,8 @@ export interface ProductContentAreaProps {
   forceVirtual?: boolean;
   /** Shared handle registered by virtualized list/grid for Phase 05.8 anchor restoration. */
   scrollHandleRef?: MutableRefObject<VirtualListScrollHandle | null>;
+  /** Optional active search query for subtle safe text highlighting. */
+  highlightQuery?: string;
 }
 
 /**
@@ -50,6 +52,7 @@ export function ProductContentArea({
   activeActionsSku,
   forceVirtual,
   scrollHandleRef,
+  highlightQuery,
 }: ProductContentAreaProps) {
   const virtualize = shouldVirtualizeInventory(products.length, forceVirtual);
 
@@ -64,6 +67,7 @@ export function ProductContentArea({
           onActionsClick={onActionsClick}
           activeActionsSku={activeActionsSku}
           scrollHandleRef={scrollHandleRef}
+          highlightQuery={highlightQuery}
         />
       );
     }
@@ -76,6 +80,7 @@ export function ProductContentArea({
         onStockClick={onStockClick}
         onActionsClick={onActionsClick}
         activeActionsSku={activeActionsSku}
+        highlightQuery={highlightQuery}
       />
     );
   }
@@ -90,6 +95,7 @@ export function ProductContentArea({
         onActionsClick={onActionsClick}
         activeActionsSku={activeActionsSku}
         scrollHandleRef={scrollHandleRef}
+        highlightQuery={highlightQuery}
       />
     );
   }
@@ -111,6 +117,7 @@ export function ProductContentArea({
           onActionsClick={onActionsClick}
           actionsExpanded={activeActionsSku === product.sku}
           priority={index < 4}
+          highlightQuery={highlightQuery}
         />
       ))}
     </div>

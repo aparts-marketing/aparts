@@ -26,6 +26,7 @@ export interface VirtualProductGridProps {
   ) => void;
   activeActionsSku?: string | null;
   scrollHandleRef?: React.MutableRefObject<VirtualListScrollHandle | null>;
+  highlightQuery?: string;
 }
 
 const GRID_ROW_ESTIMATE_PX = 315;
@@ -48,6 +49,7 @@ export function VirtualProductGrid({
   onActionsClick,
   activeActionsSku,
   scrollHandleRef,
+  highlightQuery,
 }: VirtualProductGridProps) {
   const columns = useResponsiveGridColumns();
   const gridRef = useRef<HTMLDivElement>(null);
@@ -219,6 +221,7 @@ export function VirtualProductGrid({
                 onActionsClick={onActionsClick}
                 actionsExpanded={activeActionsSku === product.sku}
                 priority={virtualRow.index < PRIORITY_VISIBLE_ROWS}
+                highlightQuery={highlightQuery}
               />
             ))}
           </div>

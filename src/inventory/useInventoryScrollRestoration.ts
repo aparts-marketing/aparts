@@ -10,6 +10,7 @@ import {
   resolveScrollAnchorSku,
   type InventoryViewMode,
 } from "./InventoryPreferences";
+import type { InventoryFilterState } from "./productFilterEngine";
 import type { VirtualListScrollHandle } from "./VirtualProductList";
 
 interface ScrollAnchorSnapshot {
@@ -25,6 +26,8 @@ interface ScrollAnchorSnapshot {
 export interface SavedInventorySessionState {
   category: InventoryCategory;
   searchQuery: string;
+  /** Full applied advanced filter state restored on POP/Back navigation. */
+  filters?: InventoryFilterState;
 }
 
 const inventorySessionState = new Map<string, SavedInventorySessionState>();

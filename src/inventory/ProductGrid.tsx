@@ -22,6 +22,8 @@ export interface ProductGridProps {
   ) => void;
   /** SKU whose quick-action menu/sheet is currently open. */
   activeActionsSku?: string | null;
+  /** Optional active search query for subtle safe text highlighting. */
+  highlightQuery?: string;
 }
 
 /**
@@ -38,6 +40,7 @@ export function ProductGrid({
   onStockClick,
   onActionsClick,
   activeActionsSku,
+  highlightQuery,
 }: ProductGridProps) {
   return (
     <div
@@ -56,6 +59,7 @@ export function ProductGrid({
           onActionsClick={onActionsClick}
           actionsExpanded={activeActionsSku === product.sku}
           priority={index < 6}
+          highlightQuery={highlightQuery}
         />
       ))}
     </div>

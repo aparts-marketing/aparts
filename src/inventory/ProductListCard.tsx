@@ -8,6 +8,11 @@ import { ProductPriceDisplay } from "./ProductPriceDisplay";
 import { usePriceVisibility } from "./PriceVisibilityProvider";
 import { ProductStockBadge } from "./ProductStockBadge";
 
+import {
+  getSkuHighlightSegments,
+  renderHighlightedText,
+} from "./searchHighlight";
+
 export interface ProductListCardProps {
   product: InventoryProduct;
   onSelect: (product: InventoryProduct) => void;
@@ -32,6 +37,8 @@ export interface ProductListCardProps {
   actionsExpanded?: boolean;
   /** Eagerly loads initially visible above-the-fold product thumbnails. */
   priority?: boolean;
+  /** Optional active search query for subtle safe text highlighting. */
+  highlightQuery?: string;
 }
 
 /**
@@ -46,10 +53,16 @@ export const ProductListCard = memo(function ProductListCard({
   activeActionsSku,
   actionsExpanded,
   priority = false,
+  highlightQuery,
 }: ProductListCardProps) {
   const { mode: priceMode } = usePriceVisibility();
   const showPrices = priceMode !== "hidden";
   const isExpanded = actionsExpanded ?? activeActionsSku === product.sku;
+  const skuContent = highlightQuery?.trim()
+    ? renderHighlightedText(
+        getSkuHighlightSegments(product.sku, highlightQuery),
+      )
+    : product.sku;
 
   return (
     <article
@@ -102,12 +115,15 @@ export const ProductListCard = memo(function ProductListCard({
               onClick={() => onSelect(product)}
               className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left outline-none before:absolute before:inset-0 before:rounded-xl before:content-[''] focus-visible:before:shadow-[var(--ds-focus-ring)]"
             >
-              <ProductName name={product.name} />
+              <ProductName
+                name={product.name}
+                highlightQuery={highlightQuery}
+              />
               <span
                 data-testid="product-sku"
                 className="ds-numeric text-[12px] font-medium leading-4 text-fg-muted"
               >
-                {product.sku}
+                {skuContent}
               </span>
             </button>
 

@@ -194,5 +194,188 @@ export {
   type VirtualListScrollHandle,
   type VirtualProductListProps,
 } from "./VirtualProductList";
+export {
+  buildProductSearchIndex,
+  formatSearchResultCount,
+  getQueryTokens,
+  matchProductKeywords,
+  normalizeMeasurements,
+  normalizeSearchText,
+  normalizeSKU,
+  rankSearchResults,
+  type KeywordMatchOutcome,
+  type ProductSearchIndexEntry,
+  type RankedSearchResult,
+  type SearchableProduct,
+  type SearchMatchTier,
+} from "./productSearch";
+export {
+  SearchEmptyState,
+  type SearchEmptyStateProps,
+} from "./SearchEmptyState";
+export {
+  getNameHighlightSegments,
+  getSkuHighlightSegments,
+  renderHighlightedText,
+  type TextHighlightSegment,
+} from "./searchHighlight";
+export {
+  useProductSearch,
+  type UseProductSearchResult,
+} from "./useProductSearch";
+export {
+  buildFuzzyVocabulary,
+  damerauLevenshteinDistance,
+  findFuzzyWordMatches,
+  formatSimilarResultCount,
+  FuzzyProductSearch,
+  getConsonantSkeleton,
+  getMaxFuzzyDistance,
+  isProtectedSearchToken,
+  ProductSearchEngine,
+  type FuzzyTokenCorrection,
+  type FuzzyVocabEntry,
+  type FuzzyVocabulary,
+  type IntelligentSearchMatchMode,
+  type IntelligentSearchResult,
+  type SearchSuggestionInfo,
+} from "./fuzzyProductSearch";
+export {
+  addRecentSearchEntry,
+  clearStoredRecentSearches,
+  getRecentSearchesStorageKey,
+  INITIAL_RECENT_SEARCHES_VISIBLE,
+  isValidRecentSearchTerm,
+  MAX_RECENT_SEARCH_LENGTH,
+  MAX_RECENT_SEARCHES,
+  normalizeRecentSearchDisplay,
+  normalizeRecentSearchKey,
+  readRecentSearches,
+  RECENT_SEARCHES_STORAGE_KEY,
+  removeRecentSearchEntry,
+  sanitizeRecentSearches,
+  writeRecentSearches,
+} from "./recentSearches";
+export {
+  RecentSearchItem,
+  type RecentSearchItemProps,
+} from "./RecentSearchItem";
+export {
+  RecentSearchPanel,
+  type RecentSearchPanelProps,
+} from "./RecentSearchPanel";
+export {
+  SearchSuggestion,
+  type SearchSuggestionProps,
+} from "./SearchSuggestion";
+export {
+  useRecentSearches,
+  type UseRecentSearchesResult,
+} from "./useRecentSearches";
+export {
+  ActiveFilterChips,
+  type ActiveFilterChipsProps,
+} from "./ActiveFilterChips";
+export {
+  DynamicAttributeFilter,
+  type DynamicAttributeFilterProps,
+} from "./DynamicAttributeFilter";
+export { FilterChip, type FilterChipProps } from "./FilterChip";
+export { FilterOption, type FilterOptionProps } from "./FilterOption";
+export { FilterSection, type FilterSectionProps } from "./FilterSection";
+export {
+  InventoryFilterSheet,
+  type InventoryFilterSheetProps,
+} from "./InventoryFilterSheet";
+export {
+  buildActiveFilterChips,
+  cloneFilterState,
+  countActiveFilterGroups,
+  createEmptyFilterState,
+  formatFilterApplyLabel,
+  formatMeasurementDisplay,
+  getProductStockFlags,
+  hasAnyActiveFilters,
+  normalizeFilterValue,
+  normalizeMeasurementFilterKey,
+  ProductFilterEngine,
+  pruneIncompatibleSubcategories,
+  removeFilterChip,
+  STOCK_STATUS_FILTER_LABELS,
+  STOCK_STATUS_FILTER_VALUES,
+  STOCK_TRACKING_FILTER_VALUES,
+  type ActiveFilterChip,
+  type ActiveFilterChipGroup,
+  type DynamicAttributeOptionGroup,
+  type ExtractedFilterOptions,
+  type FilterableProduct,
+  type FilterOptionItem,
+  type InventoryFilterState,
+  type ProductStockFlags,
+  type StockStatusFilterValue,
+  type StockTrackingFilterValue,
+} from "./productFilterEngine";
+export {
+  SearchableFilterList,
+  type SearchableFilterListProps,
+} from "./SearchableFilterList";
+export {
+  StockStatusFilter,
+  type StockStatusFilterProps,
+} from "./StockStatusFilter";
+export {
+  useInventoryFilters,
+  type UseInventoryFiltersOptions,
+  type UseInventoryFiltersResult,
+} from "./useInventoryFilters";
+export {
+  GlobalProductSearch,
+  type GlobalProductSearchProps,
+} from "./GlobalProductSearch";
+export {
+  GlobalSearchOverlay,
+  type GlobalSearchOverlayProps,
+} from "./GlobalSearchOverlay";
+export {
+  GlobalSearchResultRow,
+  type GlobalSearchResultRowProps,
+} from "./GlobalSearchResultRow";
+export {
+  InventorySortControl,
+  type InventorySortControlProps,
+} from "./InventorySortControl";
+export {
+  ProductQuickPreview,
+  type ProductQuickPreviewProps,
+} from "./ProductQuickPreview";
+export {
+  DEFAULT_PRODUCT_SORT,
+  getAvailableSortOptions,
+  getInventorySortStorageKey,
+  getSortOptionMeta,
+  getStockSortGroup,
+  INVENTORY_SORT_STORAGE_KEY,
+  isProductSortOption,
+  isSortCompatibleWithPriceMode,
+  PRODUCT_SORT_OPTION_LIST,
+  PRODUCT_SORT_OPTIONS,
+  ProductSortEngine,
+  readInventorySortPreference,
+  resolveEffectiveSort,
+  sortProducts,
+  writeInventorySortPreference,
+  type ProductSortOption,
+  type ProductSortOptionMeta,
+  type SortableProduct,
+} from "./productSortEngine";
+export {
+  ProductSortSheet,
+  type ProductSortSheetProps,
+} from "./ProductSortSheet";
+export {
+  GLOBAL_SEARCH_RESULT_LIMIT,
+  useGlobalProductSearch,
+} from "./useGlobalProductSearch";
+export { useInventorySort } from "./useInventorySort";
 export { useInventoryViewMode } from "./useInventoryViewMode";
 export { useStockInfoSheet } from "./useStockInfoSheet";

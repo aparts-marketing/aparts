@@ -4,6 +4,12 @@ import {
   type StockAlertProduct,
 } from "../home/stockAlerts.ts";
 
+import {
+  buildProductSearchIndex,
+  rankSearchResults,
+  type SearchableProduct,
+} from "./productSearch.ts";
+
 export const INVENTORY_CATEGORIES = [
   "All",
   "Pressure Cooker",
@@ -19,12 +25,18 @@ export type InventoryCategory = (typeof INVENTORY_CATEGORIES)[number];
  * Lightweight inventory item projection for the Inventory listing.
  * Intentionally excludes purchase prices and supplier costs.
  */
-export interface InventoryProduct extends StockAlertProduct {
+export interface InventoryProduct extends StockAlertProduct, SearchableProduct {
   category: Exclude<InventoryCategory, "All">;
   /** Retail selling price in integer paise; null when not set. Never default to 0. */
   retailPricePaise: number | null;
   /** Wholesale selling price in integer paise; null when not set. Never default to 0. */
   wholesalePricePaise: number | null;
+  /** Optional future data-driven custom technical attributes (never mandatory). */
+  customAttributes?: Readonly<Record<string, string | readonly string[]>>;
+  /** Optional real creation timestamp (never invented on sample records). */
+  createdAt?: string | number | null;
+  /** Optional real modification timestamp (never invented on sample records). */
+  updatedAt?: string | number | null;
 }
 
 const CATEGORY_BY_SKU: Record<string, Exclude<InventoryCategory, "All">> = {
@@ -167,19 +179,7 @@ export function filterInventoryProducts(
   for (let i = 0; i < products.length; i++) {
     const product = products[i]!;
     if (product.archived) continue;
-
     if (category !== "All" && product.category !== category) continue;
-
-    if (normalizedQuery.length > 0) {
-      const hayName = product.name.toLowerCase();
-      const haySku = product.sku.toLowerCase();
-      if (
-        !hayName.includes(normalizedQuery) &&
-        !haySku.includes(normalizedQuery)
-      ) {
-        continue;
-      }
-    }
 
     if (alertEvalCache) {
       const evalResult = evaluateProductStock(product);
@@ -188,6 +188,11 @@ export function filterInventoryProducts(
     }
 
     matches.push(product);
+  }
+
+  if (normalizedQuery.length > 0) {
+    const index = buildProductSearchIndex(matches);
+    return rankSearchResults(index, query).map((entry) => entry.product);
   }
 
   if (alertEvalCache) {

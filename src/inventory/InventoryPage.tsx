@@ -6,17 +6,19 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { saveCurrentScrollPosition } from "../app/useScrollRestoration";
-import { Button, StatusBadge } from "../design-system/components";
+import { StatusBadge } from "../design-system/components";
 import {
   getProductPhotos,
   ProductImageViewer,
   useProductImageViewer,
 } from "../image-viewer";
-import type { StockAlertProduct } from "../home/stockAlerts";
-import { BottomSheet } from "../layout/Overlay";
+import {
+  evaluateProductStock,
+  type StockAlertProduct,
+} from "../home/stockAlerts";
+import { ActiveFilterChips } from "./ActiveFilterChips";
 import { CategoryChips } from "./CategoryChips";
 import {
-  filterInventoryProducts,
   getActiveInventoryProducts,
   getCategoryCounts,
   getToolbarLabel,
@@ -27,24 +29,40 @@ import {
 } from "./inventoryData";
 import { InventoryEmptyState } from "./InventoryEmptyState";
 import { InventoryFilterButton } from "./InventoryFilterButton";
+import { InventoryFilterSheet } from "./InventoryFilterSheet";
 import { InventoryHeader } from "./InventoryHeader";
 import type { InventoryViewMode } from "./InventoryPreferences";
+import { InventorySortControl } from "./InventorySortControl";
 import { ProductContentArea } from "./ProductContentArea";
+import {
+  cloneFilterState,
+  createEmptyFilterState,
+} from "./productFilterEngine";
 import { ProductListToolbar } from "./ProductListToolbar";
 import { ProductSearchBar } from "./ProductSearchBar";
+import { ProductSearchEngine } from "./fuzzyProductSearch";
 import {
   ProductQuickActions,
   useProductQuickActions,
 } from "./ProductQuickActions";
+import { sortProducts } from "./productSortEngine";
+import { RecentSearchPanel } from "./RecentSearchPanel";
+import { SearchSuggestion } from "./SearchSuggestion";
 import { StockInformationSheet } from "./StockInformationSheet";
+import { useInventoryFilters } from "./useInventoryFilters";
 import {
   readInventorySessionState,
   saveInventorySessionState,
   useInventoryScrollRestoration,
 } from "./useInventoryScrollRestoration";
+import { useInventorySort } from "./useInventorySort";
 import { useInventoryViewMode } from "./useInventoryViewMode";
+import { useProductSearch } from "./useProductSearch";
+import { useRecentSearches } from "./useRecentSearches";
 import { useStockInfoSheet } from "./useStockInfoSheet";
 import type { VirtualListScrollHandle } from "./VirtualProductList";
+
+const sortCollator = new Intl.Collator("en");
 
 export interface InventoryPageProps {
   /** Optional product catalog; defaults to isolated preview sample data. */
@@ -54,11 +72,14 @@ export interface InventoryPageProps {
 }
 
 /**
- * Main Inventory page layout (Phase 05.1–05.8).
+ * Main Inventory page layout (Phase 05.1–06.3).
  *
  * - Compact title area with real active product count & "+ Add Product" CTA
- * - Sticky search bar + filter trigger pinned cleanly below AppHeader
- * - Horizontally scrollable single-line category chips
+ * - Sticky search bar + active-counted filter trigger pinned cleanly below AppHeader
+ * - Intelligent search: exact/partial/multi-keyword/SKU + typo tolerance,
+ *   "Did you mean" suggestions, similar-results notice, and recent searches
+ * - Data-driven advanced filters (mobile bottom sheet / desktop side drawer)
+ * - Synchronized category quick chips + removable active filter chips
  * - Toolbar with dynamic label/count, price visibility selector & persistent List/Grid switch
  * - Smart anchor-based scroll restoration across view switches and orientation changes
  * - Preserves incoming ?filter=stock-alerts from Home Low Stock Alerts
@@ -70,32 +91,118 @@ export function InventoryPage({
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const [searchParams, setSearchParams] = useSearchParams();
-  const stockAlertsOnly = searchParams.get("filter") === "stock-alerts";
-  const sessionKey = stockAlertsOnly
+  const stockAlertsOnlyUrl = searchParams.get("filter") === "stock-alerts";
+  const urlQueryParam = searchParams.get("q") ?? "";
+  const sessionKey = stockAlertsOnlyUrl
     ? "/inventory?filter=stock-alerts"
     : "/inventory";
 
-  const [selectedCategory, setSelectedCategory] = useState<InventoryCategory>(
-    () => {
-      if (navigationType !== "POP") return "All";
-      return readInventorySessionState(sessionKey)?.category ?? "All";
-    },
+  const initialSessionState = useMemo(
+    () =>
+      navigationType === "POP" ? readInventorySessionState(sessionKey) : null,
+    // Read once on mount for POP restoration only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
   );
+
   const [searchQuery, setSearchQuery] = useState<string>(() => {
-    if (navigationType !== "POP") return "";
-    return readInventorySessionState(sessionKey)?.searchQuery ?? "";
+    if (urlQueryParam.trim().length > 0) return urlQueryParam;
+    return initialSessionState?.searchQuery ?? "";
   });
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const searchAreaRef = useRef<HTMLDivElement | null>(null);
+  const {
+    searches: recentSearches,
+    saveSearch: saveRecentSearch,
+    removeSearch: removeRecentSearch,
+    clearAll: clearAllRecentSearches,
+  } = useRecentSearches();
   const { viewMode, setViewMode } = useInventoryViewMode();
-  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const sortState = useInventorySort();
   const virtualScrollHandleRef = useRef<VirtualListScrollHandle | null>(null);
 
-  // Persist category & search in memory for the session so Back from details restores everything.
+  const activeProducts = useMemo(
+    () => getActiveInventoryProducts(products),
+    [products],
+  );
+
+  const handleClearStockAlertFilterUrl = useCallback(() => {
+    if (searchParams.get("filter") !== "stock-alerts") return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("filter");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  const initialFilters = useMemo(() => {
+    // Incoming global search (?q=) must never be silently hidden by stale category filters.
+    if (urlQueryParam.trim().length > 0 && navigationType !== "POP") {
+      return createEmptyFilterState({ stockAlertsOnly: stockAlertsOnlyUrl });
+    }
+    if (initialSessionState?.filters) {
+      return cloneFilterState({
+        ...initialSessionState.filters,
+        stockAlertsOnly:
+          stockAlertsOnlyUrl || initialSessionState.filters.stockAlertsOnly,
+      });
+    }
+    return createEmptyFilterState({
+      categories:
+        initialSessionState?.category && initialSessionState.category !== "All"
+          ? [initialSessionState.category]
+          : [],
+      stockAlertsOnly: stockAlertsOnlyUrl,
+    });
+  }, [initialSessionState, navigationType, stockAlertsOnlyUrl, urlQueryParam]);
+
+  const filters = useInventoryFilters({
+    products: activeProducts,
+    knownCategories: INVENTORY_CATEGORIES,
+    initialState: initialFilters,
+    onResetStockAlertsUrl: handleClearStockAlertFilterUrl,
+  });
+
+  // Sync incoming ?q= changes while already on /inventory (e.g. Global Search -> View all results).
+  const prevUrlQueryRef = useRef<string>(urlQueryParam);
+  useEffect(() => {
+    if (urlQueryParam === prevUrlQueryRef.current) return;
+    prevUrlQueryRef.current = urlQueryParam;
+    if (urlQueryParam.trim().length > 0) {
+      setSearchQuery(urlQueryParam);
+      filters.setAppliedFiltersDirect(
+        createEmptyFilterState({ stockAlertsOnly: stockAlertsOnlyUrl }),
+      );
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [filters, stockAlertsOnlyUrl, urlQueryParam]);
+
+  const stockAlertsOnly = filters.appliedFilters.stockAlertsOnly;
+  const selectedCategory: InventoryCategory =
+    filters.appliedFilters.categories.length === 1
+      ? (filters.appliedFilters.categories[0] as InventoryCategory)
+      : "All";
+
+  // Persist category, search, and full applied filter state for Back restoration.
   useEffect(() => {
     saveInventorySessionState(sessionKey, {
       category: selectedCategory,
       searchQuery,
+      filters: filters.appliedFilters,
     });
-  }, [sessionKey, selectedCategory, searchQuery]);
+  }, [sessionKey, selectedCategory, searchQuery, filters.appliedFilters]);
+
+  // Dismiss Recent Searches when tapping outside the search bar/panel.
+  useEffect(() => {
+    if (!isSearchFocused || clearConfirmOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const container = searchAreaRef.current;
+      if (container && !container.contains(event.target as Node)) {
+        setIsSearchFocused(false);
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isSearchFocused, clearConfirmOpen]);
 
   const {
     openSku: viewerSku,
@@ -119,11 +226,6 @@ export function InventoryPage({
     openArchive,
     closeActions,
   } = useProductQuickActions();
-
-  const activeProducts = useMemo(
-    () => getActiveInventoryProducts(products),
-    [products],
-  );
 
   const productBySku = useMemo(() => {
     const map = new Map<string, InventoryProduct>();
@@ -154,23 +256,153 @@ export function InventoryPage({
     [activeProducts, stockAlertsOnly],
   );
 
+  // Filter strictly via ProductFilterEngine BEFORE search so fuzzy matching
+  // can never override an explicit filter selection.
+  const filteredByFilters = useMemo(() => {
+    const items = [...filters.filteredProducts];
+    if (stockAlertsOnly) {
+      const cache = new Map<
+        string,
+        NonNullable<ReturnType<typeof evaluateProductStock>>
+      >();
+      for (let i = 0; i < items.length; i++) {
+        const res = evaluateProductStock(items[i]!);
+        if (res) cache.set(items[i]!.sku, res);
+      }
+      items.sort((a, b) => {
+        const evalA = cache.get(a.sku);
+        const evalB = cache.get(b.sku);
+        if (evalA && evalB) {
+          if (evalA.priority !== evalB.priority) {
+            return evalA.priority - evalB.priority;
+          }
+          if (evalA.sortOrder !== evalB.sortOrder) {
+            return evalA.sortOrder - evalB.sortOrder;
+          }
+        }
+        const byName = sortCollator.compare(a.name, b.name);
+        if (byName !== 0) return byName;
+        return sortCollator.compare(a.sku, b.sku);
+      });
+    } else {
+      items.sort((a, b) => {
+        const byName = sortCollator.compare(a.name, b.name);
+        if (byName !== 0) return byName;
+        return sortCollator.compare(a.sku, b.sku);
+      });
+    }
+    return items;
+  }, [filters.filteredProducts, stockAlertsOnly]);
+
+  const {
+    results: searchMatchedProducts,
+    isSearching,
+    resultCountLabel,
+    matchMode,
+    suggestion,
+    highlightQuery: searchHighlightQuery,
+  } = useProductSearch(filteredByFilters, searchQuery);
+
+  // When sort === "default", search relevance ranking (or stock-alert priority) is preserved.
   const filteredProducts = useMemo(
     () =>
-      filterInventoryProducts(activeProducts, {
-        category: selectedCategory,
-        query: searchQuery,
-        stockAlertsOnly,
-      }),
-    [activeProducts, selectedCategory, searchQuery, stockAlertsOnly],
+      sortState.isDefault
+        ? searchMatchedProducts
+        : sortProducts(searchMatchedProducts, sortState.sort),
+    [searchMatchedProducts, sortState.isDefault, sortState.sort],
   );
 
-  const toolbarLabel = getToolbarLabel(selectedCategory, stockAlertsOnly);
+  // Exact live preview count inside Filter Sheet (reflects search + draft filters combined).
+  const fullSearchEngine = useMemo(
+    () =>
+      filters.isOpen && isSearching
+        ? new ProductSearchEngine(activeProducts)
+        : null,
+    [activeProducts, filters.isOpen, isSearching],
+  );
+  const draftCombinedPreviewCount = useMemo(() => {
+    if (!filters.isOpen || !isSearching || !fullSearchEngine) {
+      return filters.draftPreviewCount;
+    }
+    const matchedSkus = new Set(
+      fullSearchEngine.search(searchQuery).results.map((p) => p.sku),
+    );
+    const draftMatches = filters.engine.filter(filters.draftFilters);
+    let count = 0;
+    for (let i = 0; i < draftMatches.length; i++) {
+      if (matchedSkus.has(draftMatches[i]!.sku)) count += 1;
+    }
+    return count;
+  }, [
+    filters.draftFilters,
+    filters.draftPreviewCount,
+    filters.engine,
+    filters.isOpen,
+    fullSearchEngine,
+    isSearching,
+    searchQuery,
+  ]);
+
+  const hasActiveFilters = filters.hasActiveFilters;
+  const hasAdvancedFilters =
+    filters.activeGroupCount >
+    (filters.appliedFilters.categories.length === 1 ? 1 : 0);
+  const toolbarLabel =
+    filters.appliedFilters.categories.length > 1
+      ? "Filtered Products"
+      : getToolbarLabel(selectedCategory, stockAlertsOnly);
 
   const { captureBeforeViewChange } = useInventoryScrollRestoration({
     viewMode,
     productCount: filteredProducts.length,
     virtualScrollHandleRef,
   });
+
+  const handleSearchChange = useCallback((nextQuery: string) => {
+    setSearchQuery(nextQuery);
+    // Start new search results near the top without affecting Back restoration.
+    if (nextQuery.trim().length > 0 && window.scrollY > 120) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, []);
+
+  const handleSubmitSearch = useCallback(
+    (submittedQuery: string) => {
+      if (submittedQuery.trim().length > 0 && filteredProducts.length > 0) {
+        saveRecentSearch(submittedQuery);
+      }
+      setIsSearchFocused(false);
+    },
+    [filteredProducts.length, saveRecentSearch],
+  );
+
+  const handleAcceptSuggestion = useCallback(
+    (suggestedQuery: string) => {
+      setSearchQuery(suggestedQuery);
+      saveRecentSearch(suggestedQuery);
+      setIsSearchFocused(false);
+      if (window.scrollY > 120) {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    },
+    [saveRecentSearch],
+  );
+
+  const handleSelectRecentSearch = useCallback(
+    (query: string) => {
+      setSearchQuery(query);
+      saveRecentSearch(query);
+      setIsSearchFocused(false);
+      if (window.scrollY > 120) {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    },
+    [saveRecentSearch],
+  );
+
+  const handleClearSearch = useCallback(() => {
+    setSearchQuery("");
+  }, []);
 
   const handleChangeViewMode = useCallback(
     (nextMode: InventoryViewMode) => {
@@ -188,12 +420,21 @@ export function InventoryPage({
 
   const handleSelectProduct = useCallback(
     (product: InventoryProduct, replaceHistory = false) => {
+      if (searchQuery.trim().length > 0 && filteredProducts.length > 0) {
+        saveRecentSearch(searchQuery);
+      }
       saveCurrentScrollPosition(sessionKey);
       navigate(`/inventory/${encodeURIComponent(product.sku)}`, {
         replace: replaceHistory,
       });
     },
-    [navigate, sessionKey],
+    [
+      filteredProducts.length,
+      navigate,
+      saveRecentSearch,
+      searchQuery,
+      sessionKey,
+    ],
   );
 
   const handleCardSelect = useCallback(
@@ -223,18 +464,27 @@ export function InventoryPage({
   );
 
   function handleClearStockAlertFilter() {
-    const next = new URLSearchParams(searchParams);
-    next.delete("filter");
-    setSearchParams(next, { replace: true });
+    filters.removeChip({
+      id: "stockAlerts:on",
+      group: "stockAlerts",
+      value: "on",
+      label: "Stock Alerts",
+    });
   }
 
   function handleClearAllFilters() {
-    setSelectedCategory("All");
-    setSearchQuery("");
-    if (stockAlertsOnly) {
-      handleClearStockAlertFilter();
-    }
+    filters.resetAllApplied();
   }
+
+  const handleApplyFilters = useCallback(() => {
+    filters.applyDraft();
+    if (window.scrollY > 4) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [filters]);
+
+  const recentPanelOpen =
+    isSearchFocused && searchQuery.trim().length === 0 && !clearConfirmOpen;
 
   return (
     <div data-testid="inventory-page" className="flex flex-col">
@@ -249,12 +499,48 @@ export function InventoryPage({
         data-testid="inventory-sticky-search"
         className="sticky top-[calc(60px+env(safe-area-inset-top))] z-[15] -mx-4 mt-2 border-b border-edge-subtle bg-canvas px-4 py-1.5 md:-mx-6 md:px-6 lg:top-[calc(64px+env(safe-area-inset-top))] lg:-mx-8 lg:px-8"
       >
-        <div className="flex w-full items-center gap-2 lg:max-w-2xl">
-          <ProductSearchBar value={searchQuery} onChange={setSearchQuery} />
-          <InventoryFilterButton
-            hasActiveFilter={stockAlertsOnly}
-            onClick={() => setFilterSheetOpen(true)}
+        <div
+          ref={searchAreaRef}
+          className="relative flex w-full flex-col lg:max-w-2xl"
+        >
+          <div className="flex w-full items-center gap-2">
+            <ProductSearchBar
+              value={searchQuery}
+              onChange={handleSearchChange}
+              onFocus={() => setIsSearchFocused(true)}
+              onBlur={() => {
+                if (!clearConfirmOpen) setIsSearchFocused(false);
+              }}
+              onSubmit={handleSubmitSearch}
+              onEscape={() => setIsSearchFocused(false)}
+            />
+            <InventoryFilterButton
+              hasActiveFilter={hasActiveFilters}
+              activeCount={filters.activeGroupCount}
+              onClick={filters.openSheet}
+            />
+          </div>
+
+          <RecentSearchPanel
+            open={recentPanelOpen}
+            searches={recentSearches}
+            onSelect={handleSelectRecentSearch}
+            onRemove={removeRecentSearch}
+            onClearAll={clearAllRecentSearches}
+            onRequestConfirmChange={(open) => {
+              setClearConfirmOpen(open);
+              if (!open) setIsSearchFocused(false);
+            }}
           />
+
+          {isSearching && (
+            <SearchSuggestion
+              query={searchQuery}
+              matchMode={matchMode}
+              suggestion={suggestion}
+              onAcceptSuggestion={handleAcceptSuggestion}
+            />
+          )}
         </div>
       </div>
 
@@ -262,9 +548,16 @@ export function InventoryPage({
       <div className="mt-2 flex flex-col gap-2">
         <CategoryChips
           categories={INVENTORY_CATEGORIES}
-          selected={selectedCategory}
+          selectedCategories={filters.appliedFilters.categories}
           counts={categoryCounts}
-          onSelect={setSelectedCategory}
+          onSelect={filters.selectQuickCategory}
+        />
+
+        {/* Active removable filter chips (excludes redundant single-category chip) */}
+        <ActiveFilterChips
+          chips={filters.activeChips}
+          onRemoveChip={filters.removeChip}
+          onClearAll={handleClearAllFilters}
         />
 
         {/* Preserve incoming ?filter=stock-alerts context visibly */}
@@ -292,6 +585,17 @@ export function InventoryPage({
         <ProductListToolbar
           label={toolbarLabel}
           count={filteredProducts.length}
+          searchCountLabel={isSearching ? resultCountLabel : undefined}
+          sortControl={
+            <InventorySortControl
+              sort={sortState.sort}
+              activeMeta={sortState.activeMeta}
+              isDefault={sortState.isDefault}
+              options={sortState.availableOptions}
+              onSelect={sortState.setSort}
+              onReset={sortState.resetSort}
+            />
+          }
           viewMode={viewMode}
           onChangeViewMode={handleChangeViewMode}
         />
@@ -306,7 +610,13 @@ export function InventoryPage({
           <InventoryEmptyState
             variant="no-matches"
             hasSearchQuery={searchQuery.trim().length > 0}
+            searchQuery={searchQuery}
+            hasActiveFilters={hasActiveFilters}
+            hasAdvancedFilters={hasAdvancedFilters}
+            onClearSearch={handleClearSearch}
+            onAddProduct={handleAddProduct}
             onClearFilters={handleClearAllFilters}
+            onEditFilters={filters.openSheet}
           />
         ) : (
           <ProductContentArea
@@ -319,57 +629,33 @@ export function InventoryPage({
             activeActionsSku={actionsSku}
             forceVirtual={forceVirtual}
             scrollHandleRef={virtualScrollHandleRef}
+            highlightQuery={isSearching ? searchHighlightQuery : undefined}
           />
         )}
       </div>
 
-      {/* Lightweight Filter Preview Sheet (advanced filters planned for Phase 06) */}
-      <BottomSheet
-        open={filterSheetOpen}
-        title="Filters"
-        onClose={() => setFilterSheetOpen(false)}
-      >
-        <div
-          data-testid="inventory-filter-sheet"
-          className="flex flex-col gap-4"
-        >
-          <p className="text-[14px] leading-5 text-fg-secondary">
-            Advanced search and filtering options (stock status, tracking mode,
-            and sorting) will be available in Phase 06.
-          </p>
-
-          {stockAlertsOnly ? (
-            <div className="flex flex-col gap-3 rounded-lg border border-warning-border bg-warning-soft/60 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-semibold text-warning-text">
-                  Active filter: Stock Alerts
-                </span>
-                <span className="ds-numeric text-[12px] font-medium text-warning-text">
-                  {categoryCounts.All} items
-                </span>
-              </div>
-              <Button
-                variant="outline"
-                fullWidth
-                onClick={() => {
-                  handleClearStockAlertFilter();
-                  setFilterSheetOpen(false);
-                }}
-              >
-                Clear Stock Alerts Filter
-              </Button>
-            </div>
-          ) : (
-            <Button
-              variant="outline"
-              fullWidth
-              onClick={() => setFilterSheetOpen(false)}
-            >
-              Close
-            </Button>
-          )}
-        </div>
-      </BottomSheet>
+      {/* Phase 06.3 Advanced Product Filters (Mobile Sheet / Desktop Side Drawer) */}
+      <InventoryFilterSheet
+        open={filters.isOpen}
+        draft={filters.draftFilters}
+        options={filters.draftOptions}
+        previewCount={draftCombinedPreviewCount}
+        onCancel={filters.cancelSheet}
+        onApply={handleApplyFilters}
+        onResetDraft={filters.resetDraft}
+        onToggleCategory={filters.toggleDraftCategory}
+        onToggleSubcategory={filters.toggleDraftSubcategory}
+        onToggleBrand={filters.toggleDraftBrand}
+        onToggleModel={filters.toggleDraftModel}
+        onToggleCapacity={filters.toggleDraftCapacity}
+        onToggleSize={filters.toggleDraftSize}
+        onToggleMaterial={filters.toggleDraftMaterial}
+        onToggleCustomAttribute={filters.toggleDraftCustomAttribute}
+        onToggleStockStatus={filters.toggleDraftStockStatus}
+        onClearStockStatuses={filters.clearDraftStockStatuses}
+        onChangeTrackingType={filters.setDraftTrackingType}
+        onToggleManualLevel={filters.toggleDraftManualLevel}
+      />
 
       {/* Customer-safe full-screen product photo viewer (Phase 05.4) */}
       <ProductImageViewer

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Phase 05.10 Inventory UI Final Refinement & Integration Journey", () => {
-  test("hides duplicate global header search button on /inventory while keeping it on Home", async ({
+  test("keeps single global header search button available on Home and Inventory (Phase 06.4)", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -17,7 +17,7 @@ test.describe("Phase 05.10 Inventory UI Final Refinement & Integration Journey",
       page
         .locator("header")
         .getByRole("button", { name: "Search products or SKU" }),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
     await expect(page.getByTestId("inventory-search-input")).toBeVisible();
   });
 

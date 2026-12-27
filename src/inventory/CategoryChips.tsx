@@ -2,7 +2,9 @@ import type { InventoryCategory } from "./inventoryData";
 
 export interface CategoryChipsProps {
   categories: readonly InventoryCategory[];
-  selected: InventoryCategory;
+  selected?: InventoryCategory;
+  /** Optional multi-selected category values synchronized with InventoryFilterSheet. */
+  selectedCategories?: readonly string[];
   counts?: Partial<Record<InventoryCategory, number>>;
   onSelect: (category: InventoryCategory) => void;
 }
@@ -14,7 +16,8 @@ export interface CategoryChipsProps {
  */
 export function CategoryChips({
   categories,
-  selected,
+  selected = "All",
+  selectedCategories,
   onSelect,
 }: CategoryChipsProps) {
   return (
@@ -25,7 +28,11 @@ export function CategoryChips({
       className="-mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden"
     >
       {categories.map((category) => {
-        const isSelected = category === selected;
+        const isSelected = selectedCategories
+          ? category === "All"
+            ? selectedCategories.length === 0
+            : selectedCategories.includes(category)
+          : category === selected;
         return (
           <button
             key={category}

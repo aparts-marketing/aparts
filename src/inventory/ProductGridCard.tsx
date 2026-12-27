@@ -8,6 +8,11 @@ import { ProductPriceDisplay } from "./ProductPriceDisplay";
 import { usePriceVisibility } from "./PriceVisibilityProvider";
 import { ProductStockBadge } from "./ProductStockBadge";
 
+import {
+  getSkuHighlightSegments,
+  renderHighlightedText,
+} from "./searchHighlight";
+
 export interface ProductGridCardProps {
   product: InventoryProduct;
   onSelect: (product: InventoryProduct) => void;
@@ -32,6 +37,8 @@ export interface ProductGridCardProps {
   actionsExpanded?: boolean;
   /** Eagerly loads initially visible above-the-fold product thumbnails. */
   priority?: boolean;
+  /** Optional active search query for subtle safe text highlighting. */
+  highlightQuery?: string;
 }
 
 /**
@@ -46,10 +53,16 @@ export const ProductGridCard = memo(function ProductGridCard({
   activeActionsSku,
   actionsExpanded,
   priority = false,
+  highlightQuery,
 }: ProductGridCardProps) {
   const { mode: priceMode } = usePriceVisibility();
   const showPrices = priceMode !== "hidden";
   const isExpanded = actionsExpanded ?? activeActionsSku === product.sku;
+  const skuContent = highlightQuery?.trim()
+    ? renderHighlightedText(
+        getSkuHighlightSegments(product.sku, highlightQuery),
+      )
+    : product.sku;
 
   return (
     <article
@@ -118,13 +131,14 @@ export const ProductGridCard = memo(function ProductGridCard({
         >
           <ProductName
             name={product.name}
+            highlightQuery={highlightQuery}
             className="min-h-[38px] text-[14px] leading-[19px] sm:min-h-[40px] sm:text-[15px] sm:leading-5"
           />
           <span
             data-testid="product-sku"
             className="ds-numeric text-[12px] font-medium leading-4 text-fg-muted"
           >
-            {product.sku}
+            {skuContent}
           </span>
         </button>
 

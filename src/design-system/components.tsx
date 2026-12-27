@@ -186,6 +186,9 @@ export interface SearchInputProps extends Omit<
   label?: string;
   value: string;
   onChange: (value: string) => void;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
+  onClear?: () => void;
+  inputClassName?: string;
 }
 
 export function SearchInput({
@@ -196,6 +199,9 @@ export function SearchInput({
   disabled,
   id,
   className,
+  inputRef,
+  onClear,
+  inputClassName,
   ...props
 }: SearchInputProps) {
   const autoId = useId();
@@ -227,6 +233,7 @@ export function SearchInput({
           aria-hidden="true"
         />
         <input
+          ref={inputRef}
           id={inputId}
           type="search"
           disabled={disabled}
@@ -234,14 +241,20 @@ export function SearchInput({
           placeholder={placeholder}
           aria-label={label ? undefined : placeholder}
           onChange={(e) => onChange(e.target.value)}
-          className="min-h-touch w-full min-w-0 bg-transparent text-[16px] leading-[22px] text-fg-primary placeholder:text-fg-muted focus:outline-none sm:text-[14px] [&::-webkit-search-cancel-button]:hidden"
+          className={cx(
+            "min-h-touch w-full min-w-0 bg-transparent text-[16px] leading-[22px] text-fg-primary placeholder:text-fg-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden",
+            inputClassName ?? "sm:text-[14px]",
+          )}
           {...props}
         />
         {value && !disabled && (
           <button
             type="button"
             aria-label="Clear search"
-            onClick={() => onChange("")}
+            onClick={() => {
+              onChange("");
+              onClear?.();
+            }}
             className="ds-focus-ring inline-flex h-touch w-touch shrink-0 items-center justify-center rounded-r-md text-fg-muted hover:text-fg-primary"
           >
             <X className="h-[18px] w-[18px] stroke-[2]" />

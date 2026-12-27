@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { GlobalProductSearch } from "../inventory";
 import {
   AppLayout,
   DesktopSidebarNav,
@@ -7,7 +8,6 @@ import {
   MobileBottomNav,
   PageContainer,
   ProfileSheet,
-  SearchOverlay,
   SidebarProfileButton,
   SyncStatusSheet,
   type HeaderOverlayType,
@@ -45,7 +45,8 @@ export interface AppShellProps {
 /**
  * Persistent nested layout route hosting AppLayout, DesktopSidebarNav,
  * AppHeader, MobileBottomNav, dynamic document titles, scroll restoration,
- * and history-backed overlays (so Android/browser Back closes overlays first).
+ * and history-backed overlays (so Android/browser Back closes overlays first
+ * without unmounting underlying pages, billing drafts, or unfinished forms).
  */
 export function AppShell({ syncState, onSyncNow }: AppShellProps) {
   const location = useLocation();
@@ -111,6 +112,50 @@ export function AppShell({ syncState, onSyncNow }: AppShellProps) {
     navigate(-1);
   }
 
+  // Optional desktop Ctrl+K / Cmd+K shortcut to open Global Product Search.
+  // Never overrides normal typing inside inputs, textareas, selects, or editable fields.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+        return;
+      }
+      if (event.key.toLowerCase() !== "k") return;
+
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      if (activeOverlay !== "search") {
+        const nextState: OverlayHistoryState = {
+          ...(state ?? {}),
+          apartsOverlay: "search",
+          overlaySession: sessionIdRef.current,
+        };
+        navigate(location.pathname + location.search + location.hash, {
+          state: nextState,
+          replace: Boolean(activeOverlay),
+        });
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    activeOverlay,
+    location.hash,
+    location.pathname,
+    location.search,
+    navigate,
+    state,
+  ]);
+
   function navigateIfChanged(targetPath: string, nextState?: object) {
     const normalizedTarget = normalizePathname(targetPath);
     if (normalizedTarget === pathname && !activeOverlay) return;
@@ -151,7 +196,6 @@ export function AppShell({ syncState, onSyncNow }: AppShellProps) {
             activeOverlay={activeOverlay}
             onOpenOverlay={openOverlay}
             hideProfileOnDesktop
-            hideSearchButton={pathname === "/inventory"}
           />
         }
         sidebarContent={
@@ -182,12 +226,12 @@ export function AppShell({ syncState, onSyncNow }: AppShellProps) {
         </PageContainer>
       </AppLayout>
 
-      {/* History-backed mutually-exclusive overlays */}
-      <SearchOverlay
+      {/* History-backed mutually-exclusive overlays (underlying route stays mounted!) */}
+      <GlobalProductSearch
         open={activeOverlay === "search"}
         query={searchQuery}
         onQueryChange={setSearchQuery}
-        onClose={closeOverlay}
+        onCloseSearch={closeOverlay}
       />
       <SyncStatusSheet
         open={activeOverlay === "sync"}
