@@ -86,6 +86,7 @@ export { SectionHeader, type SectionHeaderProps } from "./SectionHeader";
 export { StockAlertRow, type StockAlertRowProps } from "./StockAlertRow";
 export {
   evaluateProductStock,
+  getNegativeStockReviewProducts,
   getStockAlertSummary,
   isStockConfigured,
   MANUAL_STOCK_LEVELS,
@@ -99,6 +100,7 @@ export {
 } from "./stockAlerts";
 export {
   StockStatusBadge,
+  type StockBadgeSeverity,
   type StockStatusBadgeProps,
 } from "./StockStatusBadge";
 export {

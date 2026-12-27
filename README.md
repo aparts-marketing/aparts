@@ -24,16 +24,16 @@ npm run dev
 ## റൂട്ടിങ്ങും പ്രിവ്യൂ പേജുകളും
 
 - `/` — Phase 04.1–04.6 ഹോം സ്ക്രീൻ (IST ആശംസ, `Quick Actions`, പങ്കിട്ട പ്രൈവസി ടോഗിളുള്ള `Today's Summary`, `Low Stock Alerts`, `Recent Transactions`, സ്കെലിറ്റണുകൾ & പിശക് അതിരുകൾ) & React Router ആപ്പ് ഷെൽ (23 റൂട്ടുകൾ + `/inventory/:sku` + 404; Cloudflare Pages-ന് `public/_redirects`).
-- `/inventory` — Phase 05.1 ഇൻവെന്ററി പേജ് ലേഔട്ട് (സ്റ്റിക്കി തിരച്ചിൽ, കാറ്റഗറി ചിപ്പുകൾ, List/Grid സ്വിച്ചർ, `?filter=stock-alerts` ഏകീകരണം, താൽക്കാലിക വരികൾ).
+- `/inventory` — Phase 05.1–05.10 ഇൻവെന്ററി പേജ് (അന്തിമ UI പരിഷ്കരണം പൂർത്തിയായി), ലിസ്റ്റ് & ഗ്രിഡ് കാർഡുകൾ, ഫുൾ-സ്ക്രീൻ ചിത്ര പ്രിവ്യൂ (`src/image-viewer/`), വില ദൃശ്യത, ഏകീകൃത സ്റ്റോക്ക് നില & ഷീറ്റ്, ക്വിക്ക് ആക്ഷനുകൾ, സ്ഥിരമായ വ്യൂ സ്വിച്ചിങ്, `48+` ഉൽപ്പന്നങ്ങൾക്കായുള്ള TanStack Virtual വെർച്വലൈസേഷൻ & ഒബ്ജക്റ്റ്-URL കാഷ് ([പ്രകടന റിപ്പോർട്ട്](docs/PERFORMANCE.md)).
 - `/prototype.html` — പഴയ Dexie ഇൻവെന്ററി/ബില്ലിങ് പ്രോട്ടോടൈപ്പ് (സംരക്ഷിച്ചിരിക്കുന്നു).
-- ഡെവലപ്മെന്റ്-മാത്രമായ പ്രിവ്യൂ റൂട്ടുകൾ (`npm run dev`-ൽ മാത്രം): `/dev/design-system`, `/dev/logo-concepts`, `/dev/logo-final`, `/dev/branding`.
+- ഡെവലപ്മെന്റ്-മാത്രമായ പ്രിവ്യൂ റൂട്ടുകൾ (`npm run dev`-ൽ മാത്രം): `/dev/design-system`, `/dev/logo-concepts`, `/dev/logo-final`, `/dev/branding`, `/dev/inventory-perf`.
 - സ്റ്റാൻഡ്‌അലോൺ റഫറൻസ് HTML പേജുകൾ: `/design-system.html`, `/logo-concepts.html`, `/logo-final.html`, `/branding.html`, `/layout.html`.
 
 ## രേഖകൾ
 
 - [ആവശ്യകതകളും നിർദേശിച്ച രൂപകൽപ്പനയും v3](docs/Requirements.md) · [Word പകർപ്പ്](docs/APARTS_Requirements_v3.docx)
 - [സൗകര്യങ്ങൾ](docs/FEATURES.md) · [ബിസിനസ് നിയമങ്ങൾ](docs/BUSINESS_LOGIC.md) · [തീരുമാനങ്ങൾ](docs/DECISIONS.md)
-- [സാങ്കേതിക ഘടന](docs/ARCHITECTURE.md) · [ഡാറ്റ](docs/DATABASE.md) · [API](docs/API.md) · [അനുമതികൾ](docs/PERMISSIONS.md)
+- [സാങ്കേതിക ഘടന](docs/ARCHITECTURE.md) · [പ്രകടനം](docs/PERFORMANCE.md) · [ഡാറ്റ](docs/DATABASE.md) · [API](docs/API.md) · [അനുമതികൾ](docs/PERMISSIONS.md)
 - [വിന്യാസം](docs/DEPLOYMENT.md) · [പരിമിതികൾ](docs/KNOWN_ISSUES.md) · [അടുത്ത ഘട്ടങ്ങൾ](docs/ROADMAP.md)
 - [വികസന നിർദേശങ്ങൾ](AGENTS.md) · [മാറ്റങ്ങൾ](CHANGELOG.md)
 

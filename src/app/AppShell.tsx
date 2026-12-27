@@ -151,6 +151,7 @@ export function AppShell({ syncState, onSyncNow }: AppShellProps) {
             activeOverlay={activeOverlay}
             onOpenOverlay={openOverlay}
             hideProfileOnDesktop
+            hideSearchButton={pathname === "/inventory"}
           />
         }
         sidebarContent={

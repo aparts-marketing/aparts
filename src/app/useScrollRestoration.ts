@@ -17,16 +17,31 @@ export function useScrollRestoration() {
   const pathname = normalizePathname(location.pathname);
   const prevPathRef = useRef<string>(pathname);
   const activePathRef = useRef<string>(pathname);
+  const restoringRef = useRef(false);
 
   // Continuously save scroll position for the active pathname.
   useEffect(() => {
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
     activePathRef.current = pathname;
 
     let frame = 0;
     const handleScroll = () => {
-      if (frame) return;
+      if (frame || restoringRef.current) return;
+      if (
+        normalizePathname(window.location.pathname) !== activePathRef.current
+      ) {
+        return;
+      }
       frame = requestAnimationFrame(() => {
         frame = 0;
+        if (restoringRef.current) return;
+        if (
+          normalizePathname(window.location.pathname) !== activePathRef.current
+        ) {
+          return;
+        }
         // Skip recording when an overlay temporarily locks body scrolling.
         if (document.body.style.overflow === "hidden") return;
         scrollByPath.set(activePathRef.current, window.scrollY);
@@ -47,13 +62,31 @@ export function useScrollRestoration() {
 
     if (navigationType === "POP") {
       const saved = scrollByPath.get(pathname) ?? 0;
-      requestAnimationFrame(() => {
+      restoringRef.current = true;
+      window.scrollTo({ top: saved, behavior: "instant" });
+      let innerFrame = 0;
+      const outerFrame = requestAnimationFrame(() => {
         window.scrollTo({ top: saved, behavior: "instant" });
+        innerFrame = requestAnimationFrame(() => {
+          restoringRef.current = false;
+        });
       });
-      return;
+      return () => {
+        cancelAnimationFrame(outerFrame);
+        if (innerFrame) cancelAnimationFrame(innerFrame);
+        restoringRef.current = false;
+      };
     }
 
+    restoringRef.current = true;
     window.scrollTo({ top: 0, behavior: "instant" });
+    const frame = requestAnimationFrame(() => {
+      restoringRef.current = false;
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      restoringRef.current = false;
+    };
   }, [pathname, navigationType]);
 }
 

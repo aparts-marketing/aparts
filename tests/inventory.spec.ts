@@ -19,10 +19,10 @@ test.describe("Phase 05.1 Inventory page layout", () => {
 
     await expect(page).toHaveTitle("Inventory | APARTS Marketing");
     await expect(page.getByTestId("inventory-total-count")).toHaveText(
-      "13 Products",
+      "14 Products",
     );
     await expect(page.getByTestId("inventory-toolbar-heading")).toContainText(
-      "All Products (13)",
+      "All Products (14)",
     );
 
     // Category selection
@@ -38,7 +38,7 @@ test.describe("Phase 05.1 Inventory page layout", () => {
     );
     await page.getByTestId("inventory-clear-filters").click();
     await expect(page.getByTestId("inventory-toolbar-heading")).toContainText(
-      "All Products (13)",
+      "All Products (14)",
     );
 
     // Search + clear button
@@ -49,7 +49,7 @@ test.describe("Phase 05.1 Inventory page layout", () => {
     );
     await page.getByRole("button", { name: "Clear search" }).click();
     await expect(page.getByTestId("inventory-toolbar-heading")).toContainText(
-      "All Products (13)",
+      "All Products (14)",
     );
 
     // Grid / List toggle

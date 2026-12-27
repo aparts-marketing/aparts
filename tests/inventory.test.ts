@@ -9,23 +9,27 @@ import {
 } from "../src/inventory/inventoryData.ts";
 
 describe("inventoryData helpers", () => {
-  it("excludes archived products from active count (13 active out of 14 sample items)", () => {
+  it("excludes archived products from active count (14 active out of 15 sample items)", () => {
     const active = getActiveInventoryProducts(sampleInventoryProducts);
-    assert.equal(sampleInventoryProducts.length, 14);
-    assert.equal(active.length, 13);
+    assert.equal(sampleInventoryProducts.length, 15);
+    assert.equal(active.length, 14);
     assert.equal(
       active.some((p) => p.sku === "AP-1010"),
       false,
+    );
+    assert.equal(
+      active.some((p) => p.sku === "AP-1006"),
+      true,
     );
   });
 
   it("computes accurate category counts across all active products and stock alerts", () => {
     const allCounts = getCategoryCounts(sampleInventoryProducts);
     assert.deepEqual(allCounts, {
-      All: 13,
+      All: 14,
       "Pressure Cooker": 3,
       "Gas Stove": 4,
-      "Washing Machine": 2,
+      "Washing Machine": 3,
       Refrigerator: 4,
       Others: 0,
     });

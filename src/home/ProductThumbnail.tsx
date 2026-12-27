@@ -6,23 +6,43 @@ export interface ProductThumbnailProps {
   photo: number | string | null;
   /** Accessible alternative text (decorative empty string inside labeled rows). */
   alt?: string;
+  /** Square thumbnail dimension in pixels (defaults to 48; ignored when fluid is true). */
+  size?: number;
+  /** When true, fills parent width with a responsive 1:1 square container. */
+  fluid?: boolean;
+  /** When true, eagerly loads above-the-fold images with high fetch priority. */
+  priority?: boolean;
   className?: string;
 }
 
 /**
- * Reusable 48×48px rounded product thumbnail preserving image aspect ratio.
+ * Reusable square rounded product thumbnail preserving image aspect ratio.
  * Supports both the bundled 4×4 appliance spare-parts sprite sheet (/parts.png)
  * and standalone image URLs, with a graceful Package icon fallback.
  */
 export function ProductThumbnail({
   photo,
   alt = "",
+  size = 48,
+  fluid = false,
+  priority = false,
   className,
 }: ProductThumbnailProps) {
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const sizeClass = fluid
+    ? "aspect-square w-full"
+    : size === 80
+      ? "h-20 w-20"
+      : size === 64
+        ? "h-16 w-16"
+        : size === 56
+          ? "h-14 w-14"
+          : "h-12 w-12";
+  const iconSize = fluid ? 36 : size >= 72 ? 28 : 20;
 
   const containerClass = [
-    "inline-flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-edge-subtle bg-surface-subtle text-fg-muted",
+    "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-edge-subtle bg-surface-subtle text-fg-muted",
+    sizeClass,
     className ?? "",
   ]
     .filter(Boolean)
@@ -36,7 +56,7 @@ export function ProductThumbnail({
         <span
           role={alt ? "img" : undefined}
           aria-label={alt || undefined}
-          className="block h-full w-full bg-no-repeat"
+          className="block h-full w-full bg-no-repeat mix-blend-multiply"
           style={{
             backgroundImage: "url('/parts.png')",
             backgroundSize: "400% 400%",
@@ -47,26 +67,32 @@ export function ProductThumbnail({
     );
   }
 
-  if (typeof photo === "string" && photo.trim().length > 0 && !failed) {
+  const trimmedPhoto = typeof photo === "string" ? photo.trim() : "";
+  if (trimmedPhoto.length > 0 && failedSrc !== trimmedPhoto) {
     return (
       <span className={containerClass}>
         <img
-          src={photo}
+          src={trimmedPhoto}
           alt={alt}
-          width={48}
-          height={48}
-          loading="lazy"
+          width={fluid ? 320 : size}
+          height={fluid ? 320 : size}
+          loading={priority ? "eager" : "lazy"}
           decoding="async"
-          onError={() => setFailed(true)}
-          className="h-full w-full object-contain p-0.5"
+          fetchPriority={priority ? "high" : "auto"}
+          onError={() => setFailedSrc(trimmedPhoto)}
+          className="h-full w-full object-contain p-1"
         />
       </span>
     );
   }
 
   return (
-    <span className={containerClass} aria-hidden={alt === ""}>
-      <Package size={20} strokeWidth={1.75} />
+    <span
+      data-testid="product-thumbnail-fallback"
+      className={containerClass}
+      aria-hidden={alt === ""}
+    >
+      <Package size={iconSize} strokeWidth={1.65} />
     </span>
   );
 }

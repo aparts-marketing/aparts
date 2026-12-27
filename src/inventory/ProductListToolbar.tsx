@@ -1,6 +1,8 @@
-import { LayoutGrid, List } from "lucide-react";
+import type { InventoryViewMode } from "./InventoryPreferences";
+import { InventoryViewSwitcher } from "./InventoryViewSwitcher";
+import { PriceDisplaySelector } from "./PriceDisplaySelector";
 
-export type InventoryViewMode = "list" | "grid";
+export type { InventoryViewMode };
 
 export interface ProductListToolbarProps {
   label: string;
@@ -11,7 +13,8 @@ export interface ProductListToolbarProps {
 
 /**
  * Toolbar displaying the active category/filter label and matching product
- * count on the left, with reserved List / Grid view switcher controls on the right.
+ * count on the left, with the compact Price Display selector and List / Grid
+ * view switcher on the right. Wraps cleanly on narrow screens (320px).
  */
 export function ProductListToolbar({
   label,
@@ -22,7 +25,7 @@ export function ProductListToolbar({
   return (
     <div
       data-testid="inventory-toolbar"
-      className="flex items-center justify-between gap-3"
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5"
     >
       <h2
         data-testid="inventory-toolbar-heading"
@@ -31,44 +34,13 @@ export function ProductListToolbar({
         {label} <span className="font-medium text-fg-muted">({count})</span>
       </h2>
 
-      <div
-        role="group"
-        aria-label="View layout"
-        className="inline-flex shrink-0 items-center rounded-md border border-edge-default bg-surface p-0.5 shadow-xs"
-      >
-        <button
-          type="button"
-          data-testid="view-mode-list"
-          aria-label="List view"
-          aria-pressed={viewMode === "list"}
-          title="List view"
-          onClick={() => onChangeViewMode("list")}
-          className={[
-            "ds-focus-ring inline-flex h-touch w-touch items-center justify-center rounded transition-colors duration-100 motion-reduce:transition-none",
-            viewMode === "list"
-              ? "bg-brand-primary-soft text-fg-brand"
-              : "text-fg-muted hover:bg-surface-subtle hover:text-fg-primary",
-          ].join(" ")}
-        >
-          <List size={18} strokeWidth={1.9} aria-hidden="true" />
-        </button>
+      <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:ml-auto sm:w-auto sm:justify-end">
+        <PriceDisplaySelector />
 
-        <button
-          type="button"
-          data-testid="view-mode-grid"
-          aria-label="Grid view"
-          aria-pressed={viewMode === "grid"}
-          title="Grid view"
-          onClick={() => onChangeViewMode("grid")}
-          className={[
-            "ds-focus-ring inline-flex h-touch w-touch items-center justify-center rounded transition-colors duration-100 motion-reduce:transition-none",
-            viewMode === "grid"
-              ? "bg-brand-primary-soft text-fg-brand"
-              : "text-fg-muted hover:bg-surface-subtle hover:text-fg-primary",
-          ].join(" ")}
-        >
-          <LayoutGrid size={18} strokeWidth={1.9} aria-hidden="true" />
-        </button>
+        <InventoryViewSwitcher
+          viewMode={viewMode}
+          onChangeViewMode={onChangeViewMode}
+        />
       </div>
     </div>
   );

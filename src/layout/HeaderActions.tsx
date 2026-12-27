@@ -79,11 +79,13 @@ export interface HeaderActionsProps {
   ownerInitials?: string;
   /** Hides the circular profile button on desktop (>= 1024px) when the sidebar displays it. */
   hideProfileOnDesktop?: boolean;
+  /** Hides the global search trigger on screens that already provide an inline sticky search bar (e.g. /inventory). */
+  hideSearchButton?: boolean;
 }
 
 /**
  * Compact header quick actions cluster:
- * - Global product search button
+ * - Global product search button (optional when page has inline search)
  * - Sync status cloud indicator
  * - Circular owner profile avatar (optionally hidden on desktop)
  *
@@ -95,6 +97,7 @@ export function HeaderActions({
   onOpenOverlay,
   ownerInitials = "SO",
   hideProfileOnDesktop = false,
+  hideSearchButton = false,
 }: HeaderActionsProps) {
   const sync = syncStateConfig[syncState];
   const SyncIcon = sync.icon;
@@ -102,16 +105,18 @@ export function HeaderActions({
   return (
     <div className="flex shrink-0 items-center gap-0.5 min-[360px]:gap-1">
       {/* A. Global product search */}
-      <button
-        type="button"
-        aria-label="Search products or SKU"
-        aria-expanded={activeOverlay === "search"}
-        aria-haspopup="dialog"
-        onClick={() => onOpenOverlay("search")}
-        className="ds-focus-ring inline-flex h-touch w-touch shrink-0 items-center justify-center rounded-md text-fg-secondary transition-colors duration-100 hover:bg-bg-subtle hover:text-fg-primary active:bg-bg-muted"
-      >
-        <Search size={20} strokeWidth={1.9} aria-hidden="true" />
-      </button>
+      {!hideSearchButton && (
+        <button
+          type="button"
+          aria-label="Search products or SKU"
+          aria-expanded={activeOverlay === "search"}
+          aria-haspopup="dialog"
+          onClick={() => onOpenOverlay("search")}
+          className="ds-focus-ring inline-flex h-touch w-touch shrink-0 items-center justify-center rounded-md text-fg-secondary transition-colors duration-100 hover:bg-bg-subtle hover:text-fg-primary active:bg-bg-muted"
+        >
+          <Search size={20} strokeWidth={1.9} aria-hidden="true" />
+        </button>
+      )}
 
       {/* B. Sync status indicator */}
       <button

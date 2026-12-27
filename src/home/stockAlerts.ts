@@ -83,7 +83,11 @@ export function evaluateProductStock(
   if (!isStockConfigured(product)) return null;
 
   if (product.stock.mode === "counted") {
-    const qty = Math.max(0, Math.floor(product.stock.qty as number));
+    const rawQty = Math.trunc(product.stock.qty as number);
+    // Negative stock requires conflict review — never silently clamp to zero.
+    if (rawQty < 0) return null;
+
+    const qty = rawQty;
     const threshold = Math.max(0, Math.floor(product.stock.lowStockThreshold));
 
     if (qty === 0) {
@@ -99,7 +103,8 @@ export function evaluateProductStock(
       return {
         severity: "low",
         priority: 3,
-        label: qty === 1 ? "1 pc left" : `${qty} pcs left`,
+        label:
+          qty === 1 ? "1 pc left" : `${qty.toLocaleString("en-IN")} pcs left`,
         sortOrder: qty,
       };
     }
@@ -173,4 +178,22 @@ export function getStockAlertSummary(
     totalAlertCount: alerts.length,
     alerts,
   };
+}
+
+/**
+ * Identifies active counted products carrying negative quantities (e.g., from
+ * future offline sync conflicts) separately from standard low-stock alerts.
+ * Preserves actual negative quantities without mutating records.
+ */
+export function getNegativeStockReviewProducts(
+  products: readonly StockAlertProduct[],
+): StockAlertProduct[] {
+  return products.filter(
+    (product) =>
+      !product.archived &&
+      product.stock.mode === "counted" &&
+      typeof product.stock.qty === "number" &&
+      Number.isFinite(product.stock.qty) &&
+      Math.trunc(product.stock.qty) < 0,
+  );
 }

@@ -16,11 +16,15 @@ export const INVENTORY_CATEGORIES = [
 export type InventoryCategory = (typeof INVENTORY_CATEGORIES)[number];
 
 /**
- * Lightweight inventory item projection for the Phase 05.1 Inventory layout.
+ * Lightweight inventory item projection for the Inventory listing.
  * Intentionally excludes purchase prices and supplier costs.
  */
 export interface InventoryProduct extends StockAlertProduct {
   category: Exclude<InventoryCategory, "All">;
+  /** Retail selling price in integer paise; null when not set. Never default to 0. */
+  retailPricePaise: number | null;
+  /** Wholesale selling price in integer paise; null when not set. Never default to 0. */
+  wholesalePricePaise: number | null;
 }
 
 const CATEGORY_BY_SKU: Record<string, Exclude<InventoryCategory, "All">> = {
@@ -29,6 +33,7 @@ const CATEGORY_BY_SKU: Record<string, Exclude<InventoryCategory, "All">> = {
   "AP-1003": "Washing Machine",
   "AP-1004": "Refrigerator",
   "AP-1005": "Pressure Cooker",
+  "AP-1006": "Washing Machine",
   "AP-1007": "Refrigerator",
   "AP-1008": "Gas Stove",
   "AP-1010": "Washing Machine",
@@ -40,18 +45,88 @@ const CATEGORY_BY_SKU: Record<string, Exclude<InventoryCategory, "All">> = {
   "AP-1016": "Gas Stove",
 };
 
+const DISPLAY_NAME_BY_SKU: Record<string, string> = {
+  "AP-1001": "Brass Gas Stove Burner – Large",
+  "AP-1002": "Pressure Cooker Gasket 5L",
+  "AP-1003": "Washing Machine Inlet Valve – Single Port",
+  "AP-1004": "Refrigerator Compressor",
+  "AP-1007": "Refrigerator Thermostat – Single Door Capillary Type",
+  "AP-1013": "Pressure Cooker Safety Valve",
+};
+
+/**
+ * Sample selling prices in integer paise (retail & wholesale only; NO purchase cost).
+ * Intentionally demonstrates:
+ * - Missing wholesale price (AP-1005)
+ * - Missing retail price (AP-1008)
+ * - Decimal selling prices (AP-1014)
+ * - Both selling prices missing (AP-1015)
+ */
+const SELLING_PRICES_BY_SKU: Record<
+  string,
+  { retailPricePaise: number | null; wholesalePricePaise: number | null }
+> = {
+  "AP-1001": { retailPricePaise: 28000, wholesalePricePaise: 22000 },
+  "AP-1002": { retailPricePaise: 12000, wholesalePricePaise: 10000 },
+  "AP-1003": { retailPricePaise: 35000, wholesalePricePaise: 29000 },
+  "AP-1004": { retailPricePaise: 320000, wholesalePricePaise: 280000 },
+  "AP-1005": { retailPricePaise: 14000, wholesalePricePaise: null },
+  "AP-1006": { retailPricePaise: 65000, wholesalePricePaise: 50000 },
+  "AP-1007": { retailPricePaise: 27500, wholesalePricePaise: 22000 },
+  "AP-1008": { retailPricePaise: null, wholesalePricePaise: 12500 },
+  "AP-1010": { retailPricePaise: 49500, wholesalePricePaise: 41000 },
+  "AP-1011": { retailPricePaise: 80000, wholesalePricePaise: 68000 },
+  "AP-1012": { retailPricePaise: 4500, wholesalePricePaise: 3000 },
+  "AP-1013": { retailPricePaise: 6000, wholesalePricePaise: 4500 },
+  "AP-1014": { retailPricePaise: 10050, wholesalePricePaise: 7525 },
+  "AP-1015": { retailPricePaise: null, wholesalePricePaise: null },
+  "AP-1016": { retailPricePaise: 11000, wholesalePricePaise: 8000 },
+};
+
+const EXTRA_INVENTORY_PRODUCTS: readonly InventoryProduct[] = [
+  {
+    sku: "AP-1006",
+    name: "Washing Machine Drain Pump",
+    photo: 5,
+    stock: { mode: "counted", qty: 8, lowStockThreshold: 3 },
+    category: "Washing Machine",
+    retailPricePaise: 65000,
+    wholesalePricePaise: 50000,
+  },
+];
+
 /**
  * Isolated sample inventory catalog derived from the project's shared
  * spare-part list (never touches Dexie prototype data).
  *
- * Includes 13 active products + 1 archived product (excluded from counts).
+ * Includes 14 active products + 1 archived product (excluded from counts),
+ * keeping stock alert count at 8 items.
  * "Others" intentionally has 0 items so the empty-category state is testable.
  */
-export const sampleInventoryProducts: readonly InventoryProduct[] =
-  sampleStockProducts.map((product) => ({
-    ...product,
-    category: CATEGORY_BY_SKU[product.sku] ?? "Others",
-  }));
+export const sampleInventoryProducts: readonly InventoryProduct[] = [
+  ...sampleStockProducts.map((product) => {
+    const prices = SELLING_PRICES_BY_SKU[product.sku] ?? {
+      retailPricePaise: null,
+      wholesalePricePaise: null,
+    };
+    return {
+      ...product,
+      name: DISPLAY_NAME_BY_SKU[product.sku] ?? product.name,
+      category: CATEGORY_BY_SKU[product.sku] ?? "Others",
+      retailPricePaise: prices.retailPricePaise,
+      wholesalePricePaise: prices.wholesalePricePaise,
+    };
+  }),
+  ...EXTRA_INVENTORY_PRODUCTS,
+];
+
+export function findInventoryProductBySku(
+  sku: string,
+): InventoryProduct | undefined {
+  return sampleInventoryProducts.find(
+    (p) => p.sku.toLowerCase() === sku.toLowerCase(),
+  );
+}
 
 export interface InventoryFilterOptions {
   category: InventoryCategory;
@@ -68,23 +143,33 @@ export function getActiveInventoryProducts(
   return products.filter((p) => !p.archived);
 }
 
+const nameCollator = new Intl.Collator("en");
+
 /**
  * Filters and sorts active products by category, name/SKU search query, and
  * optional stock-alerts filter (reusing centralized Phase 04.4 stock rules).
+ *
+ * Performance:
+ * - Caches evaluateProductStock results once per product instead of re-running
+ *   inside the O(N log N) sort comparator.
+ * - Uses a shared Intl.Collator("en") instance for fast sorting on 5,000+ items.
  */
 export function filterInventoryProducts(
   products: readonly InventoryProduct[],
   { category, query, stockAlertsOnly = false }: InventoryFilterOptions,
 ): InventoryProduct[] {
   const normalizedQuery = query.trim().toLowerCase();
+  const alertEvalCache = stockAlertsOnly
+    ? new Map<string, NonNullable<ReturnType<typeof evaluateProductStock>>>()
+    : null;
 
-  const matches = getActiveInventoryProducts(products).filter((product) => {
-    if (stockAlertsOnly && evaluateProductStock(product) === null) {
-      return false;
-    }
-    if (category !== "All" && product.category !== category) {
-      return false;
-    }
+  const matches: InventoryProduct[] = [];
+  for (let i = 0; i < products.length; i++) {
+    const product = products[i]!;
+    if (product.archived) continue;
+
+    if (category !== "All" && product.category !== category) continue;
+
     if (normalizedQuery.length > 0) {
       const hayName = product.name.toLowerCase();
       const haySku = product.sku.toLowerCase();
@@ -92,31 +177,38 @@ export function filterInventoryProducts(
         !hayName.includes(normalizedQuery) &&
         !haySku.includes(normalizedQuery)
       ) {
-        return false;
+        continue;
       }
     }
-    return true;
-  });
 
-  if (stockAlertsOnly) {
+    if (alertEvalCache) {
+      const evalResult = evaluateProductStock(product);
+      if (evalResult === null) continue;
+      alertEvalCache.set(product.sku, evalResult);
+    }
+
+    matches.push(product);
+  }
+
+  if (alertEvalCache) {
     matches.sort((a, b) => {
-      const evalA = evaluateProductStock(a)!;
-      const evalB = evaluateProductStock(b)!;
+      const evalA = alertEvalCache.get(a.sku)!;
+      const evalB = alertEvalCache.get(b.sku)!;
       if (evalA.priority !== evalB.priority) {
         return evalA.priority - evalB.priority;
       }
       if (evalA.sortOrder !== evalB.sortOrder) {
         return evalA.sortOrder - evalB.sortOrder;
       }
-      const byName = a.name.localeCompare(b.name, "en");
+      const byName = nameCollator.compare(a.name, b.name);
       if (byName !== 0) return byName;
-      return a.sku.localeCompare(b.sku, "en");
+      return nameCollator.compare(a.sku, b.sku);
     });
   } else {
     matches.sort((a, b) => {
-      const byName = a.name.localeCompare(b.name, "en");
+      const byName = nameCollator.compare(a.name, b.name);
       if (byName !== 0) return byName;
-      return a.sku.localeCompare(b.sku, "en");
+      return nameCollator.compare(a.sku, b.sku);
     });
   }
 
@@ -140,7 +232,9 @@ export function getCategoryCounts(
     Others: 0,
   };
 
-  for (const product of getActiveInventoryProducts(products)) {
+  for (let i = 0; i < products.length; i++) {
+    const product = products[i]!;
+    if (product.archived) continue;
     if (options.stockAlertsOnly && evaluateProductStock(product) === null) {
       continue;
     }
