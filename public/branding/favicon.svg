@@ -1,0 +1,10 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="APARTS Marketing favicon" shape-rendering="geometricPrecision">
+  <title>APARTS Marketing</title>
+  <rect width="64" height="64" rx="15" fill="#087B67"/>
+  <g transform="translate(8 8) scale(0.75)">
+    <path d="M8.5 11V53H15.5" stroke="#81E7BB" stroke-width="5"/>
+    <path d="M55.5 11V53H48.5" stroke="#81E7BB" stroke-width="5"/>
+    <path d="M16.5 51.5L28.4 12.5H35.6L47.5 51.5H39.8L32 23.8L24.2 51.5H16.5Z" fill="#FFFFFF"/>
+    <rect x="23.5" y="36" width="17" height="6.4" fill="#81E7BB"/>
+  </g>
+</svg>

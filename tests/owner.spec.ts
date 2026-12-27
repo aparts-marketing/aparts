@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 const click = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true }).click();
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/prototype.html");
   await expect(page.getByText("AP-1001")).toBeVisible();
 });
 test("new product, required photo, duplicates, opening stock and reload", async ({

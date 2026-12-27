@@ -1,0 +1,200 @@
+import { useEffect, useRef, useState } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import {
+  AppLayout,
+  DesktopSidebarNav,
+  HeaderActions,
+  MobileBottomNav,
+  PageContainer,
+  ProfileSheet,
+  SearchOverlay,
+  SidebarProfileButton,
+  SyncStatusSheet,
+  type HeaderOverlayType,
+  type NavItemId,
+  type SyncState,
+} from "../layout";
+import type { MenuItemConfig } from "../more";
+import { getPrimaryPath, getRouteMeta, normalizePathname } from "./routes";
+import {
+  saveCurrentScrollPosition,
+  useScrollRestoration,
+} from "./useScrollRestoration";
+
+const SIDEBAR_STORAGE_KEY = "aparts-sidebar-collapsed";
+
+interface OverlayHistoryState {
+  apartsOverlay?: Exclude<HeaderOverlayType, null>;
+  overlaySession?: string;
+  fromMore?: boolean;
+}
+
+function readCollapsedPreference(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export interface AppShellProps {
+  syncState: SyncState;
+  onSyncNow: () => void;
+}
+
+/**
+ * Persistent nested layout route hosting AppLayout, DesktopSidebarNav,
+ * AppHeader, MobileBottomNav, dynamic document titles, scroll restoration,
+ * and history-backed overlays (so Android/browser Back closes overlays first).
+ */
+export function AppShell({ syncState, onSyncNow }: AppShellProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const pathname = normalizePathname(location.pathname);
+  const routeMeta = getRouteMeta(pathname);
+
+  // Unique per-mount session token prevents stale overlays after hard reload.
+  const sessionIdRef = useRef<string>(
+    Math.random().toString(36).slice(2) + Date.now().toString(36),
+  );
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
+    readCollapsedPreference,
+  );
+
+  useScrollRestoration();
+
+  const state = (location.state ?? null) as OverlayHistoryState | null;
+  const activeOverlay: HeaderOverlayType =
+    state?.apartsOverlay && state?.overlaySession === sessionIdRef.current
+      ? state.apartsOverlay
+      : null;
+
+  const activePrimary: NavItemId = routeMeta?.primaryTab ?? "home";
+  const activeFeatureId = routeMeta?.featureItem?.id ?? null;
+  const headerTitle = routeMeta?.title ?? "Page not found";
+
+  // Keep browser tab title synchronized with the active route.
+  useEffect(() => {
+    document.title =
+      routeMeta?.documentTitle ?? "Page not found | APARTS Marketing";
+  }, [routeMeta]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        SIDEBAR_STORAGE_KEY,
+        String(sidebarCollapsed),
+      );
+    } catch {
+      // Ignore storage write errors in restricted modes.
+    }
+  }, [sidebarCollapsed]);
+
+  function openOverlay(overlay: Exclude<HeaderOverlayType, null>) {
+    if (activeOverlay === overlay) return;
+    const nextState: OverlayHistoryState = {
+      ...(state ?? {}),
+      apartsOverlay: overlay,
+      overlaySession: sessionIdRef.current,
+    };
+    // Push one history entry so Android Back / Browser Back closes the overlay first.
+    navigate(location.pathname + location.search + location.hash, {
+      state: nextState,
+      replace: Boolean(activeOverlay),
+    });
+  }
+
+  function closeOverlay() {
+    if (!activeOverlay) return;
+    navigate(-1);
+  }
+
+  function navigateIfChanged(targetPath: string, nextState?: object) {
+    const normalizedTarget = normalizePathname(targetPath);
+    if (normalizedTarget === pathname && !activeOverlay) return;
+    saveCurrentScrollPosition(pathname);
+    navigate(normalizedTarget, {
+      state: nextState,
+      // Avoid duplicate history entries when replacing an open overlay or same path.
+      replace: normalizedTarget === pathname,
+    });
+  }
+
+  function handleSelectPrimary(tab: NavItemId) {
+    navigateIfChanged(getPrimaryPath(tab));
+  }
+
+  function handleSelectFeature(item: MenuItemConfig) {
+    navigateIfChanged(item.path);
+  }
+
+  function handleLogoClick() {
+    if (pathname === "/" && activeOverlay) {
+      closeOverlay();
+      return;
+    }
+    navigateIfChanged("/");
+  }
+
+  return (
+    <>
+      <AppLayout
+        headerTitle={headerTitle}
+        onLogoClick={handleLogoClick}
+        sidebarCollapsed={sidebarCollapsed}
+        onToggleSidebarCollapse={() => setSidebarCollapsed((c) => !c)}
+        headerActions={
+          <HeaderActions
+            syncState={syncState}
+            activeOverlay={activeOverlay}
+            onOpenOverlay={openOverlay}
+            hideProfileOnDesktop
+          />
+        }
+        sidebarContent={
+          <DesktopSidebarNav
+            collapsed={sidebarCollapsed}
+            activePrimary={activePrimary}
+            activeFeatureId={activeFeatureId}
+            role="owner"
+            onSelectPrimary={(id) => handleSelectPrimary(id)}
+            onSelectFeature={handleSelectFeature}
+          />
+        }
+        sidebarFooter={
+          <SidebarProfileButton
+            collapsed={sidebarCollapsed}
+            onClick={() => openOverlay("profile")}
+          />
+        }
+        bottomNavContent={
+          <MobileBottomNav
+            activeTab={routeMeta ? routeMeta.primaryTab : "home"}
+            onSelect={handleSelectPrimary}
+          />
+        }
+      >
+        <PageContainer maxWidth="xl">
+          <Outlet />
+        </PageContainer>
+      </AppLayout>
+
+      {/* History-backed mutually-exclusive overlays */}
+      <SearchOverlay
+        open={activeOverlay === "search"}
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        onClose={closeOverlay}
+      />
+      <SyncStatusSheet
+        open={activeOverlay === "sync"}
+        syncState={syncState}
+        onSyncNow={onSyncNow}
+        onClose={closeOverlay}
+      />
+      <ProfileSheet open={activeOverlay === "profile"} onClose={closeOverlay} />
+    </>
+  );
+}

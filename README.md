@@ -21,6 +21,13 @@ npm run dev
 - `npm run build` TypeScript പരിശോധിച്ച് വിതരണത്തിനുള്ള ഫയലുകൾ `dist/`-ൽ സൃഷ്ടിക്കും.
 - `npm run test:ui` ആ ബിൽഡ് വീണ്ടും തയ്യാറാക്കി Chromium-ൽ പരീക്ഷിക്കും. [വിശദാംശങ്ങൾ](docs/TESTING.md).
 
+## റൂട്ടിങ്ങും പ്രിവ്യൂ പേജുകളും
+
+- `/` — Phase 04.1–04.6 ഹോം സ്ക്രീൻ (IST ആശംസ, `Quick Actions`, പങ്കിട്ട പ്രൈവസി ടോഗിളുള്ള `Today's Summary`, `Low Stock Alerts`, `Recent Transactions`, സ്കെലിറ്റണുകൾ & പിശക് അതിരുകൾ) & React Router ആപ്പ് ഷെൽ (23 റൂട്ടുകൾ + `/inventory/:sku` + 404; Cloudflare Pages-ന് `public/_redirects`).
+- `/prototype.html` — പഴയ Dexie ഇൻവെന്ററി/ബില്ലിങ് പ്രോട്ടോടൈപ്പ് (സംരക്ഷിച്ചിരിക്കുന്നു).
+- ഡെവലപ്മെന്റ്-മാത്രമായ പ്രിവ്യൂ റൂട്ടുകൾ (`npm run dev`-ൽ മാത്രം): `/dev/design-system`, `/dev/logo-concepts`, `/dev/logo-final`, `/dev/branding`.
+- സ്റ്റാൻഡ്‌അലോൺ റഫറൻസ് HTML പേജുകൾ: `/design-system.html`, `/logo-concepts.html`, `/logo-final.html`, `/branding.html`, `/layout.html`.
+
 ## രേഖകൾ
 
 - [ആവശ്യകതകളും നിർദേശിച്ച രൂപകൽപ്പനയും v3](docs/Requirements.md) · [Word പകർപ്പ്](docs/APARTS_Requirements_v3.docx)

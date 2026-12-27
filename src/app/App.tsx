@@ -1,0 +1,186 @@
+import { lazy, Suspense, useState } from "react";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { HomePage } from "../home";
+import type { SyncState } from "../layout/HeaderActions";
+import { AppShell } from "./AppShell";
+import { MoreRoutePage } from "./MoreRoutePage";
+import { NotFoundPage } from "./NotFoundPage";
+import { PrimaryPlaceholderPage } from "./PrimaryPlaceholderPage";
+import { ProductDetailPlaceholderPage } from "./ProductDetailPlaceholderPage";
+import { quickActionPlaceholderRoutes, secondaryMenuItems } from "./routes";
+import { SecondaryFeaturePage } from "./SecondaryFeaturePage";
+import { TransactionHistoryPlaceholderPage } from "./TransactionHistoryPlaceholderPage";
+
+// Development-only preview routes (never included in user navigation or prod builds).
+const DevDesignSystem = import.meta.env.DEV
+  ? lazy(() =>
+      import("../design-system/DesignSystemPage").then((m) => ({
+        default: m.DesignSystemPage,
+      })),
+    )
+  : null;
+const DevLogoConcepts = import.meta.env.DEV
+  ? lazy(() =>
+      import("../logo-concepts/LogoConceptsPage").then((m) => ({
+        default: m.LogoConceptsPage,
+      })),
+    )
+  : null;
+const DevLogoFinal = import.meta.env.DEV
+  ? lazy(() =>
+      import("../brand/LogoFinalPage").then((m) => ({
+        default: m.LogoFinalPage,
+      })),
+    )
+  : null;
+const DevBrandingAssets = import.meta.env.DEV
+  ? lazy(() =>
+      import("../brand/BrandingAssetsPage").then((m) => ({
+        default: m.BrandingAssetsPage,
+      })),
+    )
+  : null;
+
+function DevFallback() {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-canvas p-6 text-[14px] text-fg-muted">
+      Loading preview…
+    </div>
+  );
+}
+
+export function App() {
+  const [syncState, setSyncState] = useState<SyncState>("synced");
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Development-only preview routes (outside app navigation) */}
+        {import.meta.env.DEV &&
+          DevDesignSystem &&
+          DevLogoConcepts &&
+          DevLogoFinal &&
+          DevBrandingAssets && (
+            <>
+              <Route
+                path="/dev/design-system"
+                element={
+                  <Suspense fallback={<DevFallback />}>
+                    <DevDesignSystem />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/dev/logo-concepts"
+                element={
+                  <Suspense fallback={<DevFallback />}>
+                    <DevLogoConcepts />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/dev/logo-final"
+                element={
+                  <Suspense fallback={<DevFallback />}>
+                    <DevLogoFinal />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/dev/branding"
+                element={
+                  <Suspense fallback={<DevFallback />}>
+                    <DevBrandingAssets />
+                  </Suspense>
+                }
+              />
+            </>
+          )}
+
+        {/* Primary application shell (persistent nested layout) */}
+        <Route
+          element={
+            <AppShell
+              syncState={syncState}
+              onSyncNow={() => setSyncState("synced")}
+            />
+          }
+        >
+          <Route path="/" element={<HomePage />} />
+          <Route
+            path="/inventory"
+            element={
+              <PrimaryPlaceholderPage
+                tabId="inventory"
+                title="Inventory"
+                purpose="Products and stock management"
+              />
+            }
+          />
+          <Route
+            path="/billing"
+            element={
+              <PrimaryPlaceholderPage
+                tabId="billing"
+                title="Billing"
+                purpose="Create a new bill"
+              />
+            }
+          />
+          <Route
+            path="/sales"
+            element={
+              <PrimaryPlaceholderPage
+                tabId="sales"
+                title="Sales"
+                purpose="Sales and bill history"
+              />
+            }
+          />
+          <Route path="/more" element={<MoreRoutePage role="owner" />} />
+
+          {/* Secondary routes reused directly from centralized menuConfig */}
+          {secondaryMenuItems.map((item) => (
+            <Route
+              key={item.id}
+              path={item.path}
+              element={
+                <SecondaryFeaturePage item={item} fallbackPath="/more" />
+              }
+            />
+          ))}
+
+          {/* Quick action placeholder sub-routes (/inventory/new, /purchases/new) */}
+          {quickActionPlaceholderRoutes.map((route) => (
+            <Route
+              key={route.id}
+              path={route.path}
+              element={
+                <SecondaryFeaturePage
+                  item={route.featureItem}
+                  fallbackPath={route.backFallback}
+                  placeholderDescription="This form is coming soon and will be implemented in an upcoming phase."
+                />
+              }
+            />
+          ))}
+
+          {/* Product details placeholder route (/inventory/:sku) */}
+          <Route
+            path="/inventory/:sku"
+            element={<ProductDetailPlaceholderPage />}
+          />
+
+          {/* Transaction history placeholder route (/transactions) — separate from /sales */}
+          <Route
+            path="/transactions"
+            element={<TransactionHistoryPlaceholderPage />}
+          />
+
+          {/* Branded 404 fallback for unknown routes */}
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
+}
