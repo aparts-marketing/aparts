@@ -1,0 +1,58 @@
+/* Browser-compatible print styles for Phase 19.2 Test Print & Invoice Preview.
+ * Supports 58mm thermal, 80mm thermal, and A4 invoice formats without silent
+ * printing or Bluetooth/USB hardware simulation.
+ */
+
+.aparts-print-preview[data-paper="thermal_58mm"] {
+  max-width: 240px;
+}
+
+.aparts-print-preview[data-paper="thermal_80mm"] {
+  max-width: 320px;
+}
+
+.aparts-print-preview[data-paper="a4_invoice"] {
+  max-width: 680px;
+}
+
+@media print {
+  :where(body:has(.aparts-printable-invoice)) * {
+    visibility: hidden;
+  }
+
+  .aparts-printable-invoice,
+  .aparts-printable-invoice * {
+    visibility: visible;
+  }
+
+  .aparts-printable-invoice {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .aparts-printable-invoice[data-paper="thermal_58mm"] {
+    width: 58mm !important;
+  }
+
+  .aparts-printable-invoice[data-paper="thermal_80mm"] {
+    width: 80mm !important;
+  }
+
+  .aparts-printable-invoice[data-paper="a4_invoice"] {
+    width: 210mm !important;
+    padding: 12mm !important;
+  }
+
+  .aparts-printable-invoice tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

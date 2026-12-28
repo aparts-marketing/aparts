@@ -30,6 +30,7 @@ const StaffApp = lazy(() => import("../staff/StaffApp"));
 const ActivityHistoryRoutePage = lazy(
   () => import("./ActivityHistoryRoutePage"),
 );
+const SettingsRoutePage = lazy(() => import("./SettingsRoutePage"));
 const ReportsRoutePage = lazy(() => import("./ReportsRoutePage"));
 const SalesRoutePage = lazy(() => import("./SalesRoutePage"));
 
@@ -248,6 +249,17 @@ export function App() {
                       </Suspense>
                     }
                   />
+                  {["/settings", "/help", "/about"].map((path) => (
+                    <Route
+                      key={path}
+                      path={path}
+                      element={
+                        <Suspense fallback={<p role="status">Loading…</p>}>
+                          <SettingsRoutePage key={path} />
+                        </Suspense>
+                      }
+                    />
+                  ))}
                   {secondaryMenuItems
                     .filter(
                       (item) =>
@@ -259,6 +271,9 @@ export function App() {
                           "purchases",
                           "reports",
                           "staff-management",
+                          "settings",
+                          "help-support",
+                          "about",
                           "activity-history",
                           "sales-returns",
                           "stock-adjustments",
