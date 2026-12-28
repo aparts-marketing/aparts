@@ -14,7 +14,7 @@ import { AppShell } from "./AppShell";
 import { MoreRoutePage } from "./MoreRoutePage";
 import { NotFoundPage } from "./NotFoundPage";
 import { PrimaryPlaceholderPage } from "./PrimaryPlaceholderPage";
-import { ProductDetailPlaceholderPage } from "./ProductDetailPlaceholderPage";
+const ProductRoutePage = lazy(() => import("./ProductRoutePage"));
 import { customerPaths, secondaryMenuItems } from "./routes";
 import { SecondaryFeaturePage } from "./SecondaryFeaturePage";
 import { TransactionHistoryPlaceholderPage } from "./TransactionHistoryPlaceholderPage";
@@ -238,7 +238,11 @@ export function App() {
                   {/* Product details placeholder route (/inventory/:sku) */}
                   <Route
                     path="/inventory/:sku"
-                    element={<ProductDetailPlaceholderPage />}
+                    element={
+                      <Suspense fallback={<p>Loading product…</p>}>
+                        <ProductRoutePage />
+                      </Suspense>
+                    }
                   />
 
                   {/* Transaction history placeholder route (/transactions) — separate from /sales */}

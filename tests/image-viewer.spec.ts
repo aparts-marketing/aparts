@@ -130,7 +130,7 @@ test.describe("Phase 05.4 Product Photos & Image Preview", () => {
 
     // Open from Product Details placeholder (AP-1004 square photo)
     await page.goto("/inventory/AP-1004");
-    await page.getByTestId("product-detail-image").click();
+    await page.getByTestId("pd-primary-image-button").click();
     await expect(page.getByTestId("product-image-viewer")).toBeVisible();
     await expect(page.getByTestId("image-viewer-product-name")).toHaveText(
       "Refrigerator Compressor",

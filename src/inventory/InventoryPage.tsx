@@ -653,6 +653,26 @@ export function InventoryPage({
         onAddProduct={handleAddProduct}
       />
 
+      {products.some((p) => p.archived && !p.isPersistedLocal) && (
+        <details className="mt-2 text-sm">
+          <summary className="cursor-pointer py-3 font-semibold text-fg-secondary">
+            Archived products
+          </summary>
+          {products
+            .filter((p) => p.archived && !p.isPersistedLocal)
+            .map((p) => (
+              <button
+                key={p.sku}
+                className="block min-h-touch text-left text-fg-brand"
+                onClick={() =>
+                  navigate("/inventory/" + encodeURIComponent(p.sku))
+                }
+              >
+                {p.name} · {p.sku}
+              </button>
+            ))}
+        </details>
+      )}
       {/* 2. Sticky Search & Filter Row (pins cleanly below AppHeader) */}
       <div
         data-testid="inventory-sticky-search"

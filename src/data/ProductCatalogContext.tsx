@@ -1,3 +1,4 @@
+import { demoCatalog, demoCatalogChange } from "../product-details/catalogDemo";
 import {
   createContext,
   useCallback,
@@ -198,7 +199,14 @@ export function ProductCatalogProvider({
     };
   }, [refreshCatalog]);
 
+  const [demoVersion, bumpDemo] = useState(0);
+  useEffect(() => {
+    const update = () => bumpDemo((n) => n + 1);
+    window.addEventListener(demoCatalogChange, update);
+    return () => window.removeEventListener(demoCatalogChange, update);
+  }, []);
   const products = useMemo<InventoryProduct[]>(() => {
+    void demoVersion;
     const resolveDisplayClassification = (
       product: InventoryProduct,
     ): InventoryProduct => {
@@ -249,7 +257,16 @@ export function ProductCatalogProvider({
       };
     };
 
-    const resolvedSeed = seedProducts.map(resolveDisplayClassification);
+    const overrides = new Map(
+      demoCatalog.listProducts().map((r) => [r.product.sku, r.product]),
+    );
+    const resolvedSeed = seedProducts.map((p) =>
+      resolveDisplayClassification(
+        seedProducts === sampleInventoryProducts
+          ? (overrides.get(p.sku) ?? p)
+          : p,
+      ),
+    );
     if (persistedProducts.length === 0) {
       return resolvedSeed;
     }
@@ -267,6 +284,7 @@ export function ProductCatalogProvider({
     categoryNameById,
     customFields,
     persistedProducts,
+    demoVersion,
     seedProducts,
     subcategoryNameById,
   ]);

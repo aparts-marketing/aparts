@@ -1,0 +1,97 @@
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useProductCatalog } from "../data";
+import { useFinancialPrivacy } from "../home/useFinancialPrivacy";
+import { readPriceDisplayMode } from "../inventory/priceVisibility";
+import { ProductStockBadge } from "../inventory/ProductStockBadge";
+import { StockInformationSheet } from "../inventory/StockInformationSheet";
+import { useStockInfoSheet } from "../inventory/useStockInfoSheet";
+import { demoCatalog, demoCatalogChange } from "../product-details/catalogDemo";
+import { EditProductScreen } from "../product-details/EditProductScreen";
+import { ProductDetailsScreen } from "../product-details/ProductDetailsScreen";
+import { ProductDetailPlaceholderPage } from "./ProductDetailPlaceholderPage";
+import { hasInternalHistory } from "./routes";
+
+export default function ProductRoutePage() {
+  const { sku = "" } = useParams();
+  return <ProductRoute key={sku} sku={sku} />;
+}
+function ProductRoute({ sku }: { sku: string }) {
+  const { products, findProductBySku, isLoading } = useProductCatalog();
+  const product = findProductBySku(sku);
+  const [hidden] = useFinancialPrivacy();
+  const [editing, edit] = useState(false);
+  const [message, notify] = useState("");
+  const navigate = useNavigate();
+  const { openSku, openStockInfo, closeStockInfo } = useStockInfoSheet();
+  const record = demoCatalog.getProductBySku(sku);
+  const role = "owner";
+  function changed(text: string) {
+    window.dispatchEvent(new Event(demoCatalogChange));
+    notify(text);
+  }
+  if (isLoading) return <p role="status">Loading product…</p>;
+  // Never route a Dexie item through the demo mutation repository.
+  if (product?.isPersistedLocal || !record || !product)
+    return <ProductDetailPlaceholderPage />;
+  const current = { ...record, product };
+  if (editing)
+    return (
+      <div className="max-lg:[--edit-bottom:calc(69px+env(safe-area-inset-bottom))]">
+        <EditProductScreen
+          record={current}
+          role={role}
+          allCatalogProducts={products}
+          onCancel={() => edit(false)}
+          onSave={(values) => {
+            const result = demoCatalog.saveProductEdit({ sku, values, role });
+            edit(false);
+            changed(
+              result.sessionOnlyPhotosCount
+                ? "Product updated. New photos last for this session only."
+                : "Product updated successfully",
+            );
+          }}
+        />
+      </div>
+    );
+  return (
+    <>
+      <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-fg-secondary">
+        Sample product · This browser only
+        <ProductStockBadge
+          product={product}
+          onClick={(_, el) => openStockInfo(sku, el)}
+        />
+      </div>
+      {message && <p role="status">{message}</p>}
+      <ProductDetailsScreen
+        record={current}
+        role={role}
+        priceDisplayMode={readPriceDisplayMode()}
+        hideFinancialAmounts={hidden}
+        historyEntries={demoCatalog.getHistoryForSku(sku)}
+        onBack={() =>
+          hasInternalHistory()
+            ? navigate(-1)
+            : navigate("/inventory", { replace: true })
+        }
+        actions={{
+          onEditProduct: () => edit(true),
+          onConfirmArchive: (_, reason) => {
+            demoCatalog.archiveProduct({ sku, role, reason });
+            changed("Product archived.");
+          },
+          onConfirmRestore: (_, reason) => {
+            demoCatalog.restoreProduct({ sku, role, reason });
+            changed("Product restored.");
+          },
+        }}
+      />
+      <StockInformationSheet
+        product={openSku ? product : null}
+        onClose={closeStockInfo}
+      />
+    </>
+  );
+}
