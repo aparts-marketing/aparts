@@ -27,6 +27,9 @@ const StockManagementRoutePage = lazy(
 const BillingRoutePage = lazy(() => import("./BillingRoutePage"));
 const SalesReturnsRoutePage = lazy(() => import("./SalesReturnsRoutePage"));
 const StaffApp = lazy(() => import("../staff/StaffApp"));
+const ActivityHistoryRoutePage = lazy(
+  () => import("./ActivityHistoryRoutePage"),
+);
 const ReportsRoutePage = lazy(() => import("./ReportsRoutePage"));
 const SalesRoutePage = lazy(() => import("./SalesRoutePage"));
 
@@ -235,6 +238,16 @@ export function App() {
                       </Suspense>
                     }
                   />
+                  <Route
+                    path="/activity-history"
+                    element={
+                      <Suspense
+                        fallback={<p role="status">Loading activity…</p>}
+                      >
+                        <ActivityHistoryRoutePage />
+                      </Suspense>
+                    }
+                  />
                   {secondaryMenuItems
                     .filter(
                       (item) =>
@@ -246,6 +259,7 @@ export function App() {
                           "purchases",
                           "reports",
                           "staff-management",
+                          "activity-history",
                           "sales-returns",
                           "stock-adjustments",
                           "damaged-stock",

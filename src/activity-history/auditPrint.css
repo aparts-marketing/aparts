@@ -1,0 +1,43 @@
+/* Phase 18 Audit History Print Styles */
+
+.audit-print-header {
+  display: none;
+}
+
+@media print {
+  html:has([data-testid="activity-history-page"]),
+  body:has([data-testid="activity-history-page"]) {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body:has([data-testid="activity-history-page"])
+    [data-slot="bottom-navigation"],
+  body:has([data-testid="activity-history-page"]) aside[aria-label="Sidebar"],
+  body:has([data-testid="activity-history-page"]) > div > div > div > header,
+  [data-testid="activity-history-page"] .no-print {
+    display: none !important;
+  }
+
+  .audit-print-header {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 1.5px solid #142338;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+
+  .audit-print-header ~ * tr,
+  .audit-print-header ~ * li,
+  .audit-print-header ~ section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .audit-print-header ~ * thead {
+    display: table-header-group;
+  }
+}

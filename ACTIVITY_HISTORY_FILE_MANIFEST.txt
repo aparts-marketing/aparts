@@ -1,0 +1,17 @@
+APARTS Marketing — Phase 18 Activity History & Audit Logs Manifest
+Generated: 2026-12-28T12:07:24Z
+Excluded: node_modules, dist, .git, .env, credentials, caches, unrelated modules
+---
+activity-history-preview.html
+docs/ACTIVITY_HISTORY.md
+docs/PHASE_18_INTEGRATION.md
+src/activity-history/ActivityHistoryPage.tsx
+src/activity-history/auditLogic.ts
+src/activity-history/auditPrint.css
+src/activity-history/components/AuditDetailsSheet.tsx
+src/activity-history/components/AuditFilterSheet.tsx
+src/activity-history/exportUtils.ts
+src/activity-history/index.ts
+src/activity-history/preview.tsx
+src/activity-history/sampleData.ts
+src/activity-history/types.ts
