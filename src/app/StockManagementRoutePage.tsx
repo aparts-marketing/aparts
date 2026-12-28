@@ -68,6 +68,7 @@ export default function StockManagementRoutePage({
         initialTab={resolvedTab}
         initialSku={launch.sku}
         initialAction={launch.action}
+        stickyBottomOffsetClass="bottom-[calc(69px+env(safe-area-inset-bottom))] lg:bottom-0"
         callbacks={{
           onOpenProduct: (sku) =>
             navigate(`/inventory/${encodeURIComponent(sku)}`),

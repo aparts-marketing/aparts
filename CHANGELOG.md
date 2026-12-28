@@ -2,6 +2,11 @@
 
 ## Phase 10 · സ്റ്റോക്ക് മാനേജ്മെന്റ് (Stock Adjustments, Damaged Stock, Movement History & Reconciliation)
 
+- **മൊബൈൽ UI പരിഷ്കരണങ്ങൾ (`aparts-phase-10-stock-management-mobile-refined.zip`):**
+  - പുതിയ `src/stock-management/CompactUI.tsx` (`CompactSummaryBar`, `FilterTriggerButton`, `FilterSheet`, തീയതി പ്രീസെറ്റുകളും IST ഗ്രൂപ്പിംഗും, `StickyBottomAction`, `useKeyboardOpen`).
+  - `StockManagementApp.tsx`, `StockMovementHistoryView.tsx`, `StockReconciliationView.tsx`, `preview.tsx` — സ്ക്രോളിംഗ് ഇല്ലാത്ത 4-കോളം മൊബൈൽ ടാബ് ബാർ (`Adjust`, `Damaged`, `History`, `Verify`), കോംപാക്റ്റ് `FilterSheet`, തീയതി-ഗ്രൂപ്പ് ലിസ്റ്റുകൾ, കോംപാക്റ്റ് പ്രിവ്യൂ ഹെഡർ (`Owner`/`Staff`/`View`, `aria-label="Reset sample data"`).
+  - `StockManagementRoutePage.tsx`-ൽ `stickyBottomOffsetClass="bottom-[calc(69px+env(safe-area-inset-bottom))] lg:bottom-0"` നൽകി പ്രധാന ആപ്പിലെ `MobileBottomNav`-ന് മുകളിൽ സ്റ്റിക്കി CTA ഉറപ്പാക്കി; മൊബൈൽ വ്യൂവർ മോഡിനായി `Read-only role` ബാഡ്ജും ടോസ്റ്റിന് `lg:bottom-6` / safe-area ഓഫ്സെറ്റും ചേർത്തു.
+  - പരിശോധനകൾ: `npx tsc --noEmit` വിജയിച്ചു, `npm test` **`264/264`**, `npm run build` വിജയിച്ചു, Playwright `stock-management.spec.ts` (**`4/4`**), `product-quick-actions.spec.ts` (**`2/2`**), `routing.spec.ts` (**`3/3`**).
 - **ZIP ഇന്റഗ്രേഷൻ (`src/stock-management/`, `stock-management-preview.html`, `docs/STOCK_MANAGEMENT.md`, `docs/PHASE_10_INTEGRATION.md`, `tests/stock-management.rules.test.ts`):**
   - `MANIFEST.json`-ലെ `20` ഫയലുകൾ പരിശോധിച്ച് നിലവിലുള്ള Phase 08/09/11/14 ഫയലുകളും സമാനമായ `public/branding/favicon.*` ഫയലുകളും Dexie v5 ഡാറ്റയും മാറ്റാതെ ചേർത്തു.
   - സ്റ്റാൻഡ്‌അലോൺ പ്രിവ്യൂ പ്രൊഡക്ഷൻ ബിൽഡിൽ ലഭിക്കാൻ `vite.config.ts`-ൽ `"stock-management-preview": "stock-management-preview.html"` ചേർത്തു; മൊബൈൽ വീതിയിൽ `Reset Demo` ബട്ടണിന് `aria-label="Reset Demo"` ചേർത്തു.

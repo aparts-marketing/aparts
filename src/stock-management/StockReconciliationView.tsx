@@ -1,9 +1,15 @@
 import { AlertTriangle, CheckCircle2, ClipboardCheck, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, SearchInput, StatusBadge } from "../design-system/components";
+import { Button, SearchInput } from "../design-system/components";
 import { ProductThumbnail } from "../home/ProductThumbnail";
 import { MANUAL_STOCK_LEVELS, type ManualStockLevel } from "../home/stockAlerts";
+import {
+  CompactSummaryBar,
+  FilterSheet,
+  FilterTriggerButton,
+  StickyBottomAction,
+} from "./CompactUI";
 import {
   canPerformStockAdjustment,
   computeReconciliationPreview,
@@ -25,6 +31,7 @@ export interface StockReconciliationViewProps {
   role: StockPermissionRole;
   actorName: string;
   onApply: (input: ApplyReconciliationInput) => { ok: boolean; error?: string };
+  bottomOffsetClass?: string;
 }
 
 export function StockReconciliationView({
@@ -32,10 +39,16 @@ export function StockReconciliationView({
   role,
   actorName,
   onApply,
+  bottomOffsetClass = "bottom-0",
 }: StockReconciliationViewProps) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ReconFilter>("all");
-  const [drafts, setDrafts] = useState<Record<string, { countedInput?: string; manualLevel?: ManualStockLevel }>>({});
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftFilter, setDraftFilter] = useState<ReconFilter>("all");
+
+  const [drafts, setDrafts] = useState<
+    Record<string, { countedInput?: string; manualLevel?: ManualStockLevel }>
+  >({});
   const [reason, setReason] = useState<string>("Physical Count");
   const [notes, setNotes] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -146,166 +159,138 @@ export function StockReconciliationView({
   };
 
   return (
-    <section className="flex flex-col gap-4 pb-20">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-[18px] font-bold text-fg-primary">
-            Stock Reconciliation
-          </h2>
-          <p className="text-[12px] text-fg-muted">
-            Compare recorded balances with physical count · creates new movement entries
-          </p>
-        </div>
-        {!allowed && (
-          <span className="rounded-full bg-bg-subtle px-3 py-1.5 text-[12px] font-medium text-fg-muted">
-            Read-only role
-          </span>
-        )}
-      </div>
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <div className="rounded-lg border border-edge-subtle bg-surface p-3 shadow-xs">
-          <p className="text-[12px] text-fg-muted">Pending Changes</p>
-          <p className="ds-numeric mt-0.5 text-[22px] font-bold text-fg-primary">
-            {stats.pending}
-          </p>
-        </div>
-        <div className="rounded-lg border border-edge-subtle bg-surface p-3 shadow-xs">
-          <p className="text-[12px] text-fg-muted">Excess (+)</p>
-          <p className="ds-numeric mt-0.5 text-[22px] font-bold text-success-text">
-            {stats.excess}
-          </p>
-        </div>
-        <div className="rounded-lg border border-edge-subtle bg-surface p-3 shadow-xs">
-          <p className="text-[12px] text-fg-muted">Shortage (-)</p>
-          <p className="ds-numeric mt-0.5 text-[22px] font-bold text-warning-text">
-            {stats.shortage}
-          </p>
-        </div>
-        <div className="rounded-lg border border-edge-subtle bg-surface p-3 shadow-xs">
-          <p className="text-[12px] text-fg-muted">Negative Review</p>
-          <p
-            className={`ds-numeric mt-0.5 text-[22px] font-bold ${stats.negative > 0 ? "text-error-text" : "text-fg-muted"}`}
-          >
-            {stats.negative}
-          </p>
-        </div>
-      </div>
+    <section
+      className={`flex flex-col gap-3 ${changedEntries.length > 0 || hasInvalid ? "pb-24" : "pb-6"}`}
+    >
+      <CompactSummaryBar
+        items={[
+          { label: "Pending", value: stats.pending },
+          {
+            label: "Excess",
+            value: `+${stats.excess}`,
+            toneClass: "text-success-text",
+          },
+          {
+            label: "Short",
+            value: stats.shortage > 0 ? `-${stats.shortage}` : "0",
+            toneClass: "text-warning-text",
+          },
+          {
+            label: "Negative",
+            value: stats.negative,
+            toneClass: stats.negative > 0 ? "text-error-text" : "text-fg-muted",
+          },
+        ]}
+      />
 
       {stats.negative > 0 && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-error-border bg-error-soft px-3.5 py-2.5 text-[13px] text-error-text"
+          className="flex items-start gap-2 rounded-lg border border-error-border bg-error-soft px-3 py-2 text-[12px] font-medium text-error-text"
         >
-          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          <AlertTriangle size={15} className="mt-0.5 shrink-0" />
           <span>
-            {stats.negative} product{stats.negative === 1 ? " has" : "s have"} negative recorded stock. Verify physical counts and apply a correction.
+            {stats.negative} negative balance{stats.negative === 1 ? "" : "s"} need review.
           </span>
         </div>
       )}
 
-      {/* Search & Filters */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="w-full sm:max-w-xs">
+      {/* Single-row search + filter trigger */}
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
           <SearchInput
             value={query}
             onChange={setQuery}
-            placeholder="Search products or SKU"
+            placeholder="Search products or SKU..."
           />
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              { id: "all", label: "All" },
-              { id: "differences", label: `Differences (${stats.pending})` },
-              { id: "negative", label: `Negative (${stats.negative})` },
-              { id: "counted", label: "Counted" },
-              { id: "manual", label: "Manual" },
-            ] as const
-          ).map((f) => {
-            const active = filter === f.id;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setFilter(f.id)}
-                className={[
-                  "ds-focus-ring min-h-touch rounded-full border px-3 text-[12px] font-semibold",
-                  active
-                    ? "border-brand-primary bg-brand-primary text-fg-inverse"
-                    : "border-edge-default bg-surface text-fg-secondary hover:bg-surface-subtle",
-                ].join(" ")}
-              >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
+        <FilterTriggerButton
+          activeCount={filter !== "all" ? 1 : 0}
+          onClick={() => {
+            setDraftFilter(filter);
+            setFilterOpen(true);
+          }}
+        />
       </div>
 
-      {/* Product Rows */}
-      <div className="flex flex-col gap-2">
+      {/* Compact Product List */}
+      <ul className="divide-y divide-edge-subtle overflow-hidden rounded-lg border border-edge-subtle bg-surface">
         {visibleRows.map(({ product, preview }) => {
           const draft = drafts[product.sku];
           return (
-            <div
+            <li
               key={product.sku}
-              className={[
-                "flex flex-col gap-3 rounded-lg border bg-surface p-3 shadow-xs sm:flex-row sm:items-center",
-                preview.isNegativeRecorded
-                  ? "border-error-border bg-error-soft/20"
-                  : "border-edge-subtle",
-              ].join(" ")}
+              className={
+                preview.isNegativeRecorded ? "bg-error-soft/25" : "bg-surface"
+              }
             >
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <ProductThumbnail photo={product.photo} size={48} />
+              <div className="flex min-h-[78px] items-center gap-2.5 px-3 py-2">
+                <ProductThumbnail photo={product.photo} size={42} />
+
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="truncate text-[14px] font-semibold text-fg-primary">
-                      {product.name}
-                    </p>
-                    {preview.isNegativeRecorded && (
-                      <StatusBadge variant="error" dot>
-                        Negative
-                      </StatusBadge>
-                    )}
-                    {product.stock.mode === "manual" && (
-                      <StatusBadge variant="neutral">Manual</StatusBadge>
-                    )}
-                  </div>
-                  <p className="ds-numeric text-[12px] text-fg-muted">
-                    {product.sku} · Recorded:{" "}
+                  <p className="truncate text-[14px] font-semibold leading-snug text-fg-primary">
+                    {product.name}
+                  </p>
+                  <p className="ds-numeric text-[12px] leading-snug text-fg-muted">
+                    {product.sku} · Rec:{" "}
                     <strong
-                      className={preview.isNegativeRecorded ? "text-error-text" : "text-fg-primary"}
+                      className={
+                        preview.isNegativeRecorded
+                          ? "text-error-text"
+                          : "text-fg-primary"
+                      }
                     >
                       {formatTrackedStockShort(product.stock, product.unit)}
                     </strong>
                     {product.damagedQty > 0 && (
                       <span className="text-warning-text">
                         {" "}
-                        · {product.damagedQty} quarantined
+                        · {product.damagedQty} dmg
                       </span>
                     )}
                   </p>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    {preview.isNegativeRecorded && (
+                      <span className="rounded bg-error-soft px-1.5 py-0.2 text-[10px] font-semibold text-error-text">
+                        Negative
+                      </span>
+                    )}
+                    {preview.status === "excess" && (
+                      <span className="ds-numeric text-[11px] font-bold text-success-text">
+                        +{preview.difference} excess
+                      </span>
+                    )}
+                    {preview.status === "shortage" && (
+                      <span className="ds-numeric text-[11px] font-bold text-warning-text">
+                        {preview.difference} short
+                      </span>
+                    )}
+                    {preview.status === "manual_change" && (
+                      <span className="text-[11px] font-semibold text-info-text">
+                        Status updated
+                      </span>
+                    )}
+                    {preview.status === "invalid" && (
+                      <span className="text-[11px] font-semibold text-error-text">
+                        Invalid count
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between gap-3 sm:justify-end">
-                {product.stock.mode === "counted" ? (
-                  <label className="flex items-center gap-2">
-                    <span className="text-[12px] font-medium text-fg-muted">
-                      Physical
-                    </span>
+                <div className="shrink-0">
+                  {product.stock.mode === "counted" ? (
                     <input
                       type="text"
                       inputMode="numeric"
                       pattern="[0-9]*"
+                      aria-label={`Physical count for ${product.name}`}
                       disabled={!allowed}
                       value={draft?.countedInput ?? ""}
                       placeholder={
-                        product.stock.qty === null ? "0" : String(product.stock.qty)
+                        product.stock.qty === null
+                          ? "0"
+                          : String(product.stock.qty)
                       }
                       onChange={(e) => {
                         setError(null);
@@ -317,99 +302,119 @@ export function StockReconciliationView({
                           },
                         }));
                       }}
-                      className="ds-focus-ring ds-numeric min-h-touch w-24 rounded-md border border-edge-default bg-surface px-2.5 text-right text-[15px] font-semibold text-fg-primary disabled:opacity-60"
+                      className="ds-focus-ring ds-numeric min-h-touch w-[72px] rounded-md border border-edge-default bg-surface px-2 text-right text-[15px] font-bold text-fg-primary disabled:opacity-60 sm:w-[88px]"
                     />
-                  </label>
-                ) : (
-                  <select
-                    aria-label={`Manual status for ${product.name}`}
-                    disabled={!allowed}
-                    value={draft?.manualLevel ?? product.stock.level ?? "Medium"}
-                    onChange={(e) => {
-                      setError(null);
-                      setDrafts((prev) => ({
-                        ...prev,
-                        [product.sku]: {
-                          ...prev[product.sku],
-                          manualLevel: e.target.value as ManualStockLevel,
-                        },
-                      }));
-                    }}
-                    className="ds-focus-ring min-h-touch rounded-md border border-edge-default bg-surface px-2.5 text-[13px] font-semibold text-fg-primary disabled:opacity-60"
-                  >
-                    {MANUAL_STOCK_LEVELS.map((lvl) => (
-                      <option key={lvl} value={lvl}>
-                        {lvl}
-                      </option>
-                    ))}
-                  </select>
-                )}
-
-                <div className="min-w-[84px] text-right">
-                  {preview.status === "excess" && (
-                    <StatusBadge variant="success">
-                      +{preview.difference} Excess
-                    </StatusBadge>
-                  )}
-                  {preview.status === "shortage" && (
-                    <StatusBadge variant="warning">
-                      {preview.difference} Short
-                    </StatusBadge>
-                  )}
-                  {preview.status === "manual_change" && (
-                    <StatusBadge variant="info">Updated</StatusBadge>
-                  )}
-                  {preview.status === "invalid" && (
-                    <span className="text-[11px] font-semibold text-error-text">
-                      Invalid
-                    </span>
-                  )}
-                  {preview.status === "match" && (
-                    <span className="text-[12px] text-fg-muted">No change</span>
+                  ) : (
+                    <select
+                      aria-label={`Manual status for ${product.name}`}
+                      disabled={!allowed}
+                      value={
+                        draft?.manualLevel ?? product.stock.level ?? "Medium"
+                      }
+                      onChange={(e) => {
+                        setError(null);
+                        setDrafts((prev) => ({
+                          ...prev,
+                          [product.sku]: {
+                            ...prev[product.sku],
+                            manualLevel: e.target.value as ManualStockLevel,
+                          },
+                        }));
+                      }}
+                      className="ds-focus-ring min-h-touch max-w-[104px] rounded-md border border-edge-default bg-surface px-1.5 text-[12px] font-semibold text-fg-primary disabled:opacity-60"
+                    >
+                      {MANUAL_STOCK_LEVELS.map((lvl) => (
+                        <option key={lvl} value={lvl}>
+                          {lvl}
+                        </option>
+                      ))}
+                    </select>
                   )}
                 </div>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
-      {/* Sticky Action Bar */}
+      {/* Sticky Review Changes only when pending changes exist */}
       {allowed && (changedEntries.length > 0 || hasInvalid) && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-edge-subtle bg-surface/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
-            <div className="text-[13px]">
-              <strong className="ds-numeric text-fg-primary">
-                {changedEntries.length}
-              </strong>{" "}
-              <span className="text-fg-secondary">
-                item{changedEntries.length === 1 ? "" : "s"} ready to reconcile
-              </span>
-              {hasInvalid && (
-                <p className="text-[11px] font-semibold text-error-text">
-                  Fix invalid count entries before reviewing.
-                </p>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => setDrafts({})}>
-                Clear
-              </Button>
-              <Button
-                variant="primary"
-                leadingIcon={<ClipboardCheck />}
-                disabled={changedEntries.length === 0 || hasInvalid}
-                onClick={() => {
-                  setError(null);
-                  setReviewOpen(true);
-                }}
-              >
-                Review &amp; Apply
-              </Button>
-            </div>
-          </div>
-        </div>
+        <StickyBottomAction bottomOffsetClass={bottomOffsetClass}>
+          <Button
+            variant="outline"
+            onClick={() => setDrafts({})}
+            className="!min-h-[48px] shrink-0"
+          >
+            Clear
+          </Button>
+          <Button
+            variant="primary"
+            fullWidth
+            leadingIcon={<ClipboardCheck />}
+            disabled={changedEntries.length === 0 || hasInvalid}
+            onClick={() => {
+              setError(null);
+              setReviewOpen(true);
+            }}
+            className="!min-h-[48px]"
+          >
+            {hasInvalid
+              ? "Fix Invalid Counts"
+              : `Review Changes (${changedEntries.length})`}
+          </Button>
+        </StickyBottomAction>
       )}
+
+      {/* Filter Bottom Sheet */}
+      <FilterSheet
+        open={filterOpen}
+        title="Filter Verification List"
+        onClose={() => setFilterOpen(false)}
+        onReset={() => setDraftFilter("all")}
+        onApply={() => {
+          setFilter(draftFilter);
+          setFilterOpen(false);
+        }}
+      >
+        <div className="flex flex-col gap-2">
+          <span className="text-[12px] font-semibold text-fg-secondary">
+            Show Products
+          </span>
+          {(
+            [
+              { id: "all", label: "All Active Products" },
+              {
+                id: "differences",
+                label: `With Differences (${stats.pending})`,
+              },
+              { id: "negative", label: `Negative Stock (${stats.negative})` },
+              { id: "counted", label: "Counted Stock Only" },
+              { id: "manual", label: "Manual Stock Only" },
+            ] as const
+          ).map((opt) => {
+            const active = draftFilter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setDraftFilter(opt.id)}
+                className={[
+                  "ds-focus-ring flex min-h-touch items-center justify-between rounded-md border px-3 text-left text-[14px] font-semibold",
+                  active
+                    ? "border-brand-primary bg-brand-primary/10 text-fg-brand"
+                    : "border-edge-default bg-surface text-fg-primary hover:bg-surface-subtle",
+                ].join(" ")}
+              >
+                <span>{opt.label}</span>
+                {active && (
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </FilterSheet>
 
       {/* Review & Confirm Modal */}
       {reviewOpen &&
@@ -475,9 +480,16 @@ export function StockReconciliationView({
                             </p>
                           </div>
                           <p className="ds-numeric shrink-0 text-[12px] text-fg-primary">
-                            {formatTrackedStockShort(preview.recordedStock, product.unit)} →{" "}
+                            {formatTrackedStockShort(
+                              preview.recordedStock,
+                              product.unit,
+                            )}{" "}
+                            →{" "}
                             <strong>
-                              {formatTrackedStockShort(preview.physicalStock, product.unit)}
+                              {formatTrackedStockShort(
+                                preview.physicalStock,
+                                product.unit,
+                              )}
                             </strong>
                           </p>
                         </li>

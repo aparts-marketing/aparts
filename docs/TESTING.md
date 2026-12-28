@@ -2,7 +2,7 @@
 
 ## Phase 10 — സ്റ്റോക്ക് മാനേജ്മെന്റ്
 
-`tests/stock-management.rules.test.ts` (`5/5`) വഴി ബിസിനസ് നിയമങ്ങളും, `tests/stock-management.spec.ts` (`4/4`) വഴി `/stock-adjustments`, `/damaged-stock`, `/stock-movements`, `/stock-reconciliation`, Inventory/Phase 09 SKU പ്രീ-സെലക്ട്, `320px`–`1440px` `0px` ഓവർഫ്ലോ, `stock-management-preview.html` റീഡ്-ഓൺലി വ്യൂവർ മോഡ് എന്നിവയും പരിശോധിച്ചു. ബന്ധപ്പെട്ട `product-quick-actions.spec.ts` (`2/2`), `routing.spec.ts` (`3/3`), `product-details-main.spec.ts` (`1/1`), `more.spec.ts` (`1/1`) സ്യൂട്ടുകളും വിജയിച്ചു. (ഈ VM-ൽ Node `v22.23.5` ഉം സിസ്റ്റം `/usr/bin/google-chrome` ഉം ആണ് ഉപയോഗിച്ചത്; മറ്റു പഴയ Playwright സ്യൂട്ടുകളും ഭൗതിക Android ഫോണും ഇവിടെ പ്രവർത്തിപ്പിച്ചിട്ടില്ല.)
+`tests/stock-management.rules.test.ts` (`5/5`) വഴി ബിസിനസ് നിയമങ്ങളും, `tests/stock-management.spec.ts` (`4/4`) വഴി `/stock-adjustments`, `/damaged-stock`, `/stock-movements`, `/stock-reconciliation`, `Adjust`/`Damaged`/`History`/`Verify` ടാബുകൾ, `FilterSheet`, `MobileBottomNav`-ന് മുകളിലുള്ള സ്റ്റിക്കി CTA, Inventory/Phase 09 SKU പ്രീ-സെലക്ട്, `320px`–`1440px` `0px` ഓവർഫ്ലോ, `stock-management-preview.html` റീഡ്-ഓൺലി വ്യൂവർ മോഡ് എന്നിവയും പരിശോധിച്ചു. ബന്ധപ്പെട്ട `product-quick-actions.spec.ts` (`2/2`), `routing.spec.ts` (`3/3`), `product-details-main.spec.ts` (`1/1`), `more.spec.ts` (`1/1`) സ്യൂട്ടുകളും വിജയിച്ചു. (ഈ VM-ൽ Node `v22.23.5` ഉം സിസ്റ്റം `/usr/bin/google-chrome` ഉം ആണ് ഉപയോഗിച്ചത്; മറ്റു പഴയ Playwright സ്യൂട്ടുകളും ഭൗതിക Android ഫോണും ഇവിടെ പ്രവർത്തിപ്പിച്ചിട്ടില്ല.)
 
 ## ഉപഭോക്തൃ അക്കൗണ്ടുകൾ
 

@@ -22,48 +22,69 @@ test.describe("Phase 10 Stock Management — integrated routes & preview", () =>
     await page.goto("/stock-adjustments");
 
     await expect(page.getByTestId("stock-management-route-page")).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Stock Adjustments" }),
-    ).toBeVisible();
+    await expect(page.getByRole("tab", { name: /^Adjust$/i })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await expect(
       page.getByText("Sample data · This browser only"),
     ).toBeVisible();
     // Role switcher & demo reset must NOT appear in main app
     await expect(page.getByLabel("Preview role")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Reset Demo" })).toHaveCount(
-      0,
+    await expect(
+      page.getByRole("button", { name: /Reset sample data|Reset Demo/i }),
+    ).toHaveCount(0);
+
+    // Sticky mobile CTA must sit above MobileBottomNav (never hidden behind it)
+    const ctaBox = await page
+      .getByRole("button", { name: "New Adjustment" })
+      .boundingBox();
+    const navBox = await page
+      .getByRole("navigation", { name: "Primary navigation" })
+      .boundingBox();
+    expect(ctaBox && navBox && ctaBox.y + ctaBox.height <= navBox.y + 1).toBe(
+      true,
     );
 
-    // Tabs switch cleanly
-    await page.getByRole("tab", { name: /Damaged/i }).click();
+    // Tabs switch cleanly & FilterSheet opens/closes cleanly
+    await page.getByRole("button", { name: "Filters" }).click();
+    await expect(page.getByRole("dialog", { name: /Filter/i })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.getByRole("tab", { name: /^Damaged$/i }).click();
+    await expect(page.getByRole("tab", { name: /^Damaged$/i })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await expect(
-      page.getByRole("heading", { name: "Damaged Stock" }),
+      page.getByRole("button", { name: "Record Damage" }),
     ).toBeVisible();
 
-    await page.getByRole("tab", { name: /Movements/i }).click();
+    await page.getByRole("tab", { name: /^History$/i }).click();
     await expect(
       page.getByText("Sample", { exact: true }).first(),
     ).toBeVisible();
 
-    await page.getByRole("tab", { name: /Reconcile/i }).click();
-    await expect(
-      page.getByText(/Reconciliation|Physical Count/i).first(),
-    ).toBeVisible();
+    await page.getByRole("tab", { name: /^Verify$/i }).click();
+    await expect(page.getByText("Excess", { exact: true })).toBeVisible();
+    await expect(page.getByLabel(/Physical count for/i).first()).toBeVisible();
 
     // Direct routes work cleanly
     await page.goto("/damaged-stock");
-    await expect(
-      page.getByRole("heading", { name: "Damaged Stock" }),
-    ).toBeVisible();
+    await expect(page.getByRole("tab", { name: /^Damaged$/i })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
     await page.goto("/stock-movements?sku=AP-1002");
-    await expect(page.getByRole("tab", { name: /Movements/i })).toHaveAttribute(
+    await expect(page.getByRole("tab", { name: /^History$/i })).toHaveAttribute(
       "aria-selected",
       "true",
     );
 
     await page.goto("/stock-reconciliation");
-    await expect(page.getByRole("tab", { name: /Reconcile/i })).toHaveAttribute(
+    await expect(page.getByRole("tab", { name: /^Verify$/i })).toHaveAttribute(
       "aria-selected",
       "true",
     );
@@ -110,7 +131,8 @@ test.describe("Phase 10 Stock Management — integrated routes & preview", () =>
     await expect(page).toHaveURL(
       /\/stock-movements\?sku=AP-1001&action=view_movements$/,
     );
-    await expect(page.getByRole("tab", { name: /Movements/i })).toHaveAttribute(
+    await expect(page.getByTestId("stock-management-route-page")).toBeVisible();
+    await expect(page.getByRole("tab", { name: /^History$/i })).toHaveAttribute(
       "aria-selected",
       "true",
     );
@@ -139,7 +161,7 @@ test.describe("Phase 10 Stock Management — integrated routes & preview", () =>
     }
   });
 
-  test("standalone preview enforces viewer read-only mode and exposes Reset Demo", async ({
+  test("standalone preview enforces viewer read-only mode and exposes reset control", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -147,11 +169,13 @@ test.describe("Phase 10 Stock Management — integrated routes & preview", () =>
 
     await expect(page.getByLabel("Preview role")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Reset Demo" }),
+      page.getByRole("button", { name: "Reset sample data" }),
     ).toBeVisible();
 
     await page.getByLabel("Preview role").selectOption("viewer");
-    await expect(page.getByText("Read-only role")).toBeVisible();
+    await expect(
+      page.getByText("Read-only role").locator("visible=true"),
+    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "New Adjustment" }),
     ).toHaveCount(0);

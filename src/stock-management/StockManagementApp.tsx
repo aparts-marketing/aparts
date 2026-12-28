@@ -12,6 +12,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, SearchInput, StatusBadge } from "../design-system/components";
 import { ProductThumbnail } from "../home/ProductThumbnail";
 import { AdjustmentDetailSheet } from "./AdjustmentDetailSheet";
+import {
+  CompactSummaryBar,
+  FilterSheet,
+  FilterTriggerButton,
+  StickyBottomAction,
+  formatTimeShortIST,
+  getDatePresetBounds,
+  groupRecordsByDate,
+} from "./CompactUI";
 import { DamageDetailSheet } from "./DamageDetailSheet";
 import { DamagedStockModal } from "./DamagedStockModal";
 import { StockAdjustmentModal } from "./StockAdjustmentModal";
@@ -61,7 +70,20 @@ export interface StockManagementAppProps {
   callbacks?: StockManagementCallbacks;
   /** Optional external reset trigger from preview shell. */
   resetSignal?: number;
+  /** CSS bottom offset class so sticky actions sit cleanly above host bottom navigation. */
+  stickyBottomOffsetClass?: string;
 }
+
+const TAB_ITEMS: ReadonlyArray<{
+  id: StockManagementTab;
+  label: string;
+  Icon: typeof ClipboardCheck;
+}> = [
+  { id: "adjustments", label: "Adjust", Icon: ClipboardCheck },
+  { id: "damaged", label: "Damaged", Icon: PackageX },
+  { id: "movements", label: "History", Icon: History },
+  { id: "reconciliation", label: "Verify", Icon: Scale },
+];
 
 export function StockManagementApp({
   initialTab = "adjustments",
@@ -75,6 +97,7 @@ export function StockManagementApp({
       : "Viewer",
   callbacks,
   resetSignal = 0,
+  stickyBottomOffsetClass = "bottom-0",
 }: StockManagementAppProps) {
   const [activeTab, setActiveTab] = useState<StockManagementTab>(() =>
     initialAction === "view_movements"
@@ -96,6 +119,12 @@ export function StockManagementApp({
   const [adjType, setAdjType] = useState<AdjustmentType | "all">("all");
   const [adjDateFrom, setAdjDateFrom] = useState("");
   const [adjDateTo, setAdjDateTo] = useState("");
+  const [adjFilterOpen, setAdjFilterOpen] = useState(false);
+  const [draftAdjType, setDraftAdjType] = useState<AdjustmentType | "all">(
+    "all",
+  );
+  const [draftAdjFrom, setDraftAdjFrom] = useState("");
+  const [draftAdjTo, setDraftAdjTo] = useState("");
   const [adjModalOpen, setAdjModalOpen] = useState(
     initialAction === "new_adjustment",
   );
@@ -106,6 +135,10 @@ export function StockManagementApp({
   // Damaged filters & modals
   const [dmgQuery, setDmgQuery] = useState("");
   const [dmgStatus, setDmgStatus] = useState<DamagedStockStatus | "all">("all");
+  const [dmgFilterOpen, setDmgFilterOpen] = useState(false);
+  const [draftDmgStatus, setDraftDmgStatus] = useState<
+    DamagedStockStatus | "all"
+  >("all");
   const [dmgModalOpen, setDmgModalOpen] = useState(
     initialAction === "record_damage",
   );
@@ -121,7 +154,7 @@ export function StockManagementApp({
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 2800);
+    const t = window.setTimeout(() => setToast(null), 2600);
     return () => window.clearTimeout(t);
   }, [toast]);
 
@@ -199,7 +232,10 @@ export function StockManagementApp({
           updatedProd,
         );
         const latestMov = res.state.movements[0];
-        if (latestMov && latestMov.operationId === res.record.entry.operationId) {
+        if (
+          latestMov &&
+          latestMov.operationId === res.record.entry.operationId
+        ) {
           callbacks?.onMovementRecorded?.(latestMov);
         }
       }
@@ -239,9 +275,19 @@ export function StockManagementApp({
     [adjDateFrom, adjDateTo, adjQuery, adjType, state.adjustments],
   );
 
+  const groupedAdjustments = useMemo(
+    () => groupRecordsByDate(filteredAdjustments, (r) => r.timestamp),
+    [filteredAdjustments],
+  );
+
   const filteredDamages = useMemo(
     () => filterDamages(state.damages, { query: dmgQuery, status: dmgStatus }),
     [dmgQuery, dmgStatus, state.damages],
+  );
+
+  const groupedDamages = useMemo(
+    () => groupRecordsByDate(filteredDamages, (d) => d.damageDate || d.timestamp),
+    [filteredDamages],
   );
 
   const selectedDmg = useMemo<DamagedStockRecord | null>(
@@ -277,119 +323,63 @@ export function StockManagementApp({
     return { quarantined, repaired, scrapped, returned };
   }, [state.damages]);
 
+  const adjActiveFilters =
+    (adjType !== "all" ? 1 : 0) + (adjDateFrom || adjDateTo ? 1 : 0);
+  const dmgActiveFilters = dmgStatus !== "all" ? 1 : 0;
+
   const allowAdj = canPerformStockAdjustment(role);
   const allowDmg = canRecordDamage(role);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-8">
-      {/* Storage Error */}
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
       {storageError && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-error-border bg-error-soft px-3.5 py-2.5 text-[13px] font-medium text-error-text"
+          className="flex items-start gap-2 rounded-lg border border-error-border bg-error-soft px-3 py-2 text-[12px] font-medium text-error-text"
         >
-          <AlertCircle size={16} className="mt-0.5 shrink-0" />
+          <AlertCircle size={15} className="mt-0.5 shrink-0" />
           <span>{storageError}</span>
         </div>
       )}
 
-      {/* Module Tabs */}
+      {/* Equal-width 4-column Tab Bar (no horizontal scrolling on mobile) */}
       <div
         role="tablist"
         aria-label="Stock management sections"
-        className="flex overflow-x-auto border-b border-edge-subtle [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="grid grid-cols-4 border-b border-edge-subtle bg-surface md:flex md:gap-1 md:bg-transparent"
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "adjustments"}
-          onClick={() => setActiveTab("adjustments")}
-          className={[
-            "ds-focus-ring inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-[13px] font-semibold sm:px-4 sm:text-[14px]",
-            activeTab === "adjustments"
-              ? "border-brand-primary text-fg-brand"
-              : "border-transparent text-fg-secondary hover:text-fg-primary",
-          ].join(" ")}
-        >
-          <ClipboardCheck size={16} aria-hidden="true" />
-          <span>Adjustments</span>
-          <span className="ds-numeric rounded-full bg-bg-subtle px-1.5 py-0.5 text-[11px] text-fg-muted">
-            {state.adjustments.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "damaged"}
-          onClick={() => setActiveTab("damaged")}
-          className={[
-            "ds-focus-ring inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-[13px] font-semibold sm:px-4 sm:text-[14px]",
-            activeTab === "damaged"
-              ? "border-brand-primary text-fg-brand"
-              : "border-transparent text-fg-secondary hover:text-fg-primary",
-          ].join(" ")}
-        >
-          <PackageX size={16} aria-hidden="true" />
-          <span>Damaged</span>
-          <span className="ds-numeric rounded-full bg-warning-soft px-1.5 py-0.5 text-[11px] text-warning-text">
-            {dmgStats.quarantined}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "movements"}
-          onClick={() => setActiveTab("movements")}
-          className={[
-            "ds-focus-ring inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-[13px] font-semibold sm:px-4 sm:text-[14px]",
-            activeTab === "movements"
-              ? "border-brand-primary text-fg-brand"
-              : "border-transparent text-fg-secondary hover:text-fg-primary",
-          ].join(" ")}
-        >
-          <History size={16} aria-hidden="true" />
-          <span>Movements</span>
-          <span className="ds-numeric rounded-full bg-bg-subtle px-1.5 py-0.5 text-[11px] text-fg-muted">
-            {state.movements.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "reconciliation"}
-          onClick={() => setActiveTab("reconciliation")}
-          className={[
-            "ds-focus-ring inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-[13px] font-semibold sm:px-4 sm:text-[14px]",
-            activeTab === "reconciliation"
-              ? "border-brand-primary text-fg-brand"
-              : "border-transparent text-fg-secondary hover:text-fg-primary",
-          ].join(" ")}
-        >
-          <Scale size={16} aria-hidden="true" />
-          <span>Reconcile</span>
-          {adjStats.negative > 0 && (
-            <span className="ds-numeric rounded-full bg-error-soft px-1.5 py-0.5 text-[11px] text-error-text">
-              {adjStats.negative}
-            </span>
-          )}
-        </button>
+        {TAB_ITEMS.map(({ id, label, Icon }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(id)}
+              className={[
+                "ds-focus-ring flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 border-b-2 px-1 text-[11px] font-semibold transition-colors md:min-h-[46px] md:flex-row md:gap-1.5 md:px-4 md:text-[13px]",
+                active
+                  ? "border-brand-primary text-fg-brand"
+                  : "border-transparent text-fg-secondary hover:text-fg-primary",
+              ].join(" ")}
+            >
+              <Icon size={17} aria-hidden="true" />
+              <span className="truncate">{label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {activeTab === "adjustments" ? (
-        <section className="flex flex-col gap-4">
-          {/* Header + CTA */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-[18px] font-bold text-fg-primary">
-                Stock Adjustments
-              </h2>
-              <p className="text-[12px] text-fg-muted">
-                Manual counts, additions, removals &amp; status updates
-              </p>
-            </div>
+        <section
+          className={`flex flex-col gap-3 ${allowAdj ? "pb-24 md:pb-8" : "pb-6"}`}
+        >
+          {/* Desktop header action only (mobile uses sticky bottom CTA) */}
+          <div className="hidden items-center justify-between gap-2 md:flex">
+            <h2 className="text-[17px] font-bold text-fg-primary">
+              Stock Adjustments
+            </h2>
             {allowAdj ? (
               <Button
                 variant="primary"
@@ -399,125 +389,149 @@ export function StockManagementApp({
                 New Adjustment
               </Button>
             ) : (
-              <span className="rounded-full bg-bg-subtle px-3 py-1.5 text-[12px] font-medium text-fg-muted">
+              <span className="rounded-full bg-bg-subtle px-3 py-1 text-[12px] font-medium text-fg-muted">
                 Read-only role
               </span>
             )}
           </div>
 
-          {/* Summary Cards */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {[
-              { label: "Records", value: adjStats.total, tone: "text-fg-primary" },
-              { label: "Added", value: adjStats.added, tone: "text-success-text" },
-              { label: "Removed", value: adjStats.removed, tone: "text-warning-text" },
-              { label: "Negative Review", value: adjStats.negative, tone: adjStats.negative > 0 ? "text-error-text" : "text-fg-muted" },
-            ].map((card) => (
-              <div
-                key={card.label}
-                className="rounded-lg border border-edge-subtle bg-surface p-3 shadow-xs"
-              >
-                <p className="text-[12px] text-fg-muted">{card.label}</p>
-                <p className={`ds-numeric mt-0.5 text-[22px] font-bold ${card.tone}`}>
-                  {card.value}
-                </p>
-              </div>
-            ))}
-          </div>
+          {!allowAdj && (
+            <div className="flex justify-end md:hidden">
+              <span className="rounded-full bg-bg-subtle px-2.5 py-1 text-[11px] font-semibold text-fg-muted">
+                Read-only role
+              </span>
+            </div>
+          )}
 
-          {/* Filters */}
-          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-            <div className="w-full lg:max-w-xs">
+          <CompactSummaryBar
+            items={[
+              { label: "Records", value: adjStats.total },
+              {
+                label: "Added",
+                value: adjStats.added > 0 ? `+${adjStats.added}` : "0",
+                toneClass: "text-success-text",
+              },
+              {
+                label: "Removed",
+                value: adjStats.removed > 0 ? `-${adjStats.removed}` : "0",
+                toneClass: "text-warning-text",
+              },
+              {
+                label: "Review",
+                value: adjStats.negative,
+                toneClass:
+                  adjStats.negative > 0 ? "text-error-text" : "text-fg-muted",
+              },
+            ]}
+          />
+
+          {/* Single-row Search + Filter button */}
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
               <SearchInput
                 value={adjQuery}
                 onChange={setAdjQuery}
-                placeholder="Search SKU, product, ref or reason"
+                placeholder="Search products, SKU or ref..."
               />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="Filter by adjustment type"
-                value={adjType}
-                onChange={(e) =>
-                  setAdjType(e.target.value as AdjustmentType | "all")
-                }
-                className="ds-focus-ring min-h-touch rounded-md border border-edge-default bg-surface px-3 text-[13px] font-semibold text-fg-primary"
-              >
-                <option value="all">All Types</option>
-                <option value="add">Add Stock</option>
-                <option value="remove">Remove Stock</option>
-                <option value="set_count">Set Physical Count</option>
-                <option value="set_manual">Manual Status</option>
-              </select>
-              <input
-                type="date"
-                aria-label="From date"
-                value={adjDateFrom}
-                onChange={(e) => setAdjDateFrom(e.target.value)}
-                className="ds-focus-ring min-h-touch rounded-md border border-edge-default bg-surface px-2.5 text-[13px] text-fg-primary"
-              />
-              <input
-                type="date"
-                aria-label="To date"
-                value={adjDateTo}
-                onChange={(e) => setAdjDateTo(e.target.value)}
-                className="ds-focus-ring min-h-touch rounded-md border border-edge-default bg-surface px-2.5 text-[13px] text-fg-primary"
-              />
-            </div>
+            <FilterTriggerButton
+              activeCount={adjActiveFilters}
+              onClick={() => {
+                setDraftAdjType(adjType);
+                setDraftAdjFrom(adjDateFrom);
+                setDraftAdjTo(adjDateTo);
+                setAdjFilterOpen(true);
+              }}
+            />
           </div>
 
-          {/* List / Table */}
           {filteredAdjustments.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-lg border border-edge-subtle bg-surface px-5 py-10 text-center">
-              <SearchX size={24} className="text-fg-muted" />
-              <p className="text-[15px] font-semibold text-fg-primary">
+            <div className="flex flex-col items-center gap-1.5 rounded-lg border border-edge-subtle bg-surface px-4 py-8 text-center">
+              <SearchX size={22} className="text-fg-muted" />
+              <p className="text-[14px] font-semibold text-fg-primary">
                 No adjustments found
               </p>
-              <p className="text-[13px] text-fg-muted">
-                Try clearing filters or record a new stock adjustment.
+              <p className="text-[12px] text-fg-muted">
+                Clear filters or record a new adjustment.
               </p>
             </div>
           ) : (
             <>
-              <ul className="flex flex-col gap-2 md:hidden">
-                {filteredAdjustments.map((rec) => (
-                  <li key={rec.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAdj(rec)}
-                      className="ds-focus-ring flex w-full items-start gap-3 rounded-lg border border-edge-subtle bg-surface p-3 text-left shadow-xs active:bg-surface-subtle"
-                    >
-                      <ProductThumbnail photo={rec.photo} size={48} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="truncate text-[14px] font-semibold text-fg-primary">
-                            {rec.productName}
-                          </p>
-                          <span className="ds-numeric shrink-0 text-[12px] font-bold text-brand-primary">
-                            {rec.quantityDelta === null
-                              ? "Status"
-                              : rec.quantityDelta > 0
-                                ? `+${rec.quantityDelta}`
-                                : rec.quantityDelta}
-                          </span>
-                        </div>
-                        <p className="ds-numeric text-[12px] text-fg-muted">
-                          {rec.reference} · {rec.sku} ·{" "}
-                          {ADJUSTMENT_TYPE_LABELS[rec.type]}
-                        </p>
-                        <p className="mt-1 text-[12px] text-fg-secondary">
-                          {formatTrackedStockShort(rec.beforeStock, rec.unit)} →{" "}
-                          <strong>
-                            {formatTrackedStockShort(rec.afterStock, rec.unit)}
-                          </strong>{" "}
-                          · {rec.reason}
-                        </p>
-                      </div>
-                    </button>
-                  </li>
+              {/* Mobile: Date-grouped compact rows */}
+              <div className="flex flex-col gap-3 md:hidden">
+                {groupedAdjustments.map((group) => (
+                  <div key={group.key} className="flex flex-col gap-1">
+                    <h3 className="px-0.5 text-[11px] font-bold uppercase tracking-[0.04em] text-fg-muted">
+                      {group.label}
+                    </h3>
+                    <ul className="divide-y divide-edge-subtle overflow-hidden rounded-lg border border-edge-subtle bg-surface">
+                      {group.items.map((rec) => (
+                        <li key={rec.id}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedAdj(rec)}
+                            className="ds-focus-ring flex min-h-[78px] w-full items-center gap-2.5 px-3 py-2 text-left active:bg-surface-subtle"
+                          >
+                            <ProductThumbnail photo={rec.photo} size={42} />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[14px] font-semibold leading-snug text-fg-primary">
+                                {rec.productName}
+                              </p>
+                              <p className="truncate text-[12px] leading-snug text-fg-muted">
+                                <span className="ds-numeric">{rec.sku}</span> ·{" "}
+                                {ADJUSTMENT_TYPE_LABELS[rec.type]}
+                              </p>
+                              <p className="ds-numeric mt-0.5 truncate text-[12px] text-fg-secondary">
+                                {formatTrackedStockShort(
+                                  rec.beforeStock,
+                                  rec.unit,
+                                )}{" "}
+                                →{" "}
+                                <strong
+                                  className={
+                                    rec.isNegativeResult
+                                      ? "text-error-text"
+                                      : "text-fg-primary"
+                                  }
+                                >
+                                  {formatTrackedStockShort(
+                                    rec.afterStock,
+                                    rec.unit,
+                                  )}
+                                </strong>{" "}
+                                · {rec.reason}
+                              </p>
+                            </div>
+                            <div className="shrink-0 text-right">
+                              <p
+                                className={[
+                                  "ds-numeric text-[14px] font-bold leading-tight",
+                                  rec.quantityDelta === null
+                                    ? "text-info-text"
+                                    : rec.quantityDelta > 0
+                                      ? "text-success-text"
+                                      : "text-warning-text",
+                                ].join(" ")}
+                              >
+                                {rec.quantityDelta === null
+                                  ? "Status"
+                                  : rec.quantityDelta > 0
+                                    ? `+${rec.quantityDelta}`
+                                    : rec.quantityDelta}
+                              </p>
+                              <p className="ds-numeric mt-1 text-[11px] text-fg-muted">
+                                {formatTimeShortIST(rec.timestamp)}
+                              </p>
+                            </div>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
+              </div>
 
+              {/* Desktop table preserved */}
               <div className="hidden overflow-x-auto rounded-lg border border-edge-subtle bg-surface shadow-xs md:block">
                 <table className="w-full table-fixed border-collapse text-left">
                   <thead>
@@ -542,7 +556,7 @@ export function StockManagementApp({
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <ProductThumbnail photo={rec.photo} size={48} />
+                            <ProductThumbnail photo={rec.photo} size={40} />
                             <div className="min-w-0">
                               <p className="truncate font-semibold text-fg-primary">
                                 {rec.productName}
@@ -579,18 +593,123 @@ export function StockManagementApp({
               </div>
             </>
           )}
+
+          {/* Mobile sticky primary action */}
+          {allowAdj && (
+            <div className="md:hidden">
+              <StickyBottomAction bottomOffsetClass={stickyBottomOffsetClass}>
+                <Button
+                  variant="primary"
+                  fullWidth
+                  leadingIcon={<Plus />}
+                  onClick={() => setAdjModalOpen(true)}
+                  className="!min-h-[48px]"
+                >
+                  New Adjustment
+                </Button>
+              </StickyBottomAction>
+            </div>
+          )}
+
+          <FilterSheet
+            open={adjFilterOpen}
+            title="Filter Adjustments"
+            onClose={() => setAdjFilterOpen(false)}
+            onReset={() => {
+              setDraftAdjType("all");
+              setDraftAdjFrom("");
+              setDraftAdjTo("");
+            }}
+            onApply={() => {
+              setAdjType(draftAdjType);
+              setAdjDateFrom(draftAdjFrom);
+              setAdjDateTo(draftAdjTo);
+              setAdjFilterOpen(false);
+            }}
+          >
+            <div className="flex flex-col gap-1.5">
+              <label className="text-[12px] font-semibold text-fg-secondary">
+                Adjustment Type
+              </label>
+              <select
+                value={draftAdjType}
+                onChange={(e) =>
+                  setDraftAdjType(e.target.value as AdjustmentType | "all")
+                }
+                className="ds-focus-ring min-h-touch w-full rounded-md border border-edge-default bg-surface px-3 text-[14px] font-medium text-fg-primary"
+              >
+                <option value="all">All Types</option>
+                <option value="add">Add Stock</option>
+                <option value="remove">Remove Stock</option>
+                <option value="set_count">Set Physical Count</option>
+                <option value="set_manual">Manual Status</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[12px] font-semibold text-fg-secondary">
+                Date Presets
+              </span>
+              <div className="grid grid-cols-4 gap-1.5">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "today", label: "Today" },
+                    { id: "7d", label: "7 Days" },
+                    { id: "30d", label: "30 Days" },
+                  ] as const
+                ).map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      const b = getDatePresetBounds(preset.id);
+                      setDraftAdjFrom(b.from);
+                      setDraftAdjTo(b.to);
+                    }}
+                    className="ds-focus-ring min-h-[40px] rounded-md border border-edge-default bg-surface text-[12px] font-semibold text-fg-secondary hover:bg-surface-subtle"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="flex flex-col gap-1">
+                <label className="text-[12px] font-semibold text-fg-secondary">
+                  Start Date
+                </label>
+                <input
+                  type="date"
+                  value={draftAdjFrom}
+                  onChange={(e) => setDraftAdjFrom(e.target.value)}
+                  className="ds-focus-ring min-h-touch w-full rounded-md border border-edge-default bg-surface px-2.5 text-[13px] text-fg-primary"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[12px] font-semibold text-fg-secondary">
+                  End Date
+                </label>
+                <input
+                  type="date"
+                  value={draftAdjTo}
+                  onChange={(e) => setDraftAdjTo(e.target.value)}
+                  className="ds-focus-ring min-h-touch w-full rounded-md border border-edge-default bg-surface px-2.5 text-[13px] text-fg-primary"
+                />
+              </div>
+            </div>
+          </FilterSheet>
         </section>
       ) : activeTab === "damaged" ? (
-        <section className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-[18px] font-bold text-fg-primary">
-                Damaged Stock
-              </h2>
-              <p className="text-[12px] text-fg-muted">
-                Quarantined separately from sellable inventory
-              </p>
-            </div>
+        <section
+          className={`flex flex-col gap-3 ${allowDmg ? "pb-24 md:pb-8" : "pb-6"}`}
+        >
+          {/* Desktop header action only */}
+          <div className="hidden items-center justify-between gap-2 md:flex">
+            <h2 className="text-[17px] font-bold text-fg-primary">
+              Damaged Stock
+            </h2>
             {allowDmg ? (
               <Button
                 variant="primary"
@@ -600,123 +719,131 @@ export function StockManagementApp({
                 Record Damage
               </Button>
             ) : (
-              <span className="rounded-full bg-bg-subtle px-3 py-1.5 text-[12px] font-medium text-fg-muted">
+              <span className="rounded-full bg-bg-subtle px-3 py-1 text-[12px] font-medium text-fg-muted">
                 Read-only role
               </span>
             )}
           </div>
 
-          {/* Summary Cards */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {[
-              { label: "Quarantined", value: dmgStats.quarantined, tone: "text-warning-text" },
-              { label: "Repaired", value: dmgStats.repaired, tone: "text-success-text" },
-              { label: "Scrapped", value: dmgStats.scrapped, tone: "text-fg-primary" },
-              { label: "Returned", value: dmgStats.returned, tone: "text-info-text" },
-            ].map((card) => (
-              <div
-                key={card.label}
-                className="rounded-lg border border-edge-subtle bg-surface p-3 shadow-xs"
-              >
-                <p className="text-[12px] text-fg-muted">{card.label}</p>
-                <p className={`ds-numeric mt-0.5 text-[22px] font-bold ${card.tone}`}>
-                  {card.value}
-                </p>
-              </div>
-            ))}
-          </div>
+          {!allowDmg && (
+            <div className="flex justify-end md:hidden">
+              <span className="rounded-full bg-bg-subtle px-2.5 py-1 text-[11px] font-semibold text-fg-muted">
+                Read-only role
+              </span>
+            </div>
+          )}
 
-          {/* Filters */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="w-full sm:max-w-xs">
+          <CompactSummaryBar
+            items={[
+              {
+                label: "Active",
+                value: dmgStats.quarantined,
+                toneClass: "text-warning-text",
+              },
+              {
+                label: "Restored",
+                value: dmgStats.repaired,
+                toneClass: "text-success-text",
+              },
+              { label: "Disposed", value: dmgStats.scrapped },
+              {
+                label: "Returned",
+                value: dmgStats.returned,
+                toneClass: "text-info-text",
+              },
+            ]}
+          />
+
+          {/* Single-row Search + Filter button */}
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
               <SearchInput
                 value={dmgQuery}
                 onChange={setDmgQuery}
-                placeholder="Search damaged stock"
+                placeholder="Search damaged products or SKU..."
               />
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  { id: "all", label: "All" },
-                  { id: "quarantined", label: "Quarantined" },
-                  { id: "partially_resolved", label: "Partial" },
-                  { id: "resolved", label: "Resolved" },
-                ] as const
-              ).map((f) => {
-                const active = dmgStatus === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setDmgStatus(f.id)}
-                    className={[
-                      "ds-focus-ring min-h-touch rounded-full border px-3 text-[12px] font-semibold",
-                      active
-                        ? "border-brand-primary bg-brand-primary text-fg-inverse"
-                        : "border-edge-default bg-surface text-fg-secondary hover:bg-surface-subtle",
-                    ].join(" ")}
-                  >
-                    {f.label}
-                  </button>
-                );
-              })}
-            </div>
+            <FilterTriggerButton
+              activeCount={dmgActiveFilters}
+              onClick={() => {
+                setDraftDmgStatus(dmgStatus);
+                setDmgFilterOpen(true);
+              }}
+            />
           </div>
 
-          {/* List / Table */}
           {filteredDamages.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-lg border border-edge-subtle bg-surface px-5 py-10 text-center">
-              <SearchX size={24} className="text-fg-muted" />
-              <p className="text-[15px] font-semibold text-fg-primary">
+            <div className="flex flex-col items-center gap-1.5 rounded-lg border border-edge-subtle bg-surface px-4 py-8 text-center">
+              <SearchX size={22} className="text-fg-muted" />
+              <p className="text-[14px] font-semibold text-fg-primary">
                 No damage records found
               </p>
-              <p className="text-[13px] text-fg-muted">
+              <p className="text-[12px] text-fg-muted">
                 Record damaged units to track quarantine and resolutions.
               </p>
             </div>
           ) : (
             <>
-              <ul className="flex flex-col gap-2 md:hidden">
-                {filteredDamages.map((d) => {
-                  const variant =
-                    d.status === "resolved"
-                      ? "success"
-                      : d.status === "partially_resolved"
-                        ? "warning"
-                        : "error";
-                  return (
-                    <li key={d.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDmgId(d.id)}
-                        className="ds-focus-ring flex w-full items-start gap-3 rounded-lg border border-edge-subtle bg-surface p-3 text-left shadow-xs active:bg-surface-subtle"
-                      >
-                        <ProductThumbnail photo={d.photo} size={48} />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-[14px] font-semibold text-fg-primary">
-                              {d.productName}
-                            </p>
-                            <StatusBadge variant={variant} dot>
-                              {DAMAGED_STATUS_LABELS[d.status]}
-                            </StatusBadge>
-                          </div>
-                          <p className="ds-numeric text-[12px] text-fg-muted">
-                            {d.reference} · {d.sku} · {d.damageDate}
-                          </p>
-                          <p className="ds-numeric mt-1 text-[12px] text-fg-secondary">
-                            Remaining: <strong>{d.remainingDamagedQty}</strong>{" "}
-                            / {d.quantity} {d.unit} · {d.reason}
-                          </p>
-                        </div>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              {/* Mobile: Date-grouped compact rows */}
+              <div className="flex flex-col gap-3 md:hidden">
+                {groupedDamages.map((group) => (
+                  <div key={group.key} className="flex flex-col gap-1">
+                    <h3 className="px-0.5 text-[11px] font-bold uppercase tracking-[0.04em] text-fg-muted">
+                      {group.label}
+                    </h3>
+                    <ul className="divide-y divide-edge-subtle overflow-hidden rounded-lg border border-edge-subtle bg-surface">
+                      {group.items.map((d) => {
+                        const statusColor =
+                          d.status === "resolved"
+                            ? "bg-success-soft text-success-text"
+                            : d.status === "partially_resolved"
+                              ? "bg-warning-soft text-warning-text"
+                              : "bg-error-soft text-error-text";
+                        return (
+                          <li key={d.id}>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDmgId(d.id)}
+                              className="ds-focus-ring flex min-h-[78px] w-full items-center gap-2.5 px-3 py-2 text-left active:bg-surface-subtle"
+                            >
+                              <ProductThumbnail photo={d.photo} size={42} />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-[14px] font-semibold leading-snug text-fg-primary">
+                                  {d.productName}
+                                </p>
+                                <p className="truncate text-[12px] leading-snug text-fg-muted">
+                                  <span className="ds-numeric">{d.sku}</span> ·{" "}
+                                  {d.reason}
+                                </p>
+                                <div className="mt-1 flex items-center gap-1.5">
+                                  <span
+                                    className={`rounded px-1.5 py-0.2 text-[10px] font-semibold ${statusColor}`}
+                                  >
+                                    {DAMAGED_STATUS_LABELS[d.status]}
+                                  </span>
+                                  <span className="ds-numeric text-[11px] text-fg-muted">
+                                    {d.reference}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <p className="ds-numeric text-[14px] font-bold leading-tight text-warning-text">
+                                  {d.remainingDamagedQty}/{d.quantity}
+                                </p>
+                                <p className="mt-1 text-[11px] text-fg-muted">
+                                  left
+                                </p>
+                              </div>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </div>
 
+              {/* Desktop table preserved */}
               <div className="hidden overflow-x-auto rounded-lg border border-edge-subtle bg-surface shadow-xs md:block">
                 <table className="w-full table-fixed border-collapse text-left">
                   <thead>
@@ -748,7 +875,7 @@ export function StockManagementApp({
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex min-w-0 items-center gap-2.5">
-                              <ProductThumbnail photo={d.photo} size={48} />
+                              <ProductThumbnail photo={d.photo} size={40} />
                               <div className="min-w-0">
                                 <p className="truncate font-semibold text-fg-primary">
                                   {d.productName}
@@ -781,6 +908,67 @@ export function StockManagementApp({
               </div>
             </>
           )}
+
+          {/* Mobile sticky primary action */}
+          {allowDmg && (
+            <div className="md:hidden">
+              <StickyBottomAction bottomOffsetClass={stickyBottomOffsetClass}>
+                <Button
+                  variant="primary"
+                  fullWidth
+                  leadingIcon={<Plus />}
+                  onClick={() => setDmgModalOpen(true)}
+                  className="!min-h-[48px]"
+                >
+                  Record Damage
+                </Button>
+              </StickyBottomAction>
+            </div>
+          )}
+
+          <FilterSheet
+            open={dmgFilterOpen}
+            title="Filter Damaged Stock"
+            onClose={() => setDmgFilterOpen(false)}
+            onReset={() => setDraftDmgStatus("all")}
+            onApply={() => {
+              setDmgStatus(draftDmgStatus);
+              setDmgFilterOpen(false);
+            }}
+          >
+            <div className="flex flex-col gap-2">
+              <span className="text-[12px] font-semibold text-fg-secondary">
+                Status
+              </span>
+              {(
+                [
+                  { id: "all", label: "All Records" },
+                  { id: "quarantined", label: "Quarantined" },
+                  { id: "partially_resolved", label: "Partially Resolved" },
+                  { id: "resolved", label: "Resolved" },
+                ] as const
+              ).map((opt) => {
+                const active = draftDmgStatus === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setDraftDmgStatus(opt.id)}
+                    className={[
+                      "ds-focus-ring flex min-h-touch items-center justify-between rounded-md border px-3 text-left text-[14px] font-semibold",
+                      active
+                        ? "border-brand-primary bg-brand-primary/10 text-fg-brand"
+                        : "border-edge-default bg-surface text-fg-primary hover:bg-surface-subtle",
+                    ].join(" ")}
+                  >
+                    <span>{opt.label}</span>
+                    {active && <CheckCircle2 size={16} aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+          </FilterSheet>
         </section>
       ) : activeTab === "movements" ? (
         <StockMovementHistoryView
@@ -794,6 +982,7 @@ export function StockManagementApp({
           role={role}
           actorName={actorName}
           onApply={handleApplyReconciliation}
+          bottomOffsetClass={stickyBottomOffsetClass}
         />
       )}
 
@@ -831,9 +1020,9 @@ export function StockManagementApp({
       {toast && (
         <div
           role="status"
-          className="fixed bottom-[calc(80px+env(safe-area-inset-bottom))] left-1/2 z-[70] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-brand-navy px-4 py-2.5 text-[13px] font-semibold text-white shadow-lg lg:bottom-6"
+          className="fixed bottom-[calc(80px+env(safe-area-inset-bottom))] left-1/2 z-[70] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-brand-navy px-4 py-2 text-[13px] font-semibold text-white shadow-lg lg:bottom-6"
         >
-          <CheckCircle2 size={16} className="shrink-0" />
+          <CheckCircle2 size={15} className="shrink-0" />
           <span className="truncate">{toast}</span>
         </div>
       )}
