@@ -106,12 +106,13 @@ export function App() {
 }
 function SignedInApp() {
   const { pathname } = useLocation();
-  const role = useAuth().session!.user.role;
+  const { session, isOnline } = useAuth();
+  const role = session!.user.role;
   const queue = useState(loadSyncState);
   const [snapshot, setSnapshot] = queue;
   const counts = getQueueCounts(snapshot.operations);
   const syncState: SyncState =
-    snapshot.simulatedNetwork === "offline" || !navigator.onLine
+    snapshot.simulatedNetwork === "offline" || !isOnline
       ? "offline"
       : counts.failed ||
           counts.conflicts ||
@@ -192,6 +193,7 @@ function SignedInApp() {
                         : "Never",
                     }}
                     onSyncNow={() => {
+                      if (!navigator.onLine) return;
                       const result = runSimulatedSyncPass({
                         state: snapshot,
                         retryFailedOnly: false,

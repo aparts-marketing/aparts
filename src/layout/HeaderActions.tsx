@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import {
   CloudAlert,
   CloudCheck,
@@ -207,6 +208,26 @@ export function SearchOverlay({
 
 /* ── Sync Status Bottom Sheet ─────────────────────────────────────────────── */
 
+function watchController(update: () => void) {
+  const worker = navigator.serviceWorker;
+  worker?.addEventListener("controllerchange", update);
+  return () => worker?.removeEventListener("controllerchange", update);
+}
+
+function OfflineStartup() {
+  const ready = useSyncExternalStore(watchController, () =>
+    Boolean(navigator.serviceWorker?.controller),
+  );
+  return (
+    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[13px]">
+      <dt className="text-fg-secondary">Offline startup</dt>
+      <dd role="status" className="font-medium text-fg-primary">
+        {ready ? "Ready" : "Not ready"}
+      </dd>
+    </div>
+  );
+}
+
 export interface SyncStatusSheetProps {
   open: boolean;
   syncState: SyncState;
@@ -245,7 +266,9 @@ export function SyncStatusSheet({
                 {sync.label}
               </div>
               <div className="text-[12px] text-fg-secondary">
-                {sync.connectionText}
+                {syncState === "offline" && !navigator.onLine
+                  ? "Device offline. Changes stay in this browser."
+                  : sync.connectionText}
               </div>
             </div>
           </div>
@@ -265,6 +288,7 @@ export function SyncStatusSheet({
               {queueInfo?.pendingCount ?? sync.pendingCount}
             </dd>
           </div>
+          {queueInfo && <OfflineStartup />}
         </dl>
 
         <Button
