@@ -17,6 +17,7 @@ export default defineConfig({
         "stock-management-preview": "stock-management-preview.html",
         "billing-preview": "billing-preview.html",
         "sales-preview": "sales-preview.html",
+        "reports-preview": "reports-preview.html",
       },
     },
   },

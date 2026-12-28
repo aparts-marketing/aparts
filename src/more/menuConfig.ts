@@ -1,4 +1,5 @@
 import {
+  ChartColumn,
   CircleHelp,
   Cloud,
   DatabaseBackup,
@@ -137,6 +138,15 @@ export const moreMenuSections: readonly MenuSectionConfig[] = [
     id: "management",
     title: "Management",
     items: [
+      {
+        id: "reports",
+        label: "Reports",
+        path: "/reports",
+        icon: ChartColumn,
+        tone: "brand",
+        allowedRoles: ["owner"],
+        ownerOnlyFinancial: true,
+      },
       {
         id: "staff-management",
         label: "Staff Management",

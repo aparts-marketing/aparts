@@ -1,0 +1,42 @@
+/* Phase 16.2 Print / Save-as-PDF Styles for Reports */
+
+.print-only-header {
+  display: none;
+}
+
+@media print {
+  html:has([data-testid="reports-page"]),
+  body:has([data-testid="reports-page"]) {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body:has([data-testid="reports-page"]) [data-slot="bottom-navigation"],
+  body:has([data-testid="reports-page"]) aside[aria-label="Sidebar"],
+  body:has([data-testid="reports-page"]) > div > div > div > header,
+  [data-testid="reports-page"] .no-print {
+    display: none !important;
+  }
+
+  .print-only-header {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 1.5px solid #142338;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+
+  [data-testid="reports-page"] section,
+  [data-testid="reports-page"] tr,
+  [data-testid="reports-page"] li {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  [data-testid="reports-page"] thead {
+    display: table-header-group;
+  }
+}

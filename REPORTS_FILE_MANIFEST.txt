@@ -1,0 +1,24 @@
+APARTS Marketing — Phase 16 (16.1 + 16.2) Reports & Analytics Manifest
+Generated: 2026-12-28T11:15:25Z
+Excluded: node_modules, dist, .git, .env, credentials, caches, unrelated modules
+---
+docs/PHASE_16_INTEGRATION.md
+docs/REPORTS.md
+reports-preview.html
+src/reports/analytics.ts
+src/reports/charts.tsx
+src/reports/components/DateRangeSheet.tsx
+src/reports/components/DrilldownDrawer.tsx
+src/reports/components/Phase162Views.tsx
+src/reports/components/ReportDetailViews.tsx
+src/reports/components/ReportsHome.tsx
+src/reports/dateUtils.ts
+src/reports/exportUtils.ts
+src/reports/index.ts
+src/reports/phase162Analytics.ts
+src/reports/phase162Data.ts
+src/reports/preview.tsx
+src/reports/ReportsPage.tsx
+src/reports/reportsPrint.css
+src/reports/sampleData.ts
+src/reports/types.ts

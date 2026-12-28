@@ -25,6 +25,7 @@ const StockManagementRoutePage = lazy(
   () => import("./StockManagementRoutePage"),
 );
 const BillingRoutePage = lazy(() => import("./BillingRoutePage"));
+const ReportsRoutePage = lazy(() => import("./ReportsRoutePage"));
 const SalesRoutePage = lazy(() => import("./SalesRoutePage"));
 
 // Development-only preview routes (never included in user navigation or prod builds).
@@ -198,6 +199,16 @@ export function App() {
                   ))}
 
                   {/* Remaining secondary placeholder routes from centralized menuConfig */}
+                  <Route
+                    path="/reports"
+                    element={
+                      <Suspense
+                        fallback={<p role="status">Loading reports…</p>}
+                      >
+                        <ReportsRoutePage />
+                      </Suspense>
+                    }
+                  />
                   {secondaryMenuItems
                     .filter(
                       (item) =>
@@ -207,6 +218,7 @@ export function App() {
                           "payments",
                           "suppliers",
                           "purchases",
+                          "reports",
                           "stock-adjustments",
                           "damaged-stock",
                         ].includes(item.id),
