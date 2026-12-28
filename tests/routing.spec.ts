@@ -1,5 +1,17 @@
 import { test, expect } from "@playwright/test";
 
+test("Add Product opens directly and survives refresh at the same URL", async ({
+  page,
+}) => {
+  const path = "/inventory/new";
+  const name = page.getByTestId("product-name-input");
+  expect((await page.goto(path))?.status()).toBe(200);
+  await expect(name).toBeVisible();
+  expect((await page.reload())?.status()).toBe(200);
+  await expect(page).toHaveURL(path);
+  await expect(name).toBeVisible();
+});
+
 const allRoutes = [
   ["/", "Home", "home"],
   ["/inventory", "Inventory", "inventory"],
