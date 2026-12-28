@@ -46,6 +46,7 @@ export default function SettingsRoutePage() {
               onOpenStaffManagement: () => navigate("/staff"),
               onOpenActivityHistory: () => navigate("/activity-history"),
               onOpenOfflineSync: () => navigate("/sync"),
+              onOpenBackupRestore: () => navigate("/backup"),
             }}
             onSaveSection={(key, value) => {
               setSettings(repo.saveSection(key, value).settings);
