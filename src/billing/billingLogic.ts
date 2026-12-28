@@ -182,9 +182,7 @@ export function addProductToCart(
   );
   if (existingIdx >= 0) {
     return items.map((item, idx) =>
-      idx === existingIdx
-        ? { ...item, quantity: item.quantity + 1 }
-        : item,
+      idx === existingIdx ? { ...item, quantity: item.quantity + 1 } : item,
     );
   }
 
@@ -304,15 +302,16 @@ export function loadBillingDraft(): BillingDraft {
   return createEmptyBillingDraft();
 }
 
-export function saveBillingDraft(draft: BillingDraft): void {
-  if (typeof window === "undefined") return;
+export function saveBillingDraft(draft: BillingDraft): boolean {
+  if (typeof window === "undefined") return false;
   try {
     window.localStorage.setItem(
       BILLING_DRAFT_STORAGE_KEY,
       JSON.stringify({ ...draft, updatedAt: new Date().toISOString() }),
     );
+    return true;
   } catch {
-    // Ignore quota failures
+    return false;
   }
 }
 

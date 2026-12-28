@@ -1,3 +1,4 @@
+import { useProductCatalog } from "../data";
 import { useNavigate } from "react-router-dom";
 import "../billing/invoicePrint.css";
 import { BillingPage } from "../billing";
@@ -11,6 +12,7 @@ import { hasInternalHistory } from "./routes";
  * `billing-preview.html`.
  */
 export default function BillingRoutePage() {
+  const { products } = useProductCatalog();
   const navigate = useNavigate();
 
   function handleBack() {
@@ -27,6 +29,7 @@ export default function BillingRoutePage() {
         <span>Sample data · This browser only</span>
       </div>
       <BillingPage
+        products={products}
         role="owner"
         stickyBottomOffsetClass="bottom-[calc(69px+env(safe-area-inset-bottom))] lg:bottom-0"
         onBack={handleBack}

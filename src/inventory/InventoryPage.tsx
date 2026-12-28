@@ -1,3 +1,8 @@
+import { loadBillingDraft } from "../billing/billingLogic";
+import { loadPostingStore } from "../billing/postingService";
+import { addFromInventory } from "../billing/addFromInventory";
+import { demoCatalog, demoCatalogChange } from "../product-details/catalogDemo";
+import { setLocalArchive } from "../data/localProductChanges";
 import { X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -103,7 +108,7 @@ export function InventoryPage({
     inventoryCategoryNames,
     isLoading: categoriesLoading,
   } = useCategoryCatalog();
-  const { products: catalogProducts } = useProductCatalog();
+  const { products: catalogProducts, refreshCatalog } = useProductCatalog();
   const { customFields } = useCustomFieldCatalog();
   const products = providedProducts ?? catalogProducts;
 
@@ -645,10 +650,66 @@ export function InventoryPage({
     [navigate, sessionKey],
   );
 
-  const quickActionHandlers = useMemo(
-    () => ({ onAdjustStock: handleAdjustStock }),
-    [handleAdjustStock],
-  );
+  const [actionNotice, setActionNotice] = useState("");
+  const draft = actionsProduct && role === "owner" ? loadBillingDraft() : null;
+  const quickProduct =
+    actionsProduct && draft
+      ? {
+          ...actionsProduct,
+          stock:
+            loadPostingStore().stockOverrides[actionsProduct.sku] ??
+            actionsProduct.stock,
+        }
+      : actionsProduct;
+  function startEdit(
+    product: InventoryProduct,
+    replace = false,
+    price = false,
+  ) {
+    saveCurrentScrollPosition(sessionKey);
+    navigate("/inventory/" + encodeURIComponent(product.sku), {
+      replace,
+      state: { editMode: price ? "price" : "edit" },
+    });
+  }
+  const quickActionHandlers = {
+    onAdjustStock: handleAdjustStock,
+    onEditProduct: startEdit,
+    onUpdatePrice: (p: InventoryProduct, replace = false) =>
+      startEdit(p, replace, true),
+    onAddToBill: (p: InventoryProduct, replace = false) => {
+      if (role !== "owner") return;
+      const error = addFromInventory(p);
+      if (error) {
+        if (replace) closeActions();
+        setActionNotice(error);
+        return;
+      }
+      saveCurrentScrollPosition(sessionKey);
+      navigate("/billing", { replace });
+    },
+    onConfirmArchive: async (p: InventoryProduct) => {
+      if (role !== "owner") return;
+      try {
+        if (p.isPersistedLocal) {
+          await setLocalArchive(p, true);
+          await refreshCatalog();
+        } else {
+          demoCatalog.archiveProduct({
+            sku: p.sku,
+            role,
+            reason: "Archived from Inventory",
+          });
+          window.dispatchEvent(new Event(demoCatalogChange));
+        }
+        setActionNotice(p.name + " archived.");
+      } catch (e) {
+        setActionNotice(
+          e instanceof Error ? e.message : "Could not archive this product.",
+        );
+      }
+    },
+  };
 
   function handleClearStockAlertFilter() {
     filters.removeChip({
@@ -675,19 +736,24 @@ export function InventoryPage({
 
   return (
     <div data-testid="inventory-page" className="flex flex-col">
+      {actionNotice && (
+        <p role="status" className="p-2 text-sm">
+          {actionNotice}
+        </p>
+      )}
       {/* 1. Compact Title Area (scrolls away naturally) */}
       <InventoryHeader
         activeProductCount={activeProducts.length}
         onAddProduct={handleAddProduct}
       />
 
-      {products.some((p) => p.archived && !p.isPersistedLocal) && (
+      {products.some((p) => p.archived) && (
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer py-3 font-semibold text-fg-secondary">
             Archived products
           </summary>
           {products
-            .filter((p) => p.archived && !p.isPersistedLocal)
+            .filter((p) => p.archived)
             .map((p) => (
               <button
                 key={p.sku}
@@ -947,7 +1013,9 @@ export function InventoryPage({
       {/* Product Quick Actions (Phase 05.7: mobile sheet, desktop menu, archive preview) */}
       <ProductQuickActions
         role={role}
-        product={actionsProduct}
+        product={quickProduct}
+        draftQty={draft?.items.find((i) => i.sku === actionsSku)?.quantity}
+        draftMode={draft?.priceMode}
         mode={actionsMode}
         triggerEl={actionsTriggerEl}
         handlers={quickActionHandlers}

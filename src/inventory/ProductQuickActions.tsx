@@ -123,14 +123,14 @@ export function ProductQuickActions({
           break;
         case "add_to_bill":
           if (handlers.onAddToBill) {
-            onClose(true);
-            handlers.onAddToBill(product);
+            if (isDesktop) onClose(false);
+            handlers.onAddToBill(product, !isDesktop && mode === "sheet");
           }
           break;
         case "edit_product":
           if (handlers.onEditProduct) {
-            onClose(false);
-            handlers.onEditProduct(product);
+            if (isDesktop) onClose(false);
+            handlers.onEditProduct(product, !isDesktop && mode === "sheet");
           }
           break;
         case "adjust_stock":
@@ -142,8 +142,8 @@ export function ProductQuickActions({
           break;
         case "update_price":
           if (handlers.onUpdatePrice) {
-            onClose(false);
-            handlers.onUpdatePrice(product);
+            if (isDesktop) onClose(false);
+            handlers.onUpdatePrice(product, !isDesktop && mode === "sheet");
           }
           break;
         case "archive_product":

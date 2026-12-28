@@ -92,10 +92,10 @@ export interface InitialPriceHistoryRecord {
   sku: string;
   priceType: "purchase" | "wholesale" | "retail";
   previousPaise: number | null;
-  newPaise: number;
+  newPaise: number | null;
   actor: string;
   timestamp: string;
-  source: "Product Creation";
+  source: "Product Creation" | "Product Edit";
 }
 
 export interface StockMovementRecord {

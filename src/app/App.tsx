@@ -17,7 +17,7 @@ import { PrimaryPlaceholderPage } from "./PrimaryPlaceholderPage";
 const ProductRoutePage = lazy(() => import("./ProductRoutePage"));
 import { customerPaths, secondaryMenuItems } from "./routes";
 import { SecondaryFeaturePage } from "./SecondaryFeaturePage";
-import { TransactionHistoryPlaceholderPage } from "./TransactionHistoryPlaceholderPage";
+import { TransactionHistoryPage } from "./TransactionHistoryPage";
 
 const SupplierRoutePage = lazy(() => import("../suppliers/SupplierRoutePage"));
 const CustomerRoutePage = lazy(() => import("./CustomerRoutePage"));
@@ -383,10 +383,10 @@ function SignedInApp() {
                   }
                 />
 
-                {/* Transaction history placeholder route (/transactions) — separate from /sales */}
+                {/* Transaction history route (/transactions) — separate from /sales */}
                 <Route
                   path="/transactions"
-                  element={<TransactionHistoryPlaceholderPage />}
+                  element={<TransactionHistoryPage />}
                 />
 
                 {/* Branded 404 fallback for unknown routes */}

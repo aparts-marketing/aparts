@@ -1,9 +1,11 @@
+import { readTransactions } from "../home/transactionSource";
+import { TRANSACTION_TYPE_LABELS } from "../home/recentTransactions";
+import { getKolkataDateKey } from "../home/salesSummary";
 import { ArrowLeft } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Card, StatusBadge } from "../design-system/components";
+import { Card } from "../design-system/components";
 import {
-  createSampleRecentTransactions,
   getRecentTransactions,
   TransactionDetailsSheet,
   TransactionRow,
@@ -18,10 +20,10 @@ interface TxHistoryOverlayState {
 }
 
 /**
- * Temporary Transaction History placeholder page (/transactions).
+ * Transaction History page (/transactions).
  * Distinct from /sales; reuses shared privacy state and read-only details sheet.
  */
-export function TransactionHistoryPlaceholderPage() {
+export function TransactionHistoryPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [amountsHidden] = useFinancialPrivacy();
@@ -32,10 +34,27 @@ export function TransactionHistoryPlaceholderPage() {
 
   const referenceDate = useMemo(() => new Date(), []);
   const allTransactions = useMemo(
-    () => getRecentTransactions(createSampleRecentTransactions(referenceDate)),
+    () => getRecentTransactions(readTransactions(referenceDate)),
     [referenceDate],
   );
 
+  const [query, search] = useState("");
+  const [type, filter] = useState("");
+  const [date, setDate] = useState("");
+  const visible = allTransactions.items.filter(
+    (tx) =>
+      (!type || tx.type === type) &&
+      (!date || getKolkataDateKey(new Date(tx.occurredAt)) === date) &&
+      [
+        tx.reference,
+        tx.partyName,
+        tx.paymentMethod,
+        TRANSACTION_TYPE_LABELS[tx.type],
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
   const historyState = (location.state ?? null) as TxHistoryOverlayState | null;
   const openTxId =
     historyState?.apartsTxDetail &&
@@ -93,16 +112,6 @@ export function TransactionHistoryPlaceholderPage() {
         padding="md"
         className="flex flex-col gap-2 border-brand-primary-border"
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge variant="neutral">Placeholder</StatusBadge>
-          <StatusBadge variant="info" dot>
-            /transactions
-          </StatusBadge>
-          <StatusBadge variant="success">
-            {allTransactions.totalCount} Completed
-          </StatusBadge>
-        </div>
-
         <h1
           data-testid="transactions-page-heading"
           className="text-[22px] font-bold leading-7 tracking-[-0.025em] text-fg-primary"
@@ -110,16 +119,62 @@ export function TransactionHistoryPlaceholderPage() {
           Transaction History
         </h1>
         <p className="text-[14px] leading-5 text-fg-secondary">
-          Temporary transaction history preview showing all completed sample
-          records. Full filtering and search will be added in a future phase.
+          Sample records and sales posted in this browser · Dates in IST
         </p>
+        <input
+          type="search"
+          className="min-h-touch w-full rounded-lg border border-edge-default bg-surface px-3"
+          aria-label="Search transactions"
+          placeholder="Name, reference or payment method"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        <div className="grid gap-2 min-[380px]:grid-cols-2">
+          <select
+            aria-label="Transaction type"
+            className="min-h-touch w-full min-w-0 rounded-lg border border-edge-default bg-surface px-2"
+            value={type}
+            onChange={(e) => filter(e.target.value)}
+          >
+            <option value="">All types</option>
+            {Object.entries(TRANSACTION_TYPE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label="Transaction date"
+            type="date"
+            className="min-h-touch w-full min-w-0 rounded-lg border border-edge-default bg-surface px-2"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </div>
+        <div className="flex items-center justify-between text-sm">
+          <span role="status">
+            {visible.length} of {allTransactions.totalCount} completed
+          </span>
+          <button
+            className="min-h-touch font-semibold text-fg-brand"
+            onClick={() => {
+              search("");
+              filter("");
+              setDate("");
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
       </Card>
-
+      {!visible.length && (
+        <p className="py-6 text-center">No matching transactions.</p>
+      )}
       <div
         data-testid="all-transactions-list"
         className="divide-y divide-edge-subtle overflow-hidden rounded-lg border border-edge-subtle bg-surface shadow-xs"
       >
-        {allTransactions.items.map((tx) => (
+        {visible.map((tx) => (
           <TransactionRow
             key={tx.id}
             transaction={tx}

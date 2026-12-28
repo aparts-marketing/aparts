@@ -1,3 +1,5 @@
+import { setLocalArchive } from "../data/localProductChanges";
+import { useAuth } from "../auth/AuthContext";
 import { ArrowLeft } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -30,7 +32,9 @@ export function ProductDetailPlaceholderPage() {
   const { sku = "" } = useParams();
   const navigate = useNavigate();
   const decodedSku = decodeURIComponent(sku);
-  const { findProductBySku, recordOpeningStock } = useProductCatalog();
+  const role = useAuth().session!.user.role;
+  const { findProductBySku, recordOpeningStock, refreshCatalog } =
+    useProductCatalog();
   const { customFields } = useCustomFieldCatalog();
 
   const catalogProduct = findProductBySku(decodedSku);
@@ -44,6 +48,7 @@ export function ProductDetailPlaceholderPage() {
     [catalogProduct, customFields],
   );
 
+  const [restoreError, setRestoreError] = useState("");
   const [openingOpen, setOpeningOpen] = useState(false);
   const [openingSaving, setOpeningSaving] = useState(false);
   const [openingError, setOpeningError] = useState<string | null>(null);
@@ -69,6 +74,7 @@ export function ProductDetailPlaceholderPage() {
 
   const canSetOpeningStock = Boolean(
     catalogProduct?.isPersistedLocal &&
+    !catalogProduct.archived &&
     catalogProduct.id &&
     !isStockAlreadyConfigured(catalogProduct.stock),
   );
@@ -149,11 +155,26 @@ export function ProductDetailPlaceholderPage() {
           )}
           {!catalogProduct?.isPersistedLocal && (
             <StatusBadge variant="info" dot>
-              Coming soon
+              Product unavailable
             </StatusBadge>
           )}
         </div>
 
+        {catalogProduct?.archived && role === "owner" && (
+          <Button
+            onClick={async () => {
+              try {
+                await setLocalArchive(catalogProduct, false);
+                await refreshCatalog();
+              } catch {
+                setRestoreError("Could not restore this product.");
+              }
+            }}
+          >
+            Restore Product
+          </Button>
+        )}
+        {restoreError && <p role="alert">{restoreError}</p>}
         {canSetOpeningStock && catalogProduct && (
           <Button
             type="button"
@@ -220,8 +241,7 @@ export function ProductDetailPlaceholderPage() {
 
         {!catalogProduct?.isPersistedLocal && (
           <p className="max-w-sm text-[14px] leading-5 text-fg-secondary">
-            Full product details and stock management will be implemented in an
-            upcoming phase.
+            This SKU is unavailable in the current catalog.
           </p>
         )}
       </Card>

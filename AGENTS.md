@@ -61,3 +61,7 @@ Backup, Restore, Recovery പരീക്ഷിക്കുമ്പോൾ ഡ�
 ### Phase 22
 
 പ്രധാന ആപ്പിൽ AuthGate നിലവിലെ route metadata ഉപയോഗിക്കുന്നു. Staff Demo എന്നത് admin റോളാണ്. ഇത് സെർവർ സുരക്ഷ നൽകുന്നില്ല. Playwright ബിസിനസ് ടെസ്റ്റുകൾ ഡെമോ Owner session ഉപയോഗിക്കുന്നു. Login പരീക്ഷിക്കുമ്പോൾ tests/auth.spec.ts പോലെ ഒഴിഞ്ഞ storageState ഉപയോഗിക്കുക.
+
+### Phase 23
+
+Inventory, Product Details എന്നിവയിൽ നിന്നുള്ള ബില്ലിങ്ങിന് addFromInventory ഉപയോഗിക്കുക. Stock override, draft quantity, നിലവിലെ വില എന്നിവ പരിശോധിക്കുക. IndexedDB ഉൽപ്പന്നങ്ങളുടെ തിരുത്തൽ demoCatalog-ലേക്ക് അയക്കരുത്. tests/phase23.spec.ts, tests/product-quick-actions.spec.ts, tests/recent-transactions.spec.ts പ്രവർത്തിപ്പിക്കുക.

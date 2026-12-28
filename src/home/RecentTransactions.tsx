@@ -9,7 +9,7 @@ import {
   getRecentTransactions,
   type TransactionRecord,
 } from "./recentTransactions";
-import { createSampleRecentTransactions } from "./recentTransactionsSampleData";
+import { readTransactions } from "./transactionSource";
 import { SectionErrorState } from "./SectionErrorState";
 import { TransactionDetailsSheet } from "./TransactionDetailsSheet";
 import { TransactionRow } from "./TransactionRow";
@@ -73,7 +73,7 @@ export function RecentTransactions({
 
   const hasExplicitRecords = transactions !== undefined;
   const sourceRecords = useMemo(
-    () => transactions ?? createSampleRecentTransactions(effectiveDate),
+    () => transactions ?? readTransactions(effectiveDate),
     [transactions, effectiveDate],
   );
 

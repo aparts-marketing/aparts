@@ -53,6 +53,7 @@ export interface NewPurchasePageProps {
   role?: SupplierViewerRole;
   amountsHidden?: boolean;
   initialSupplierId?: string | null;
+  initialSku?: string | null;
   initialDraftId?: string | null;
   supplierRepository?: SupplierRepository;
   draftRepository?: PurchaseDraftRepository;
@@ -81,6 +82,7 @@ export function NewPurchasePage({
   role = "owner",
   amountsHidden = false,
   initialSupplierId = null,
+  initialSku = null,
   initialDraftId = null,
   supplierRepository,
   draftRepository,
@@ -290,6 +292,16 @@ export function NewPurchasePage({
     },
     [draft.items, isOwner, updateDraft],
   );
+
+  const seededSku = useRef(false);
+  useEffect(() => {
+    if (!initialSku || initialDraftId || !isOwner || seededSku.current) return;
+    const item = catalog.find((p) => p.sku === initialSku);
+    if (item) {
+      seededSku.current = true;
+      addSingleCatalogProduct(item);
+    }
+  }, [catalog, initialSku, initialDraftId, isOwner, addSingleCatalogProduct]);
 
   const handleAddProducts = useCallback(
     (picked: PurchaseCatalogItem[]) => {

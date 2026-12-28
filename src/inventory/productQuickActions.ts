@@ -51,13 +51,13 @@ export interface ProductQuickActionConfig {
 
 export interface ProductQuickActionHandlers {
   onViewDetails?: (product: InventoryProduct) => void;
-  onAddToBill?: (product: InventoryProduct) => void;
-  onEditProduct?: (product: InventoryProduct) => void;
+  onAddToBill?: (product: InventoryProduct, replace?: boolean) => void;
+  onEditProduct?: (product: InventoryProduct, replace?: boolean) => void;
   onAdjustStock?: (
     product: InventoryProduct,
     replaceSheetEntry?: boolean,
   ) => void;
-  onUpdatePrice?: (product: InventoryProduct) => void;
+  onUpdatePrice?: (product: InventoryProduct, replace?: boolean) => void;
   onConfirmArchive?: (product: InventoryProduct) => void;
 }
 

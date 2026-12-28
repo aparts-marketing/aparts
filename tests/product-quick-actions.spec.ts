@@ -51,11 +51,7 @@ test.describe("Phase 05.7 Product Quick Actions", () => {
     await expect(page.getByTestId("quick-action-adjust_stock")).toContainText(
       "Adjust Stock",
     );
-    // Unwired actions honestly show Coming soon
-    await expect(
-      page.getByTestId("quick-action-badge-edit_product"),
-    ).toHaveText("Coming soon");
-
+    await expect(page.getByTestId("quick-action-edit_product")).toBeEnabled();
     // Android / browser Back closes ONLY the sheet
     await page.goBack();
     await expect(sheet).toBeHidden();
@@ -111,8 +107,8 @@ test.describe("Phase 05.7 Product Quick Actions", () => {
     await expect(page.getByTestId("archive-dialog-product-name")).toHaveText(
       "Washing Machine Drain Pump",
     );
-    await expect(page.getByTestId("archive-preview-notice")).toBeVisible();
-    await expect(page.getByTestId("archive-dialog-confirm")).toBeDisabled();
+    await expect(page.getByTestId("archive-preview-notice")).toBeHidden();
+    await expect(page.getByTestId("archive-dialog-confirm")).toBeEnabled();
     await page.getByTestId("archive-dialog-cancel").click();
     await expect(archiveDialog).toBeHidden();
 
@@ -171,14 +167,17 @@ test.describe("Phase 05.7 Product Quick Actions", () => {
     expect((menuBox?.x ?? 0) + (menuBox?.width ?? 0)).toBeLessThanOrEqual(1440);
     expect((menuBox?.y ?? 0) + (menuBox?.height ?? 0)).toBeLessThanOrEqual(900);
 
-    // First enabled item ("View Details") receives focus; ArrowDown moves to "Adjust Stock", then "Archive Product"
     await expect(page.getByTestId("quick-action-view_details")).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(page.getByTestId("quick-action-adjust_stock")).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(
-      page.getByTestId("quick-action-archive_product"),
-    ).toBeFocused();
+    for (const id of [
+      "add_to_bill",
+      "edit_product",
+      "adjust_stock",
+      "update_price",
+      "archive_product",
+    ]) {
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByTestId("quick-action-" + id)).toBeFocused();
+    }
 
     // Escape closes menu and restores focus to trigger button
     await page.keyboard.press("Escape");

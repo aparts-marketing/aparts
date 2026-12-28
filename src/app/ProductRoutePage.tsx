@@ -1,6 +1,8 @@
+import { addFromInventory } from "../billing/addFromInventory";
 import { useAuth } from "../auth/AuthContext";
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { LocalProductEditor } from "./LocalProductEditor";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useProductCatalog } from "../data";
 import { useFinancialPrivacy } from "../home/useFinancialPrivacy";
 import { readPriceDisplayMode } from "../inventory/priceVisibility";
@@ -21,7 +23,8 @@ function ProductRoute({ sku }: { sku: string }) {
   const { products, findProductBySku, isLoading } = useProductCatalog();
   const product = findProductBySku(sku);
   const [hidden] = useFinancialPrivacy();
-  const [editing, edit] = useState(false);
+  const mode = useLocation().state?.editMode;
+  const [editing, edit] = useState(mode === "price" || mode === "edit");
   const [message, notify] = useState("");
   const navigate = useNavigate();
   const { openSku, openStockInfo, closeStockInfo } = useStockInfoSheet();
@@ -33,20 +36,40 @@ function ProductRoute({ sku }: { sku: string }) {
   }
   if (isLoading) return <p role="status">Loading product…</p>;
   // Never route a Dexie item through the demo mutation repository.
+  if (product?.isPersistedLocal && editing && !product.archived)
+    return (
+      <LocalProductEditor
+        product={product}
+        role={role}
+        pricing={mode === "price"}
+        onDone={() => {
+          edit(false);
+          navigate("/inventory/" + encodeURIComponent(sku), { replace: true });
+        }}
+      />
+    );
   if (product?.isPersistedLocal || !record || !product)
     return <ProductDetailPlaceholderPage />;
   const current = { ...record, product };
-  if (editing)
+  if (editing && !product.archived)
     return (
       <div className="max-lg:[--edit-bottom:calc(69px+env(safe-area-inset-bottom))]">
         <EditProductScreen
+          focusPricing={mode === "price"}
           record={current}
           role={role}
           allCatalogProducts={products}
-          onCancel={() => edit(false)}
+          onCancel={() => {
+            edit(false);
+            if (mode) navigate(-1);
+          }}
           onSave={(values) => {
             const result = demoCatalog.saveProductEdit({ sku, values, role });
             edit(false);
+            if (mode)
+              navigate("/inventory/" + encodeURIComponent(sku), {
+                replace: true,
+              });
             changed(
               result.sessionOnlyPhotosCount
                 ? "Product updated. New photos last for this session only."
@@ -97,6 +120,14 @@ function ProductRoute({ sku }: { sku: string }) {
         }
         actions={{
           onEditProduct: () => edit(true),
+          onAddToBill: (p) => {
+            if (role !== "owner") return;
+            const error = addFromInventory(p);
+            if (error) notify(error);
+            else navigate("/billing");
+          },
+          onNewPurchase: (p) =>
+            navigate("/purchases/new?" + new URLSearchParams({ sku: p.sku })),
           onAdjustStock: (p) => {
             const params = new URLSearchParams({
               sku: p.sku,

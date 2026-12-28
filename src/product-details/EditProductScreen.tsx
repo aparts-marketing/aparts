@@ -30,6 +30,7 @@ import { EditProductPhotoManager } from "./components/EditProductPhotoManager";
 import type { ProductDetailsRecord } from "./types";
 
 export interface EditProductScreenProps {
+  focusPricing?: boolean;
   record: ProductDetailsRecord;
   allCatalogProducts: readonly ProductDuplicateCandidate[];
   role: UserRole;
@@ -50,12 +51,22 @@ export interface EditProductScreenProps {
  *   SimilarProductEngine, and ProductPhoto compression/viewer services.
  */
 export function EditProductScreen({
+  focusPricing,
   record,
   allCatalogProducts,
   role,
   onCancel,
   onSave,
 }: EditProductScreenProps) {
+  const pricingRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focusPricing) {
+      const id = requestAnimationFrame(() =>
+        pricingRef.current?.scrollIntoView({ block: "center" }),
+      );
+      return () => cancelAnimationFrame(id);
+    }
+  }, [focusPricing]);
   const isOwner = role === "owner";
   const initialValues = useMemo(
     () => recordToEditFormValues(record, role),
@@ -465,7 +476,10 @@ export function EditProductScreen({
       </section>
 
       {/* C. Pricing */}
-      <section className="flex flex-col gap-3 rounded-xl border border-edge-subtle bg-surface p-3.5 shadow-xs sm:p-4">
+      <section
+        ref={pricingRef}
+        className="flex flex-col gap-3 rounded-xl border border-edge-subtle bg-surface p-3.5 shadow-xs sm:p-4"
+      >
         <div>
           <h2 className="text-[15px] font-bold text-fg-primary">Pricing</h2>
           <p className="text-[12px] text-fg-muted">

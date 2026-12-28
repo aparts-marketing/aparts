@@ -78,6 +78,7 @@ export default function SupplierRoutePage() {
           {...common}
           initialSupplierId={id}
           initialDraftId={draft}
+          initialSku={query.get("sku")}
           onBack={back}
           onSupplierCreated={refresh}
           onPurchaseConfirmed={() => {
