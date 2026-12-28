@@ -16,6 +16,7 @@ export default defineConfig({
         layout: "layout.html",
         "stock-management-preview": "stock-management-preview.html",
         "billing-preview": "billing-preview.html",
+        "sales-preview": "sales-preview.html",
       },
     },
   },

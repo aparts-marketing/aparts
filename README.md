@@ -62,4 +62,9 @@ More → Stock Adjustments (`/stock-adjustments`), Damaged Stock (`/damaged-stoc
 
 Home → New Bill അല്ലെങ്കിൽ താഴത്തെ `Billing` ടാബ് (`/billing`) വഴി Retail/Wholesale ബില്ലിംഗ്, ഡിസ്കൗണ്ട്, Cash/UPI/Credit/Partial/Mixed പേയ്മെന്റുകൾ, Review Bill, `INV-DEMO-*` ഇൻവോയ്സ് പ്രിവ്യൂ (A4 / 80mm / 58mm പ്രിന്റ്), Share എന്നിവ പരീക്ഷിക്കാം. സാമ്പിൾ ഡ്രാഫ്റ്റുകളും ഇൻവോയ്സുകളും വേറിട്ട `aparts.billing.*.v1` ബ്രൗസർ സ്റ്റോറേജിലാണ്; Dexie v5 ഡാറ്റയെ ഇത് ബാധിക്കില്ല. `Owner`/`Staff` റോൾ മാറ്റം `/billing-preview.html`-ൽ മാത്രം ലഭ്യമാണ്. [വിശദാംശങ്ങൾ](docs/PHASE_12_INTEGRATION.md)
 
+## Phase 13 — Sales Management
+
+താഴത്തെ `Sales` ടാബ് (`/sales`) വഴി Sales Summary (`Net Sales | Bills | Received | Due`), Sales History, Invoice Details, Print/PDF/Share, `Cash`/`UPI` കുടിശ്ശിക പിരിവുകൾ (`RCPT-xxxx`), read-only Cancellation Review എന്നിവ പരീക്ഷിക്കാം. സാമ്പിൾ വിൽപ്പനയും പിരിവ് ഓവർലേയും വേറിട്ട `aparts.sales.previewOverlay.v1` ബ്രൗസർ സ്റ്റോറേജിലാണ്; Dexie v5 ഡാറ്റയെ ഇത് ബാധിക്കില്ല. `Owner`/`Staff`/`View` റോൾ മാറ്റം `/sales-preview.html`-ൽ മാത്രം ലഭ്യമാണ്. [വിശദാംശങ്ങൾ](docs/PHASE_13_INTEGRATION.md)
+
+
 

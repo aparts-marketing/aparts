@@ -1,5 +1,20 @@
 # മാറ്റങ്ങൾ
 
+## Phase 13 · സെയിൽസ് മാനേജ്മെന്റും ഇൻവോയ്സ് ചരിത്രവും (Sales History & Invoice Management)
+
+- **ZIP ഇന്റഗ്രേഷൻ (`src/sales/`, `sales-preview.html`, `docs/SALES.md`, `docs/PHASE_13_INTEGRATION.md`, `tests/sales.rules.test.ts`):**
+  - `MANIFEST.json`-ലെ 20 ഫയലുകൾ നിലവിലുള്ള Phase 08/09/10/11/12/14 ഫയലുകളും സമാനമായ `public/branding/favicon.*` ഫയലുകളും Dexie v5 ഡാറ്റയും മാറ്റാതെ ചേർത്തു.
+  - `vite.config.ts`-ൽ `"sales-preview": "sales-preview.html"` പ്രൊഡക്ഷൻ ബിൽഡ് ഇൻപുട്ടായി ചേർത്തു.
+- **റൂട്ടിംഗും സംയോജനവും:**
+  - പുതിയ `src/app/SalesRoutePage.tsx` വഴി `/sales` റൂട്ട് (`src/app/App.tsx`) `SalesApp`-ലേക്ക് ബന്ധിപ്പിച്ചു (`onViewCustomer` → `/customers`, `onSalesReturn` → `/sales-returns`).
+  - `Owner`/`Staff`/`View` റോൾ മാറ്റം `sales-preview.html`-ൽ മാത്രം നിലനിർത്തി.
+  - പഴയ ബിൽ സ്നാപ്പ്ഷോട്ടുകൾ മാറ്റാതെയും `aparts.sales.previewOverlay.v1` വേറിട്ടു സൂക്ഷിച്ചും `Dexie v5` സംരക്ഷിച്ചു.
+- **പരിശോധനകൾ:**
+  - `npm test`: **`268/268`** വിജയിച്ചു (`60` സ്യൂട്ടുകൾ, `tests/sales.rules.test.ts` ഉൾപ്പെടെ).
+  - `npm run build` (`tsc --noEmit && vite build`): വിജയിച്ചു (`dist/sales-preview.html` ഉൾപ്പെടെ).
+  - Playwright (`/usr/bin/google-chrome`): `sales.spec.ts` (**`3/3`**, `320px`–`1440px` `0px` ഓവർഫ്ലോ), `routing.spec.ts` (**`3/3`**).
+  - **നടത്താത്തവ:** Node 24 (ഈ VM-ൽ `v22.23.5`), മറ്റ് പഴയ Playwright `.spec.ts` ഫയലുകൾ, ഭൗതിക Android ഫോൺ പരിശോധന.
+
 ## Phase 12 · ബില്ലിംഗും POS-ഉം (Billing, Checkout, Payments & Demo Invoice)
 
 - **ZIP ഇന്റഗ്രേഷൻ (`src/billing/`, `billing-preview.html`, `docs/BILLING.md`, `docs/PHASE_12_INTEGRATION.md`):**

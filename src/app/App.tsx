@@ -25,6 +25,7 @@ const StockManagementRoutePage = lazy(
   () => import("./StockManagementRoutePage"),
 );
 const BillingRoutePage = lazy(() => import("./BillingRoutePage"));
+const SalesRoutePage = lazy(() => import("./SalesRoutePage"));
 
 // Development-only preview routes (never included in user navigation or prod builds).
 const DevDesignSystem = import.meta.env.DEV
@@ -156,11 +157,9 @@ export function App() {
                   <Route
                     path="/sales"
                     element={
-                      <PrimaryPlaceholderPage
-                        tabId="sales"
-                        title="Sales"
-                        purpose="Sales and bill history"
-                      />
+                      <Suspense fallback={<p role="status">Loading sales…</p>}>
+                        <SalesRoutePage />
+                      </Suspense>
                     }
                   />
                   <Route

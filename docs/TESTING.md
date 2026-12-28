@@ -1,5 +1,9 @@
 # പരിശോധന
 
+## Phase 13 — സെയിൽസ് മാനേജ്മെന്റ്
+
+`tests/sales.rules.test.ts` ഉൾപ്പെടെ `npm test` (`268/268`), `tests/sales.spec.ts` (`3/3`: `/sales` summary, `FilterSheet`, `320px`–`1440px` `0px` ഓവർഫ്ലോ, `/sales-preview.html` role switcher), `tests/routing.spec.ts` (`3/3`) എന്നിവ വിജയിച്ചു. (ഈ VM-ൽ Node `v22.23.5` ഉം സിസ്റ്റം `/usr/bin/google-chrome` ഉം ആണ് ഉപയോഗിച്ചത്; മറ്റ് പഴയ Playwright സ്യൂട്ടുകളും ഭൗതിക Android ഫോണും ഇവിടെ പരിശോധിച്ചിട്ടില്ല.)
+
 ## Phase 12 — ബില്ലിംഗും POS-ഉം
 
 `tests/billing.spec.ts` (`3/3`) വഴി `/billing` പൂർണ്ണ POS ഫ്ലോ (`AP-1001` Quick Add, `MobileBottomNav`-ന് മുകളിലുള്ള കാർട്ട്/റിവ്യൂ ബാറുകൾ, Exact Cash, Review Bill, `INV-DEMO-0001`, A4/80mm/58mm ഇൻവോയ്സ് പ്രിവ്യൂ, New Bill), `320px`–`1440px` `0px` ഓവർഫ്ലോ, `/billing-preview.html` `Owner`/`Staff` ഡിസ്കൗണ്ട്/ക്രെഡിറ്റ് നിയന്ത്രണങ്ങൾ എന്നിവ പരിശോധിച്ചു. ബന്ധപ്പെട്ട `sorting-global-search.spec.ts` (`2/2`), `quick-actions.spec.ts` (`3/3`), `routing.spec.ts` (`3/3`), `layout.spec.ts` (`1/1`), `sidebar.spec.ts` (`1/1`) സ്യൂട്ടുകളും വിജയിച്ചു. (ഈ VM-ൽ Node `v22.23.5` ഉം സിസ്റ്റം `/usr/bin/google-chrome` ഉം ആണ് ഉപയോഗിച്ചത്; യഥാർഥ തെർമൽ/A4 പ്രിന്ററും ഭൗതിക Android ഫോണും ഇവിടെ പരിശോധിച്ചിട്ടില്ല.)

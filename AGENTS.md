@@ -33,4 +33,7 @@
 
 - Phase 12 Billing & POS പേജിന് (`/billing`) `src/app/BillingRoutePage.tsx` ഉപയോഗിക്കുക. `billing-preview.html` പ്രത്യേക പ്രിവ്യൂ ആണ്; `Owner`/`Staff` റോൾ മാറ്റം അതിൽ മാത്രം നിലനിർത്തുക. `aparts.billing.*.v1` ഡ്രാഫ്റ്റ്/`INV-DEMO-*` സംഭരണം Dexie v5-ൽ നിന്നും വേറിട്ടു സൂക്ഷിക്കുക. `BillingPage`, `CheckoutSummaryView`, `ReviewBillView` എന്നിവയിലെ `stickyBottomOffsetClass` വഴി `MobileBottomNav`-ന് മുകളിലെ ക്ലിയറൻസ് നിലനിർത്തുക.
 
+- Phase 13 Sales Management പേജിന് (`/sales`) `src/app/SalesRoutePage.tsx` ഉപയോഗിക്കുക. `sales-preview.html` പ്രത്യേക പ്രിവ്യൂ ആണ്; `Owner`/`Staff`/`View` റോൾ മാറ്റം അതിൽ മാത്രം നിലനിർത്തുക. സാമ്പിൾ ഇൻവോയ്സ് ഓവർലേ (`aparts.sales.previewOverlay.v1`) Dexie v5-ൽ നിന്നും വേറിട്ടു സൂക്ഷിക്കുക; ബിസിനസ് നിയമങ്ങൾ `src/sales/salesRules.ts`-ൽ നിലനിർത്തുക.
+
+
 
