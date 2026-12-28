@@ -6,8 +6,6 @@ test.describe("Phase 06.2 Intelligent Product Search", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/inventory");
-    await page.evaluate(() => window.localStorage.clear());
-    await page.reload();
 
     const input = page.getByTestId("inventory-search-input");
 
@@ -80,8 +78,6 @@ test.describe("Phase 06.2 Intelligent Product Search", () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto("/inventory");
-    await page.evaluate(() => window.localStorage.clear());
-    await page.reload();
 
     const input = page.getByTestId("inventory-search-input");
 

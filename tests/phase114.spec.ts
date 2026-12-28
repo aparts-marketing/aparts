@@ -71,6 +71,13 @@ test.describe("Phase 11.4 — Goods Receipt, Payments & Purchase Management", ()
     await expect(page.getByTestId("summary-outstanding-amount")).toContainText(
       "₹0",
     );
+    await page.goto("/transactions");
+    await page.getByLabel("Transaction type").selectOption("payment_made");
+    const history = page.getByTestId("all-transactions-list");
+    await expect(history.getByRole("button")).toHaveCount(2);
+    await page.getByLabel("Search transactions").fill("Demo Auto Driver");
+    await expect(history.getByRole("button")).toHaveCount(1);
+    await expect(history).toContainText("₹50");
     await page.goto("/inventory");
     await expect(page.getByTestId("product-card-AP-2008")).toContainText(
       "10 pcs",

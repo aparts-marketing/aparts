@@ -228,6 +228,9 @@ test.describe("Phase 05.8 List & Grid View Switching", () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/inventory");
+    // Blocked localStorage makes the remembered owner unavailable.
+    await expect(page.getByTestId("login-page")).toBeVisible();
+    await page.getByTestId("demo-owner-button").click();
     await expect(page.getByTestId("inventory-product-content")).toHaveAttribute(
       "data-view-mode",
       "list",

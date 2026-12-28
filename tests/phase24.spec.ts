@@ -118,6 +118,10 @@ test("credit bill and customer collection reconcile on sales", async ({
   );
   await page.goto("/sales");
   await expect(page.getByTestId("sales-route-page")).toContainText("₹80");
+  await page.goto("/transactions");
+  await page.getByLabel("Transaction type").selectOption("payment_received");
+  await page.getByLabel("Search transactions").fill("Demo Retail Buyer B");
+  await expect(page.getByTestId("all-transactions-list")).toContainText("₹200");
 });
 
 test("new invoices retain the shop name at checkout", async ({ page }) => {

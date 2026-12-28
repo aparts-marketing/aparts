@@ -161,3 +161,21 @@ describe("recentTransactions business rules", () => {
     assert.deepEqual(res.items, []);
   });
 });
+
+it("applies a return credit to the outstanding sale without inflating cash receipts", () => {
+  const sale: TransactionRecord = {
+    id: "sample-credit",
+    type: "sale",
+    status: "completed",
+    occurredAt: REF_DATE.toISOString(),
+    totalPaise: 28000,
+    paidPaise: 20000,
+    returnCreditPaise: 3000,
+  };
+  assert.equal(getTransactionOutstandingPaise(sale), 5000);
+  assert.equal(getTransactionPaymentStatus(sale), "partial");
+  assert.equal(sale.paidPaise, 20000);
+  const settled = { ...sale, returnCreditPaise: 8000 };
+  assert.equal(getTransactionOutstandingPaise(settled), 0);
+  assert.equal(getTransactionPaymentStatus(settled), "paid");
+});

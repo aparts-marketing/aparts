@@ -47,6 +47,7 @@ test("staff remembered session and blocked financial routes", async ({
   for (const path of [
     "/billing",
     "/reports",
+    "/transactions",
     "/customers",
     "/backup",
     "/staff",

@@ -6,8 +6,6 @@ test.describe("Phase 06.4 Sorting & Global Product Search", () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto("/inventory");
-    await page.evaluate(() => window.localStorage.clear());
-    await page.reload();
 
     // Open Sort sheet & apply Retail Price: Low to High
     await page.getByTestId("inventory-sort-button").click();

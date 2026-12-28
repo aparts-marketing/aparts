@@ -123,6 +123,16 @@ export function TransactionDetailsSheet({
             </DetailRow>
           )}
 
+          {transaction.type === "sale" && !!transaction.returnCreditPaise && (
+            <DetailRow label="Return Credit">
+              <AmountDisplay
+                paise={transaction.returnCreditPaise}
+                hidden={amountsHidden}
+                data-testid="detail-return-credit"
+              />
+            </DetailRow>
+          )}
+
           {isSaleOrPurchase && outstandingPaise !== null && (
             <DetailRow label="Outstanding">
               <AmountDisplay

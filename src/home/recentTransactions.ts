@@ -21,6 +21,8 @@ export interface TransactionRecord {
   totalPaise: number;
   /** Amount paid/received at checkout (relevant for sale & purchase). */
   paidPaise?: number;
+  /** Credit applied by a return, separate from money received. */
+  returnCreditPaise?: number;
   /** Payment method text when known (e.g. "Cash", "UPI", "Bank Transfer", "Credit"). */
   paymentMethod?: string;
   /** Marks checkout-time payments so they are never duplicated as separate rows. */
@@ -45,11 +47,9 @@ export function getTransactionPaymentStatus(
   if (tx.type !== "sale" && tx.type !== "purchase") {
     return null;
   }
-  const total = Math.max(0, Math.round(tx.totalPaise));
-  const paid = Math.max(0, Math.round(tx.paidPaise ?? 0));
-
-  if (paid >= total) return "paid";
-  if (paid > 0) return "partial";
+  const outstanding = getTransactionOutstandingPaise(tx)!;
+  if (!outstanding) return "paid";
+  if (outstanding < tx.totalPaise) return "partial";
   return "unpaid";
 }
 
@@ -62,7 +62,9 @@ export function getTransactionOutstandingPaise(
   if (tx.type !== "sale" && tx.type !== "purchase") return null;
   const total = Math.max(0, Math.round(tx.totalPaise));
   const paid = Math.max(0, Math.round(tx.paidPaise ?? 0));
-  return Math.max(0, total - paid);
+  const credit =
+    tx.type === "sale" ? Math.max(0, Math.round(tx.returnCreditPaise ?? 0)) : 0;
+  return Math.max(0, total - paid - credit);
 }
 
 /**

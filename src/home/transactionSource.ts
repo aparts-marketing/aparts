@@ -1,3 +1,4 @@
+import { createCustomerRepository } from "../customers/repository/customerRepository";
 import { loadPostingStore } from "../billing/postingService";
 import { loadSalesOverlay } from "../sales/salesRepositoryAdapter";
 import { loadSalesReturnsStore } from "../sales-returns/resolutionService";
@@ -34,7 +35,20 @@ export function browserTransactions(): TransactionRecord[] {
   const result: TransactionRecord[] = [];
   const overlay = loadSalesOverlay(),
     purchase = readPurchases();
-  const receipts = readCollections();
+  const returns = loadSalesReturnsStore();
+  const receipts = readCollections().filter(
+    (r) =>
+      !r.isHistoricalReference &&
+      r.source !== "historical_reference" &&
+      r.source !== "immediate_sale",
+  );
+  const names = new Map(
+    receipts.length
+      ? createCustomerRepository({ integrated: true })
+          .listCustomers()
+          .map((c) => [c.accountId, c.shopName || c.customerName] as const)
+      : [],
+  );
   for (const i of loadPostingStore().invoices) {
     const extra = overlay.additionalPayments[i.id] ?? [];
     const paid = receipts
@@ -50,6 +64,8 @@ export function browserTransactions(): TransactionRecord[] {
       partyName: i.customer.name,
       occurredAt: i.createdAt,
       totalPaise: i.grandTotalPaise,
+      returnCreditPaise:
+        returns.invoiceOverlays[i.id]?.outstandingReductionPaise,
       paidPaise:
         i.payment.appliedToBillPaise +
         paid +
@@ -74,12 +90,12 @@ export function browserTransactions(): TransactionRecord[] {
       type: "payment_received",
       status: "completed",
       reference: r.reference,
-      partyName: r.accountId,
+      partyName: names.get(r.accountId) || r.accountId,
       occurredAt: r.receivedAt,
       totalPaise: r.amountPaise,
       paymentMethod: r.method,
     });
-  for (const r of loadSalesReturnsStore().completedReturns)
+  for (const r of returns.completedReturns)
     result.push({
       id: "return-" + r.id,
       type: "sales_return",
@@ -115,10 +131,31 @@ export function browserTransactions(): TransactionRecord[] {
         partyName:
           purchase?.purchases.find((b) => b.supplierId === p.supplierId)
             ?.supplierNameSnapshot ?? p.supplierId,
-        occurredAt: p.paymentDate + "T12:00:00+05:30",
+        occurredAt: `${p.paymentDate}T${p.paymentTime || "12:00"}:00+05:30`,
         totalPaise: p.amountPaise,
         paymentMethod: p.method,
       });
+  for (const p of purchase?.carrierPayments ?? []) {
+    if (p.operationId.startsWith("seed-")) continue;
+    // Freight paid directly to a carrier never settles the supplier bill.
+    result.push({
+      id: "carrier-" + p.id,
+      type: "payment_made",
+      status: "completed",
+      reference: p.reference,
+      partyName: p.carrierName,
+      occurredAt:
+        p.paymentDate +
+        "T" +
+        new Date(p.timestamp).toLocaleTimeString("en-GB", {
+          timeZone: "Asia/Kolkata",
+          hourCycle: "h23",
+        }) +
+        "+05:30",
+      totalPaise: p.amountPaise,
+      paymentMethod: p.method,
+    });
+  }
   return result;
 }
 export function readTransactions(referenceDate: Date) {
