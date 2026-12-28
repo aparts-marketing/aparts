@@ -1,0 +1,21 @@
+APARTS Marketing — Phase 15 (15.1 + 15.2) Sales Returns Manifest
+Generated: 2026-12-28T11:42:57Z
+Excluded: node_modules, dist, .git, .env, credentials, caches, unrelated modules
+---
+docs/PHASE_15_INTEGRATION.md
+docs/SALES_RETURNS.md
+sales-returns-preview.html
+src/sales-returns/components/InvoiceSelectorStep.tsx
+src/sales-returns/components/ResolutionStep.tsx
+src/sales-returns/components/ReturnItemsStep.tsx
+src/sales-returns/components/ReturnReceiptView.tsx
+src/sales-returns/components/ReturnReviewStep.tsx
+src/sales-returns/components/ReturnsDashboard.tsx
+src/sales-returns/index.ts
+src/sales-returns/preview.tsx
+src/sales-returns/resolutionService.ts
+src/sales-returns/returnLogic.ts
+src/sales-returns/returnReceiptPrint.css
+src/sales-returns/SalesReturnsPage.tsx
+src/sales-returns/sampleData.ts
+src/sales-returns/types.ts

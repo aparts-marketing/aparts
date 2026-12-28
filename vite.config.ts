@@ -18,6 +18,7 @@ export default defineConfig({
         "billing-preview": "billing-preview.html",
         "sales-preview": "sales-preview.html",
         "reports-preview": "reports-preview.html",
+        "sales-returns-preview": "sales-returns-preview.html",
       },
     },
   },

@@ -1,0 +1,51 @@
+/* Phase 15.2 Return Receipt Print Styles — A4, 80mm & 58mm */
+
+.return-sheet-a4 {
+  width: 100%;
+  max-width: 210mm;
+  margin-inline: auto;
+}
+
+.return-sheet-80mm {
+  width: 100%;
+  max-width: 80mm;
+  margin-inline: auto;
+  font-size: 11px;
+}
+
+.return-sheet-58mm {
+  width: 100%;
+  max-width: 58mm;
+  margin-inline: auto;
+  font-size: 10px;
+}
+
+@media print {
+  html:has(.return-sheet),
+  body:has(.return-sheet) {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body:has(.return-sheet) [data-slot="bottom-navigation"],
+  body:has(.return-sheet) aside[aria-label="Sidebar"],
+  body:has(.return-sheet) > div > div > div > header,
+  [data-testid="sales-returns-page"] .no-print {
+    display: none !important;
+  }
+
+  .return-sheet {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .return-sheet tr,
+  .return-sheet li,
+  .return-sheet section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

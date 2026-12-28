@@ -25,6 +25,7 @@ const StockManagementRoutePage = lazy(
   () => import("./StockManagementRoutePage"),
 );
 const BillingRoutePage = lazy(() => import("./BillingRoutePage"));
+const SalesReturnsRoutePage = lazy(() => import("./SalesReturnsRoutePage"));
 const ReportsRoutePage = lazy(() => import("./ReportsRoutePage"));
 const SalesRoutePage = lazy(() => import("./SalesRoutePage"));
 
@@ -209,6 +210,16 @@ export function App() {
                       </Suspense>
                     }
                   />
+                  <Route
+                    path="/sales-returns"
+                    element={
+                      <Suspense
+                        fallback={<p role="status">Loading returns…</p>}
+                      >
+                        <SalesReturnsRoutePage />
+                      </Suspense>
+                    }
+                  />
                   {secondaryMenuItems
                     .filter(
                       (item) =>
@@ -219,6 +230,7 @@ export function App() {
                           "suppliers",
                           "purchases",
                           "reports",
+                          "sales-returns",
                           "stock-adjustments",
                           "damaged-stock",
                         ].includes(item.id),
