@@ -45,6 +45,7 @@ export default function SettingsRoutePage() {
             callbacks={{
               onOpenStaffManagement: () => navigate("/staff"),
               onOpenActivityHistory: () => navigate("/activity-history"),
+              onOpenOfflineSync: () => navigate("/sync"),
             }}
             onSaveSection={(key, value) => {
               setSettings(repo.saveSection(key, value).settings);

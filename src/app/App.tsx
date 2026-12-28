@@ -30,6 +30,11 @@ const StaffApp = lazy(() => import("../staff/StaffApp"));
 const ActivityHistoryRoutePage = lazy(
   () => import("./ActivityHistoryRoutePage"),
 );
+const SyncCenterPage = lazy(() =>
+  import("../sync/SyncCenterPage").then(({ SyncCenterPage }) => ({
+    default: SyncCenterPage,
+  })),
+);
 const SettingsRoutePage = lazy(() => import("./SettingsRoutePage"));
 const ReportsRoutePage = lazy(() => import("./ReportsRoutePage"));
 const SalesRoutePage = lazy(() => import("./SalesRoutePage"));
@@ -249,6 +254,16 @@ export function App() {
                       </Suspense>
                     }
                   />
+                  <Route
+                    path="/sync"
+                    element={
+                      <Suspense
+                        fallback={<p role="status">Loading sync center…</p>}
+                      >
+                        <SyncCenterPage />
+                      </Suspense>
+                    }
+                  />
                   {["/settings", "/help", "/about"].map((path) => (
                     <Route
                       key={path}
@@ -272,6 +287,7 @@ export function App() {
                           "reports",
                           "staff-management",
                           "settings",
+                          "sync-center",
                           "help-support",
                           "about",
                           "activity-history",
