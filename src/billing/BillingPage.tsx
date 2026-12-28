@@ -1,3 +1,6 @@
+import { billingDirectory } from "../integration/accounts";
+import { createCustomerRepository } from "../customers/repository/customerRepository";
+import { createCustomerLedgerRepository } from "../customers/repository/customerLedgerRepository";
 import { ArrowLeft, History, ShoppingCart, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -57,6 +60,7 @@ import type {
 export interface BillingPageProps extends BillingIntegrationAdapters {
   role?: UserRole;
   /** Read-only source catalog (defaults to sampleInventoryProducts without mutation). */
+  integrated?: boolean;
   products?: readonly InventoryProduct[];
   onBack?: () => void;
   stickyBottomOffsetClass?: string;
@@ -64,6 +68,7 @@ export interface BillingPageProps extends BillingIntegrationAdapters {
 
 export function BillingPage({
   role = "owner",
+  integrated = false,
   products = sampleInventoryProducts,
   stockBySku,
   onContinueToCheckout,
@@ -72,13 +77,20 @@ export function BillingPage({
 }: BillingPageProps) {
   const [draft, setDraft] = useState<BillingDraft>(() => loadBillingDraft());
   const [customers, setCustomers] = useState<BillingCustomerRecord[]>(() =>
-    loadBillingCustomers(),
+    integrated
+      ? billingDirectory(
+          createCustomerRepository({ integrated: true }).listCustomers(),
+          createCustomerLedgerRepository({ integrated: true }).getDataset(),
+        )
+      : loadBillingCustomers(),
   );
   const [checkout, setCheckout] = useState<BillingCheckoutDraft>(() =>
     loadCheckoutDraft(),
   );
   const [postingStore, setPostingStore] = useState<BillingPostingStore>(() =>
-    loadPostingStore(),
+    integrated
+      ? { ...loadPostingStore(), stockOverrides: {} }
+      : loadPostingStore(),
   );
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<InventoryCategory>("All");
@@ -395,7 +407,7 @@ export function BillingPage({
         onChangeCheckout={setCheckout}
         onSelectCustomer={handleSelectCustomer}
         onCustomersUpdated={(all, created) => {
-          setCustomers(all);
+          setCustomers(integrated ? [...customers, created] : all);
           setCheckout((prev) => ({ ...prev, customerId: created.id }));
         }}
         onBack={() => setView("pos")}
@@ -777,8 +789,8 @@ export function BillingPage({
               <p className="mt-1.5 text-[13px] text-fg-secondary">
                 Your cart already has {totals.itemCount}{" "}
                 {totals.itemCount === 1 ? "item" : "items"}. Recalculate item
-                prices for{" "}
-                {pendingMode === "retail" ? "Retail" : "Wholesale"} billing?
+                prices for {pendingMode === "retail" ? "Retail" : "Wholesale"}{" "}
+                billing?
               </p>
               <div className="mt-4 flex flex-col gap-2">
                 <Button

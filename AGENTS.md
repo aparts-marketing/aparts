@@ -65,3 +65,7 @@ Backup, Restore, Recovery പരീക്ഷിക്കുമ്പോൾ ഡ�
 ### Phase 23
 
 Inventory, Product Details എന്നിവയിൽ നിന്നുള്ള ബില്ലിങ്ങിന് addFromInventory ഉപയോഗിക്കുക. Stock override, draft quantity, നിലവിലെ വില എന്നിവ പരിശോധിക്കുക. IndexedDB ഉൽപ്പന്നങ്ങളുടെ തിരുത്തൽ demoCatalog-ലേക്ക് അയക്കരുത്. tests/phase23.spec.ts, tests/product-quick-actions.spec.ts, tests/recent-transactions.spec.ts പ്രവർത്തിപ്പിക്കുക.
+
+### Phase 24
+
+ഒരേ ബിൽ ഒന്നിലധികം സ്റ്റോറുകളിൽ എഴുതരുത്. src/integration വായിക്കുന്ന യഥാർഥ രേഖകളും സാമ്പിൾ രേഖകളും വേർതിരിക്കുക. സ്റ്റോക്ക് കണക്കാക്കുമ്പോൾ ആരംഭ അളവിൽ ഓരോ മാറ്റവും ഒരിക്കൽ മാത്രം പ്രയോഗിക്കുക. പഴയ ഇൻവോയ്സിന് അന്നത്തെ കടപ്പേര് നിലനിർത്തുക. npm test ഉം npm run test:ui -- tests/phase24.spec.ts ഉം നടത്തുക.

@@ -43,12 +43,7 @@ export const CANCELLATION_REASONS = [
 ] as const;
 
 export type SalesDatePreset =
-  | "today"
-  | "yesterday"
-  | "last_7_days"
-  | "this_month"
-  | "custom"
-  | "all";
+  "today" | "yesterday" | "last_7_days" | "this_month" | "custom" | "all";
 
 export type SalesSortOrder = "newest" | "oldest";
 
@@ -110,6 +105,7 @@ export interface InvoiceCancellationRecord {
 export interface PostedInvoiceRecord {
   id: string;
   invoiceNumber: string;
+  shopName?: string;
   timestamp: string;
   priceMode: SalesPriceMode;
   customerId?: string | null;
@@ -260,7 +256,8 @@ export interface SalesActionCallbacks {
   onExecuteAtomicCancel?: (
     invoice: PostedInvoiceRecord,
     input: CancelInvoiceInput,
-  ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
+  ) =>
+    Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
   onViewCustomer?: (customerId: string | null, customerName: string) => void;
   onViewProduct?: (sku: string) => void;
 }

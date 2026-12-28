@@ -1,3 +1,4 @@
+import { accountSeed } from "../../integration/accounts.ts";
 import { SAMPLE_LEDGER_DATASET } from "../data/sampleLedgerData.ts";
 import {
   computeCustomerDetailsFinancials,
@@ -188,12 +189,15 @@ export interface CustomerLedgerRepository {
 export function createCustomerLedgerRepository(
   options: {
     storage?: StorageLike | null;
+    integrated?: boolean;
     seedDataset?: LedgerDataset;
   } = {},
 ): CustomerLedgerRepository {
   const storage =
     options.storage === undefined ? getDefaultStorage() : options.storage;
-  const seed = options.seedDataset ?? SAMPLE_LEDGER_DATASET;
+  const seed =
+    options.seedDataset ??
+    (options.integrated ? accountSeed() : SAMPLE_LEDGER_DATASET);
 
   let memoryState: StoredLedgerState = {
     addedOpeningBalances: [],

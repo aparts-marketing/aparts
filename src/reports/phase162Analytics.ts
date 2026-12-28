@@ -361,8 +361,12 @@ export function computeCustomerOutstandingReport(
   }
 
   for (const ret of dataset.salesReturns) {
-    if (ret.date <= asOfDate && ret.refundMethod === "credit_adjustment") {
-      ensure(ret.customerId, ret.customerName).creditAdj += ret.amountPaise;
+    if (
+      ret.date <= asOfDate &&
+      (ret.creditAdjustmentPaise || ret.refundMethod === "credit_adjustment")
+    ) {
+      ensure(ret.customerId, ret.customerName).creditAdj +=
+        ret.creditAdjustmentPaise ?? ret.amountPaise;
     }
   }
 
@@ -722,10 +726,10 @@ export function computeDailyBusinessSummary(
   const dayReturns = dataset.salesReturns.filter((r) => r.date === date);
   const refundsCashPaise = dayReturns
     .filter((r) => r.refundMethod === "cash")
-    .reduce((s, r) => s + r.amountPaise, 0);
+    .reduce((s, r) => s + (r.refundPaidPaise ?? r.amountPaise), 0);
   const refundsUpiPaise = dayReturns
     .filter((r) => r.refundMethod === "upi")
-    .reduce((s, r) => s + r.amountPaise, 0);
+    .reduce((s, r) => s + (r.refundPaidPaise ?? r.amountPaise), 0);
 
   const dayOther = dataset.otherCashMovements.filter((m) => m.date === date);
   const recordedCashExpensesPaise = dayOther

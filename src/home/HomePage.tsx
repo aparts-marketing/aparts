@@ -1,3 +1,4 @@
+import { dashboardSales } from "./transactionSource";
 import { useCallback } from "react";
 import type { UserRole } from "../more/menuConfig";
 import { HomeSection } from "./HomeSection";
@@ -60,6 +61,7 @@ export function HomePage({
           className="md:col-span-2"
         >
           <TodaySalesSummary
+            transactions={role === "owner" ? dashboardSales() : undefined}
             role={role}
             amountsHidden={amountsHidden}
             onToggleAmountsHidden={handleTogglePrivacy}

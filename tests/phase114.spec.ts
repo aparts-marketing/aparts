@@ -71,6 +71,10 @@ test.describe("Phase 11.4 — Goods Receipt, Payments & Purchase Management", ()
     await expect(page.getByTestId("summary-outstanding-amount")).toContainText(
       "₹0",
     );
+    await page.goto("/inventory");
+    await expect(page.getByTestId("product-card-AP-2008")).toContainText(
+      "10 pcs",
+    );
   });
 
   test("enforces Employee restriction and zero horizontal overflow across all 6 viewports on Purchases Management", async ({

@@ -1,5 +1,11 @@
+import {
+  loadSyncState,
+  saveSyncState,
+  getQueueCounts,
+} from "../sync/SyncQueueRepository";
+import { runSimulatedSyncPass } from "../sync/SyncService";
 import { lazy, Suspense, useState } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { CategoriesPage, CategoryDetailsPage } from "../categories";
 import {
   CategoryCatalogProvider,
@@ -99,14 +105,27 @@ export function App() {
   );
 }
 function SignedInApp() {
+  const { pathname } = useLocation();
   const role = useAuth().session!.user.role;
-  const [syncState, setSyncState] = useState<SyncState>("synced");
+  const queue = useState(loadSyncState);
+  const [snapshot, setSnapshot] = queue;
+  const counts = getQueueCounts(snapshot.operations);
+  const syncState: SyncState =
+    snapshot.simulatedNetwork === "offline" || !navigator.onLine
+      ? "offline"
+      : counts.failed ||
+          counts.conflicts ||
+          snapshot.simulatedNetwork === "server_unavailable"
+        ? "failed"
+        : counts.pending
+          ? "pending"
+          : "synced";
 
   return (
     <PriceVisibilityProvider>
       <CategoryCatalogProvider>
         <CustomFieldCatalogProvider>
-          <ProductCatalogProvider>
+          <ProductCatalogProvider routeKey={pathname}>
             <Routes>
               {/* Development-only preview routes (outside app navigation) */}
               {import.meta.env.DEV &&
@@ -164,7 +183,22 @@ function SignedInApp() {
                 element={
                   <AppShell
                     syncState={syncState}
-                    onSyncNow={() => setSyncState("synced")}
+                    queueInfo={{
+                      pendingCount: counts.pending,
+                      lastSynced: snapshot.lastSuccessfulSyncAt
+                        ? new Date(
+                            snapshot.lastSuccessfulSyncAt,
+                          ).toLocaleString("en-IN")
+                        : "Never",
+                    }}
+                    onSyncNow={() => {
+                      const result = runSimulatedSyncPass({
+                        state: snapshot,
+                        retryFailedOnly: false,
+                      });
+                      saveSyncState(result.state);
+                      setSnapshot(result.state);
+                    }}
                   />
                 }
               >
@@ -274,7 +308,7 @@ function SignedInApp() {
                     <Suspense
                       fallback={<p role="status">Loading sync center…</p>}
                     >
-                      <SyncCenterPage role={role} />
+                      <SyncCenterPage queue={queue} role={role} />
                     </Suspense>
                   }
                 />

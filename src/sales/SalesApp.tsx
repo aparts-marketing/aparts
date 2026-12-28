@@ -6,13 +6,7 @@ import {
   SearchX,
   SlidersHorizontal,
 } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, SearchInput, StatusBadge } from "../design-system/components";
 import { MASKED_AMOUNT, formatINRPaise } from "../home/CurrencyFormatter";
 import { useFinancialPrivacy } from "../home/useFinancialPrivacy";
@@ -235,7 +229,7 @@ export function SalesApp({
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({
-          title: `Invoice ${inv.invoiceNumber} — APARTS Marketing`,
+          title: `Invoice ${inv.invoiceNumber} — ${inv.shopName || "APARTS Marketing"}`,
           text,
         });
       } else {
@@ -458,7 +452,9 @@ export function SalesApp({
                       <th className="w-[85px] px-3 py-3">Method</th>
                       <th className="w-[175px] px-3 py-3">Status</th>
                       <th className="w-[115px] px-3 py-3 text-right">Total</th>
-                      <th className="w-[105px] px-3 py-3 text-right">Balance</th>
+                      <th className="w-[105px] px-3 py-3 text-right">
+                        Balance
+                      </th>
                       <th className="w-[48px] px-2 py-3" />
                     </tr>
                   </thead>
@@ -597,7 +593,10 @@ export function SalesApp({
         onSubmit={(input) => {
           const res = handleReceivePayment(input);
           if (res.ok) {
-            setReceiptState({ invoiceId: input.invoiceId, payment: res.payment });
+            setReceiptState({
+              invoiceId: input.invoiceId,
+              payment: res.payment,
+            });
           }
           return res;
         }}

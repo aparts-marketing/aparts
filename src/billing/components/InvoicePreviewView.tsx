@@ -46,7 +46,10 @@ const FORMAT_LABELS: { id: InvoicePrintFormat; label: string }[] = [
  */
 export function InvoicePreviewView({
   invoice,
-  shopProfile = DEFAULT_INVOICE_SHOP_PROFILE,
+  shopProfile = {
+    ...DEFAULT_INVOICE_SHOP_PROFILE,
+    businessName: invoice.shopName || DEFAULT_INVOICE_SHOP_PROFILE.businessName,
+  },
   autoPrint = false,
   onBack,
   onNewBill,
@@ -266,7 +269,9 @@ export function InvoicePreviewView({
               {formatInvoiceDateTime(invoice.createdAt)}
             </p>
             <p className="mt-0.5 text-[0.85em] font-semibold uppercase tracking-[0.03em] text-fg-brand">
-              {invoice.priceMode === "retail" ? "Retail Bill" : "Wholesale Bill"}
+              {invoice.priceMode === "retail"
+                ? "Retail Bill"
+                : "Wholesale Bill"}
             </p>
           </div>
         </header>

@@ -335,9 +335,13 @@ export function computeReportsSummary(
 
   for (const ret of periodSalesReturns) {
     salesReturnsPaise += ret.amountPaise;
-    if (ret.refundMethod === "cash") refundsCashPaise += ret.amountPaise;
-    else if (ret.refundMethod === "upi") refundsUpiPaise += ret.amountPaise;
-    else refundsCreditAdjPaise += ret.amountPaise;
+    if (ret.refundMethod === "cash")
+      refundsCashPaise += ret.refundPaidPaise ?? ret.amountPaise;
+    else if (ret.refundMethod === "upi")
+      refundsUpiPaise += ret.refundPaidPaise ?? ret.amountPaise;
+    refundsCreditAdjPaise +=
+      ret.creditAdjustmentPaise ??
+      (ret.refundMethod === "credit_adjustment" ? ret.amountPaise : 0);
 
     for (const rl of ret.lines) {
       const p = ensureProd(rl.sku, rl.productName, rl.category);
@@ -485,8 +489,10 @@ export function computeReportsSummary(
     if (c.date <= endDate) outstandingReceivablesAsOfPaise -= c.amountPaise;
   }
   for (const r of dataset.salesReturns) {
-    if (r.date <= endDate && r.refundMethod === "credit_adjustment") {
-      outstandingReceivablesAsOfPaise -= r.amountPaise;
+    if (r.date <= endDate) {
+      outstandingReceivablesAsOfPaise -=
+        r.creditAdjustmentPaise ??
+        (r.refundMethod === "credit_adjustment" ? r.amountPaise : 0);
     }
   }
 

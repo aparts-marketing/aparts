@@ -1,3 +1,5 @@
+import { salesInvoices } from "../integration/records";
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { SalesApp } from "../sales";
 
@@ -10,17 +12,32 @@ import { SalesApp } from "../sales";
  */
 export default function SalesRoutePage() {
   const navigate = useNavigate();
+  const adapter = useMemo(() => {
+    const invoices = salesInvoices();
+    return invoices.length
+      ? { loadPostedSales: () => ({ source: "phase12" as const, invoices }) }
+      : undefined;
+  }, []);
 
   return (
     <div data-testid="sales-route-page" className="flex flex-col">
       <div className="mb-1 flex items-center justify-end text-xs text-fg-secondary print:hidden">
-        <span>Sample data · This browser only</span>
+        <span>
+          {adapter ? "Posted bills" : "Sample data"} · This browser only
+        </span>
       </div>
       <SalesApp
+        adapter={adapter}
         role="owner"
         callbacks={{
-          onViewCustomer: () => navigate("/customers"),
-          onSalesReturn: () => navigate("/sales-returns"),
+          onViewCustomer: (id) =>
+            navigate("/customers", {
+              state: { customerAccountId: id === "walk-in" ? null : id },
+            }),
+          onSalesReturn: (invoice) =>
+            navigate(
+              "/sales-returns?invoice=" + encodeURIComponent(invoice.id),
+            ),
         }}
       />
     </div>

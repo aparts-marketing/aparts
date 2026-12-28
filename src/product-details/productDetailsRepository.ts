@@ -142,6 +142,7 @@ export function createProductDetailsPreviewRepository(
   options: {
     storage?: StorageLike | null;
     seed?: readonly ProductDetailsRecord[];
+    extraProducts?: () => readonly ProductDetailsRecord[];
   } = {},
 ): ProductDetailsPreviewRepository {
   const storage =
@@ -209,6 +210,8 @@ export function createProductDetailsPreviewRepository(
     const persisted = loadPersistedOverrides();
     const merged = new Map<string, ProductDetailsRecord>();
 
+    for (const entry of options.extraProducts?.() ?? [])
+      merged.set(entry.product.sku.toLowerCase(), entry);
     for (const base of seed) {
       const key = base.product.sku.toLowerCase();
       merged.set(key, base);

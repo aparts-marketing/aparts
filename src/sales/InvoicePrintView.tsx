@@ -57,7 +57,7 @@ export function InvoicePrintView({
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({
-          title: `Invoice ${invoice.invoiceNumber} — APARTS Marketing`,
+          title: `Invoice ${invoice.invoiceNumber} — ${invoice.shopName || "APARTS Marketing"}`,
           text,
         });
         onNotify("Invoice shared.");
@@ -106,6 +106,7 @@ export function InvoicePrintView({
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#d5dce4] pb-4">
             <div>
               <BrandLogo variant="light" height={28} />
+              <strong>{invoice.shopName}</strong>
               <p className="mt-1 text-[12px] text-[#526277]">
                 Wholesale &amp; Retail Home Appliance Spare Parts
               </p>
@@ -243,8 +244,8 @@ export function InvoicePrintView({
           </div>
 
           <p className="mt-6 border-t border-[#e6ecf2] pt-3 text-center text-[11px] text-[#64748b]">
-            Thank you for shopping with APARTS Marketing.
-            {invoice.isSample ? " (Sample preview copy)" : ""}
+            Thank you for shopping with {invoice.shopName || "APARTS Marketing"}
+            .{invoice.isSample ? " (Sample preview copy)" : ""}
           </p>
         </div>
 

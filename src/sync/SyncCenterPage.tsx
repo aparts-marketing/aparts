@@ -52,6 +52,10 @@ import type {
 } from "./types";
 
 export interface SyncCenterPageProps {
+  queue?: [
+    SyncStateSnapshot,
+    React.Dispatch<React.SetStateAction<SyncStateSnapshot>>,
+  ];
   role?: UserRole;
   onBack?: () => void;
 }
@@ -84,8 +88,15 @@ const CAPABILITY_BADGE = {
   server_required: { label: "Server Required", variant: "error" as const },
 };
 
-export function SyncCenterPage({ role = "owner", onBack }: SyncCenterPageProps) {
-  const [state, setState] = useState<SyncStateSnapshot>(() => loadSyncState());
+export function SyncCenterPage({
+  role = "owner",
+  onBack,
+  queue,
+}: SyncCenterPageProps) {
+  const standalone = useState<SyncStateSnapshot>(
+    () => queue?.[0] ?? loadSyncState(),
+  );
+  const [state, setState] = queue ?? standalone;
   const [conflicts, setConflicts] = useState<SyncConflictRecord[]>(() =>
     loadSyncConflicts(),
   );
@@ -198,7 +209,9 @@ export function SyncCenterPage({ role = "owner", onBack }: SyncCenterPageProps) 
             <button
               type="button"
               aria-label="Back"
-              onClick={() => (tab !== "overview" ? setTab("overview") : onBack?.())}
+              onClick={() =>
+                tab !== "overview" ? setTab("overview") : onBack?.()
+              }
               className="ds-focus-ring inline-flex h-touch w-touch shrink-0 items-center justify-center rounded-md border border-edge-subtle bg-surface text-fg-primary"
             >
               <ArrowLeft size={20} strokeWidth={2} />
@@ -348,7 +361,8 @@ export function SyncCenterPage({ role = "owner", onBack }: SyncCenterPageProps) 
                   Conflict Resolution
                 </span>
                 <span className="block text-[11px] text-fg-secondary">
-                  {conflictCounts.unresolved} unresolved ({conflictCounts.ownerReview} owner)
+                  {conflictCounts.unresolved} unresolved (
+                  {conflictCounts.ownerReview} owner)
                 </span>
               </span>
             </button>
@@ -449,7 +463,9 @@ export function SyncCenterPage({ role = "owner", onBack }: SyncCenterPageProps) 
                   isProtectedFinancialOrStock: true,
                 }),
               );
-              setSyncNotice("Added sample offline bill to isolated DEMO queue.");
+              setSyncNotice(
+                "Added sample offline bill to isolated DEMO queue.",
+              );
             }}
             onSimulateFailedOp={() => {
               setState((prev) => ({
@@ -536,16 +552,11 @@ export function SyncCenterPage({ role = "owner", onBack }: SyncCenterPageProps) 
       {tab === "history" && <SyncHistoryView history={state.history} />}
 
       {tab === "multi_device" && (
-        <MultiDeviceScenariosView
-          onOpenConflicts={() => setTab("conflicts")}
-        />
+        <MultiDeviceScenariosView onOpenConflicts={() => setTab("conflicts")} />
       )}
 
       {tab === "settings" && (
-        <SyncSettingsView
-          preferences={preferences}
-          onChange={setPreferences}
-        />
+        <SyncSettingsView preferences={preferences} onChange={setPreferences} />
       )}
 
       {tab === "diagnostics" && (

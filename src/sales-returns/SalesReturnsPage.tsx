@@ -37,6 +37,7 @@ import type {
 } from "./types";
 
 export interface SalesReturnsPageProps extends SalesReturnsAdapters {
+  catalogProducts?: typeof sampleInventoryProducts;
   role?: UserRole;
   onBack?: () => void;
 }
@@ -59,6 +60,7 @@ const STEP_TITLES: Record<ReturnStep, string> = {
 };
 
 export function SalesReturnsPage({
+  catalogProducts = sampleInventoryProducts,
   role = "owner",
   invoices = SAMPLE_RETURNABLE_INVOICES,
   existingReturns = SAMPLE_SALES_RETURNS,
@@ -189,7 +191,7 @@ export function SalesReturnsPage({
       draft,
       resolution: payload.resolution,
       exchangeItems: payload.exchangeItems,
-      catalogProducts: sampleInventoryProducts,
+      catalogProducts,
       upiRefundRef: payload.upiRefundRef,
       upiRefundConfirmed: payload.upiRefundConfirmed,
       role,
@@ -359,6 +361,7 @@ export function SalesReturnsPage({
 
       {step === "resolution" && activeInvoice && (
         <ResolutionStep
+          catalogProducts={catalogProducts}
           invoice={activeInvoice}
           draft={draft}
           role={role}

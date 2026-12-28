@@ -1,3 +1,4 @@
+import { projectStock, receiptProducts } from "../integration/records";
 import { demoCatalog, demoCatalogChange } from "../product-details/catalogDemo";
 import {
   createContext,
@@ -68,6 +69,7 @@ const ProductCatalogContext =
   createContext<ProductCatalogContextValue>(defaultContextValue);
 
 export interface ProductCatalogProviderProps {
+  routeKey?: string;
   /** Optional database instance override (defaults to shared `aparts-prototype` v3). */
   db?: ApartsDatabase;
   /** Base preview sample products preserved alongside real saved items. */
@@ -86,6 +88,7 @@ export interface ProductCatalogProviderProps {
  * - Never exposes purchase prices in ordinary `products` projections.
  */
 export function ProductCatalogProvider({
+  routeKey,
   db: providedDb,
   seedProducts = sampleInventoryProducts,
   children,
@@ -205,7 +208,7 @@ export function ProductCatalogProvider({
     window.addEventListener(demoCatalogChange, update);
     return () => window.removeEventListener(demoCatalogChange, update);
   }, []);
-  const products = useMemo<InventoryProduct[]>(() => {
+  const baseProducts = useMemo<InventoryProduct[]>(() => {
     void demoVersion;
     const resolveDisplayClassification = (
       product: InventoryProduct,
@@ -260,7 +263,16 @@ export function ProductCatalogProvider({
     const overrides = new Map(
       demoCatalog.listProducts().map((r) => [r.product.sku, r.product]),
     );
-    const resolvedSeed = seedProducts.map((p) =>
+    const source =
+      routeKey && seedProducts === sampleInventoryProducts
+        ? [
+            ...seedProducts,
+            ...receiptProducts().filter(
+              (p) => !seedProducts.some((s) => s.sku === p.sku),
+            ),
+          ]
+        : seedProducts;
+    const resolvedSeed = source.map((p) =>
       resolveDisplayClassification(
         seedProducts === sampleInventoryProducts
           ? (overrides.get(p.sku) ?? p)
@@ -285,13 +297,22 @@ export function ProductCatalogProvider({
     customFields,
     persistedProducts,
     demoVersion,
+    routeKey,
     seedProducts,
     subcategoryNameById,
   ]);
 
+  const products = useMemo(
+    () => (routeKey ? projectStock(baseProducts) : baseProducts),
+    [baseProducts, routeKey],
+  );
   const saveNewProduct = useCallback(
     async (input: SaveNewProductInput): Promise<SaveNewProductResult> => {
-      const result = await saveNewProductAtomic(db, input, seedProducts);
+      const result = await saveNewProductAtomic(
+        db,
+        input,
+        baseProducts.filter((p) => !p.isPersistedLocal),
+      );
       const projected = projectCatalogProductToInventory(
         result.product,
         result.photos,
@@ -307,7 +328,7 @@ export function ProductCatalogProvider({
       broadcastUpdate();
       return result;
     },
-    [broadcastUpdate, db, seedProducts],
+    [broadcastUpdate, db, baseProducts],
   );
 
   const recordOpeningStock = useCallback(

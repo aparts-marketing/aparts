@@ -48,9 +48,10 @@ function summarizeStock(product: InventoryProduct): string {
 export function buildPurchaseCatalogItems(
   extraPreviewProducts: readonly PurchaseCatalogItem[] = [],
   includePurchaseRates = true,
+  products: readonly InventoryProduct[] = sampleInventoryProducts,
 ): PurchaseCatalogItem[] {
   const rates = includePurchaseRates ? buildLastPurchaseRateMap() : null;
-  const base: PurchaseCatalogItem[] = sampleInventoryProducts
+  const base: PurchaseCatalogItem[] = products
     .filter((p) => !p.archived)
     .map((p) => ({
       sku: p.sku,
@@ -73,7 +74,7 @@ export function buildPurchaseCatalogItems(
 
   // Also include distinct spare parts that appear in Phase 11.2 purchase bills
   // so owners can quickly pick realistic items (e.g. Mixer Grinder Motor 750W).
-  const seenSkus = new Set(base.map((b) => b.sku.toUpperCase()));
+  const seenSkus = new Set(products.map((b) => b.sku.toUpperCase()));
   for (const bill of SAMPLE_PURCHASE_BILLS) {
     for (const line of bill.lines) {
       const key = line.sku.toUpperCase();

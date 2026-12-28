@@ -16,7 +16,9 @@ import {
   type SalesSummaryMetrics,
 } from "./types.ts";
 
-export function canViewSalesFinancialSummary(role: SalesPermissionRole): boolean {
+export function canViewSalesFinancialSummary(
+  role: SalesPermissionRole,
+): boolean {
   return role === "owner";
 }
 
@@ -163,9 +165,7 @@ export function getInvoicePaymentBreakdown(inv: PostedInvoiceRecord): {
   );
   const totalReceivedPaise = checkoutReceivedPaise + subsequentReceivedPaise;
   const remainingBalancePaise =
-    inv.paymentStatus === "cancelled"
-      ? 0
-      : Math.max(0, inv.grandTotalPaise - totalReceivedPaise);
+    inv.paymentStatus === "cancelled" ? 0 : inv.remainingBalancePaise;
   return {
     checkoutReceivedPaise,
     subsequentReceivedPaise,
@@ -192,7 +192,11 @@ export function applyOverlayToInvoices(
     );
     const remaining = cancel
       ? 0
-      : Math.max(0, inv.grandTotalPaise - totalReceived);
+      : Math.max(
+          0,
+          inv.remainingBalancePaise -
+            extra.reduce((s, p) => s + p.amountPaise, 0),
+        );
     const nextPaymentStatus: InvoicePaymentStatus = cancel
       ? "cancelled"
       : remaining === 0
@@ -240,9 +244,9 @@ export function recordInvoicePaymentAtomic(
   }
 
   if (overlay.processedOperationIds.includes(input.operationId)) {
-    const existingEntry = (overlay.additionalPayments[input.invoiceId] ?? []).find(
-      (p) => p.operationId === input.operationId,
-    );
+    const existingEntry = (
+      overlay.additionalPayments[input.invoiceId] ?? []
+    ).find((p) => p.operationId === input.operationId);
     const effective = applyOverlayToInvoices(baseInvoices, overlay).find(
       (i) => i.id === input.invoiceId,
     );
@@ -264,7 +268,10 @@ export function recordInvoicePaymentAtomic(
     return { ok: false, error: "Invoice not found." };
   }
   if (target.paymentStatus === "cancelled") {
-    return { ok: false, error: "Cannot receive payment for a cancelled invoice." };
+    return {
+      ok: false,
+      error: "Cannot receive payment for a cancelled invoice.",
+    };
   }
   if (target.remainingBalancePaise <= 0) {
     return { ok: false, error: "This invoice is already fully settled." };
@@ -274,7 +281,10 @@ export function recordInvoicePaymentAtomic(
   }
   const amount = Math.round(input.amountPaise);
   if (!Number.isSafeInteger(amount) || amount <= 0) {
-    return { ok: false, error: "Enter a valid payment amount greater than ₹0." };
+    return {
+      ok: false,
+      error: "Enter a valid payment amount greater than ₹0.",
+    };
   }
   if (amount > target.remainingBalancePaise) {
     return {
@@ -304,7 +314,10 @@ export function recordInvoicePaymentAtomic(
       ...overlay.additionalPayments,
       [target.id]: [...(overlay.additionalPayments[target.id] ?? []), payment],
     },
-    processedOperationIds: [...overlay.processedOperationIds, input.operationId],
+    processedOperationIds: [
+      ...overlay.processedOperationIds,
+      input.operationId,
+    ],
     nextReceiptSeq: overlay.nextReceiptSeq + 1,
   };
 
@@ -325,13 +338,20 @@ export function buildInvoiceCancellationAtomic(
   overlay: SalesPreviewOverlayState,
   input: CancelInvoiceInput,
 ):
-  | { ok: true; overlay: SalesPreviewOverlayState; cancellation: InvoiceCancellationRecord }
+  | {
+      ok: true;
+      overlay: SalesPreviewOverlayState;
+      cancellation: InvoiceCancellationRecord;
+    }
   | { ok: false; error: string } {
   if (!canAuthorizedCancelInvoice(input.authorizedRole)) {
     return { ok: false, error: "Only the Owner can cancel posted invoices." };
   }
   if (!input.confirmed) {
-    return { ok: false, error: "Explicit cancellation confirmation is required." };
+    return {
+      ok: false,
+      error: "Explicit cancellation confirmation is required.",
+    };
   }
   if (!input.reason.trim()) {
     return { ok: false, error: "Cancellation reason is required." };
@@ -343,10 +363,21 @@ export function buildInvoiceCancellationAtomic(
     (i) => i.id === input.invoiceId,
   );
   if (!current) return { ok: false, error: "Invoice not found." };
-  if (current.paymentStatus === "cancelled" || overlay.cancellations[current.id]) {
+  if (
+    current.paymentStatus === "cancelled" ||
+    overlay.cancellations[current.id]
+  ) {
     return { ok: false, error: "This invoice is already cancelled." };
   }
 
+  if (
+    !current.isSample &&
+    (current.returns.length || current.payments.some((p) => !p.isCheckout))
+  )
+    return {
+      ok: false,
+      error: "Cannot cancel an invoice with returns or subsequent payments.",
+    };
   const cancellation: InvoiceCancellationRecord = {
     operationId: input.operationId,
     reason: input.reason.trim(),
@@ -370,7 +401,10 @@ export function buildInvoiceCancellationAtomic(
         ...overlay.cancellations,
         [current.id]: cancellation,
       },
-      processedOperationIds: [...overlay.processedOperationIds, input.operationId],
+      processedOperationIds: [
+        ...overlay.processedOperationIds,
+        input.operationId,
+      ],
     },
   };
 }
@@ -519,7 +553,10 @@ export function groupInvoicesByDate(
   invoices: readonly PostedInvoiceRecord[],
   now: Date = new Date(),
 ): Array<{ key: string; label: string; items: PostedInvoiceRecord[] }> {
-  const map = new Map<string, { label: string; items: PostedInvoiceRecord[] }>();
+  const map = new Map<
+    string,
+    { label: string; items: PostedInvoiceRecord[] }
+  >();
   for (const inv of invoices) {
     const key = getDateKeyIST(inv.timestamp);
     const existing = map.get(key);
@@ -546,7 +583,7 @@ export function countInvoiceItems(inv: PostedInvoiceRecord): number {
 /** Customer-safe invoice summary text for Share/Copy (never contains cost/profit). */
 export function formatInvoiceShareText(inv: PostedInvoiceRecord): string {
   const lines = [
-    `APARTS Marketing`,
+    inv.shopName || "APARTS Marketing",
     `Invoice: ${inv.invoiceNumber}`,
     `Date: ${formatDateTimeIST(inv.timestamp)}`,
     `Customer: ${inv.customerName}${inv.customerPhone ? ` (${inv.customerPhone})` : ""}`,
@@ -575,7 +612,7 @@ export function formatReceiptShareText(
   payment: InvoicePaymentEntry,
 ): string {
   return [
-    `APARTS Marketing — Payment Receipt`,
+    `${inv.shopName || "APARTS Marketing"} — Payment Receipt`,
     `Receipt: ${payment.receiptRef ?? payment.id}`,
     `Invoice: ${inv.invoiceNumber}`,
     `Customer: ${inv.customerName}`,

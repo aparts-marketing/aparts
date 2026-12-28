@@ -1,3 +1,4 @@
+import { mergeContacts } from "../../integration/accounts.ts";
 import { SAMPLE_CUSTOMERS } from "../data/sampleCustomers.ts";
 import { SAMPLE_CUSTOMER_TRANSACTIONS } from "../data/sampleFinancialFixtures.ts";
 import {
@@ -97,6 +98,7 @@ function sanitizeStoredCustomers(raw: unknown): CustomerRecord[] | null {
 export function createCustomerRepository(
   options: {
     storage?: StorageLike | null;
+    integrated?: boolean;
     seedCustomers?: readonly CustomerRecord[];
     transactions?: readonly CustomerTransactionFixture[];
   } = {},
@@ -109,6 +111,10 @@ export function createCustomerRepository(
   let memoryFallback: CustomerRecord[] | null = null;
 
   function loadAll(): CustomerRecord[] {
+    const records = loadStored();
+    return options.integrated ? mergeContacts(records) : records;
+  }
+  function loadStored(): CustomerRecord[] {
     if (storage) {
       try {
         const raw = storage.getItem(CUSTOMERS_PREVIEW_STORAGE_KEY);

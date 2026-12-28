@@ -29,6 +29,7 @@ export default function BillingRoutePage() {
         <span>Sample data · This browser only</span>
       </div>
       <BillingPage
+        integrated
         products={products}
         role="owner"
         stickyBottomOffsetClass="bottom-[calc(69px+env(safe-area-inset-bottom))] lg:bottom-0"

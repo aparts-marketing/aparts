@@ -210,6 +210,7 @@ export function SearchOverlay({
 export interface SyncStatusSheetProps {
   open: boolean;
   syncState: SyncState;
+  queueInfo?: { pendingCount: number; lastSynced: string };
   onSyncNow?: () => void;
   onClose: () => void;
 }
@@ -221,6 +222,7 @@ export interface SyncStatusSheetProps {
 export function SyncStatusSheet({
   open,
   syncState,
+  queueInfo,
   onSyncNow,
   onClose,
 }: SyncStatusSheetProps) {
@@ -254,13 +256,13 @@ export function SyncStatusSheet({
           <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[13px]">
             <dt className="text-fg-secondary">Last synced</dt>
             <dd className="ds-numeric font-medium text-fg-primary">
-              {sync.lastSynced}
+              {queueInfo?.lastSynced ?? sync.lastSynced}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[13px]">
             <dt className="text-fg-secondary">Pending changes</dt>
             <dd className="ds-numeric font-semibold text-fg-primary">
-              {sync.pendingCount}
+              {queueInfo?.pendingCount ?? sync.pendingCount}
             </dd>
           </div>
         </dl>

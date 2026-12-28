@@ -100,6 +100,8 @@ export interface ReportSaleInvoice {
 
 /** Phase 15 read-only sales return projection */
 export interface ReportSalesReturn {
+  creditAdjustmentPaise?: number;
+  refundPaidPaise?: number;
   id: string;
   returnNumber: string;
   invoiceId: string;

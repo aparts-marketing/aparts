@@ -1,9 +1,7 @@
+import { createSettingsPreviewRepository } from "../settings/settingsRepository.ts";
 import type { TrackedStock } from "../home/stockAlerts.ts";
 import type { InventoryProduct } from "../inventory/inventoryData.ts";
-import {
-  calculateCheckoutSummary,
-  WALK_IN_CUSTOMER,
-} from "./checkoutLogic.ts";
+import { calculateCheckoutSummary, WALK_IN_CUSTOMER } from "./checkoutLogic.ts";
 import type {
   BillingCheckoutDraft,
   BillingCustomerRecord,
@@ -56,6 +54,7 @@ export interface PostedSaleInvoice {
   operationId: string;
   draftId: string;
   invoiceNumber: string;
+  shopName?: string;
   isDemo: true;
   createdAt: string;
   priceMode: BillingPriceMode;
@@ -194,7 +193,8 @@ export function loadPostingStore(): BillingPostingStore {
       return {
         version: 1,
         nextInvoiceSeq:
-          typeof parsed.nextInvoiceSeq === "number" && parsed.nextInvoiceSeq >= 1
+          typeof parsed.nextInvoiceSeq === "number" &&
+          parsed.nextInvoiceSeq >= 1
             ? Math.trunc(parsed.nextInvoiceSeq)
             : parsed.invoices.length + 1,
         invoices: parsed.invoices,
@@ -216,12 +216,14 @@ export function loadPostingStore(): BillingPostingStore {
   return createEmptyPostingStore();
 }
 
-function persistPostingStore(store: BillingPostingStore): {
-  ok: true;
-} | {
-  ok: false;
-  error: string;
-} {
+function persistPostingStore(store: BillingPostingStore):
+  | {
+      ok: true;
+    }
+  | {
+      ok: false;
+      error: string;
+    } {
   if (typeof window === "undefined") return { ok: true };
   try {
     window.localStorage.setItem(
@@ -253,7 +255,10 @@ function computeNextStockForSale(
       const nextQty = Math.trunc(previous.qty) - soldQty;
       return {
         next: { ...previous, qty: nextQty },
-        note: nextQty < 0 ? "Negative stock after sale — review required." : undefined,
+        note:
+          nextQty < 0
+            ? "Negative stock after sale — review required."
+            : undefined,
       };
     }
     return {
@@ -425,6 +430,8 @@ export function confirmBillAtomically(params: {
     operationId: trimmedOpId,
     draftId: draft.id,
     invoiceNumber,
+    shopName:
+      createSettingsPreviewRepository().loadSettings().shopProfile.businessName,
     isDemo: true,
     createdAt: nowIso,
     priceMode: draft.priceMode,
@@ -451,7 +458,9 @@ export function confirmBillAtomically(params: {
       cashReceivedPaise: summary.cashReceivedPaise,
       upiReceivedPaise: summary.upiReceivedPaise,
       upiReference:
-        summary.upiReceivedPaise > 0 ? checkout.payment.upiReference.trim() : "",
+        summary.upiReceivedPaise > 0
+          ? checkout.payment.upiReference.trim()
+          : "",
       upiManuallyConfirmed:
         summary.upiReceivedPaise > 0 && checkout.payment.upiConfirmed,
       totalReceivedPaise: summary.totalReceivedPaise,

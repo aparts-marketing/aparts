@@ -45,7 +45,11 @@ export interface InvoiceDetailsPageProps {
   onReceivePayment: (
     input: ReceiveInvoicePaymentInput,
   ) =>
-    | { ok: true; payment: InvoicePaymentEntry; updatedInvoice: PostedInvoiceRecord }
+    | {
+        ok: true;
+        payment: InvoicePaymentEntry;
+        updatedInvoice: PostedInvoiceRecord;
+      }
     | { ok: false; error: string };
   onBack: () => void;
   onNotify: (msg: string) => void;
@@ -103,7 +107,7 @@ export function InvoiceDetailsPage({
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({
-          title: `Invoice ${invoice.invoiceNumber} — APARTS Marketing`,
+          title: `Invoice ${invoice.invoiceNumber} — ${invoice.shopName || "APARTS Marketing"}`,
           text,
         });
       } else {
@@ -116,7 +120,9 @@ export function InvoiceDetailsPage({
   };
 
   return (
-    <div className={`mx-auto flex w-full max-w-4xl flex-col gap-3 ${canPay ? "pb-24" : "pb-10"}`}>
+    <div
+      className={`mx-auto flex w-full max-w-4xl flex-col gap-3 ${canPay ? "pb-24" : "pb-10"}`}
+    >
       {/* Sticky Invoice Header */}
       <div className="sticky top-0 z-20 -mx-3 flex min-h-[54px] items-center justify-between gap-2 border-b border-edge-subtle bg-surface px-2.5 py-2 md:mx-0 md:rounded-lg md:border md:px-3">
         <div className="flex min-w-0 items-center gap-1">
@@ -131,7 +137,7 @@ export function InvoiceDetailsPage({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <h2 className="ds-numeric truncate text-[16px] font-bold text-fg-primary">
-                {invoice.invoiceNumber}
+                {invoice.invoiceNumber} {invoice.shopName}
               </h2>
               <StatusBadge variant={paymentVariant} dot>
                 {PAYMENT_STATUS_LABELS[invoice.paymentStatus]}
@@ -195,7 +201,8 @@ export function InvoiceDetailsPage({
           <p className="font-bold">Cancelled · {invoice.cancellation.reason}</p>
           <p className="mt-0.5">
             Authorized by {invoice.cancellation.authorizedBy} ·{" "}
-            {formatDateTimeIST(invoice.cancellation.timestamp)}. Original invoice preserved; payments not assumed refunded.
+            {formatDateTimeIST(invoice.cancellation.timestamp)}. Original
+            invoice preserved; payments not assumed refunded.
           </p>
         </div>
       )}
@@ -396,7 +403,9 @@ export function InvoiceDetailsPage({
                   <p className="flex flex-wrap items-center gap-1.5 font-semibold uppercase text-fg-primary">
                     <span>{p.method}</span>
                     <span className="rounded bg-bg-subtle px-1.5 py-0.5 text-[10px] font-semibold normal-case text-fg-muted">
-                      {p.isCheckout ? "Checkout" : p.receiptRef ?? "Collection"}
+                      {p.isCheckout
+                        ? "Checkout"
+                        : (p.receiptRef ?? "Collection")}
                     </span>
                   </p>
                   <p className="ds-numeric text-[11px] text-fg-muted">
@@ -442,7 +451,8 @@ export function InvoiceDetailsPage({
                     {r.returnRef} · {r.itemsSummary}
                   </p>
                   <p className="text-[11px] text-fg-muted">
-                    {r.reason} · {formatDateTimeIST(r.timestamp)} · {r.recordedBy}
+                    {r.reason} · {formatDateTimeIST(r.timestamp)} ·{" "}
+                    {r.recordedBy}
                   </p>
                 </div>
                 <p className="ds-numeric shrink-0 font-bold text-warning-text">

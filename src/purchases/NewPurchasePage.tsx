@@ -50,6 +50,7 @@ import {
 } from "./utils/purchaseValidation";
 
 export interface NewPurchasePageProps {
+  products?: readonly import("../inventory/inventoryData").InventoryProduct[];
   role?: SupplierViewerRole;
   amountsHidden?: boolean;
   initialSupplierId?: string | null;
@@ -82,6 +83,7 @@ export function NewPurchasePage({
   role = "owner",
   amountsHidden = false,
   initialSupplierId = null,
+  products,
   initialSku = null,
   initialDraftId = null,
   supplierRepository,
@@ -190,8 +192,8 @@ export function NewPurchasePage({
   }, [dRepo, initialDraftId, initialSupplierId, isOwner, supRepo]);
 
   const catalog = useMemo(
-    () => buildPurchaseCatalogItems(extraCatalog, isOwner),
-    [extraCatalog, isOwner],
+    () => buildPurchaseCatalogItems(extraCatalog, isOwner, products),
+    [extraCatalog, isOwner, products],
   );
 
   const alreadyAddedSkus = useMemo(

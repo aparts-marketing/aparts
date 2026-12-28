@@ -1,3 +1,4 @@
+import { useProductCatalog } from "../data";
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { hasInternalHistory } from "../app/routes";
@@ -10,6 +11,7 @@ import type { SupplierDetailsTab } from "./types/supplier";
 
 export default function SupplierRoutePage() {
   const navigate = useNavigate();
+  const { products } = useProductCatalog();
   const { pathname, search } = useLocation();
   const query = new URLSearchParams(search);
   const id = query.get("supplier");
@@ -74,6 +76,7 @@ export default function SupplierRoutePage() {
       </div>
       {adding ? (
         <NewPurchasePage
+          products={products}
           key={search}
           {...common}
           initialSupplierId={id}

@@ -1,5 +1,5 @@
 import { loadBillingDraft } from "../billing/billingLogic";
-import { loadPostingStore } from "../billing/postingService";
+
 import { addFromInventory } from "../billing/addFromInventory";
 import { demoCatalog, demoCatalogChange } from "../product-details/catalogDemo";
 import { setLocalArchive } from "../data/localProductChanges";
@@ -652,15 +652,6 @@ export function InventoryPage({
 
   const [actionNotice, setActionNotice] = useState("");
   const draft = actionsProduct && role === "owner" ? loadBillingDraft() : null;
-  const quickProduct =
-    actionsProduct && draft
-      ? {
-          ...actionsProduct,
-          stock:
-            loadPostingStore().stockOverrides[actionsProduct.sku] ??
-            actionsProduct.stock,
-        }
-      : actionsProduct;
   function startEdit(
     product: InventoryProduct,
     replace = false,
@@ -1013,7 +1004,7 @@ export function InventoryPage({
       {/* Product Quick Actions (Phase 05.7: mobile sheet, desktop menu, archive preview) */}
       <ProductQuickActions
         role={role}
-        product={quickProduct}
+        product={actionsProduct}
         draftQty={draft?.items.find((i) => i.sku === actionsSku)?.quantity}
         draftMode={draft?.priceMode}
         mode={actionsMode}

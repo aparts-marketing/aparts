@@ -1,3 +1,4 @@
+import { useProductCatalog } from "../data";
 import { useAuth } from "../auth/AuthContext";
 import { ArrowLeft } from "lucide-react";
 import { useMemo } from "react";
@@ -27,6 +28,7 @@ export default function StockManagementRoutePage({
   const location = useLocation();
   const role = useAuth().session!.user.role;
   const navigate = useNavigate();
+  const { products, isLoading } = useProductCatalog();
 
   const launch = useMemo(
     () => parseStockLaunchParams(location.search),
@@ -48,6 +50,7 @@ export default function StockManagementRoutePage({
     );
   }
 
+  if (isLoading) return <p role="status">Loading stock…</p>;
   return (
     <div data-testid="stock-management-route-page" className="flex flex-col">
       <div className="mb-2 flex min-h-touch flex-wrap items-center justify-between gap-2 text-sm">
@@ -65,6 +68,7 @@ export default function StockManagementRoutePage({
       </div>
 
       <StockManagementApp
+        catalog={products}
         key={routeKey}
         role={role === "admin" ? "employee" : "owner"}
         initialTab={resolvedTab}

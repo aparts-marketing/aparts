@@ -1,3 +1,6 @@
+import { useSearchParams } from "react-router-dom";
+import { returnInvoices } from "../integration/records";
+import { useProductCatalog } from "../data";
 import { useNavigate } from "react-router-dom";
 import { SalesReturnsPage } from "../sales-returns/SalesReturnsPage";
 import "../sales-returns/returnReceiptPrint.css";
@@ -5,12 +8,19 @@ import { hasInternalHistory } from "./routes";
 
 export default function SalesReturnsRoutePage() {
   const navigate = useNavigate();
+  const { products } = useProductCatalog();
+  const [params] = useSearchParams();
+  const invoices = returnInvoices(products);
   return (
     <div className="max-lg:[--returns-bottom:calc(69px+env(safe-area-inset-bottom))]">
       <p className="text-xs text-fg-secondary print:hidden">
-        Sample invoices only · No real refunds or inventory changes
+        Browser demo · No real money is transferred
       </p>
       <SalesReturnsPage
+        catalogProducts={products}
+        invoices={invoices.length ? invoices : undefined}
+        existingReturns={invoices.length ? [] : undefined}
+        preselectedInvoiceId={params.get("invoice") ?? undefined}
         role="owner"
         onBack={() =>
           hasInternalHistory()

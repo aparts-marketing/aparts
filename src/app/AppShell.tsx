@@ -46,6 +46,7 @@ function readCollapsedPreference(): boolean {
 
 export interface AppShellProps {
   syncState: SyncState;
+  queueInfo?: { pendingCount: number; lastSynced: string };
   onSyncNow: () => void;
 }
 
@@ -63,7 +64,7 @@ export function AppShell(props: AppShellProps) {
   );
 }
 
-function AppShellInner({ syncState, onSyncNow }: AppShellProps) {
+function AppShellInner({ syncState, onSyncNow, queueInfo }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const user = useAuth().session!.user;
@@ -286,6 +287,7 @@ function AppShellInner({ syncState, onSyncNow }: AppShellProps) {
       <SyncStatusSheet
         open={activeOverlay === "sync"}
         syncState={syncState}
+        queueInfo={queueInfo}
         onSyncNow={onSyncNow}
         onClose={closeOverlay}
       />

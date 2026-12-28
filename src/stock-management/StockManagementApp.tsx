@@ -1,3 +1,4 @@
+import { movementHistory } from "../integration/movements";
 import {
   AlertCircle,
   CheckCircle2,
@@ -62,6 +63,7 @@ import {
 } from "./types";
 
 export interface StockManagementAppProps {
+  catalog?: readonly import("../inventory/inventoryData").InventoryProduct[];
   initialTab?: StockManagementTab;
   initialSku?: string | null;
   initialAction?: StockManagementInitialAction;
@@ -86,6 +88,7 @@ const TAB_ITEMS: ReadonlyArray<{
 ];
 
 export function StockManagementApp({
+  catalog,
   initialTab = "adjustments",
   initialSku = null,
   initialAction = "none",
@@ -108,9 +111,25 @@ export function StockManagementApp({
           ? "adjustments"
           : initialTab,
   );
-  const [state, setState] = useState<StockManagementState>(() =>
-    loadStockManagementState(),
-  );
+  const [state, setState] = useState<StockManagementState>(() => {
+    const saved = loadStockManagementState();
+    if (!catalog) return saved;
+    return {
+      ...saved,
+      products: catalog
+        .filter((p) => !p.archived)
+        .map((p) => ({
+          sku: p.sku,
+          name: p.name,
+          category: p.category,
+          photo: p.photo ?? null,
+          unit: "pcs",
+          stock: p.stock,
+          damagedQty:
+            saved.products.find((s) => s.sku === p.sku)?.damagedQty ?? 0,
+        })),
+    };
+  });
   const [storageError, setStorageError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -250,7 +269,10 @@ export function StockManagementApp({
       const res = applyReconciliationAtomic(state, input);
       if (!res.ok) return { ok: false, error: res.error };
       if (!commitState(res.state)) {
-        return { ok: false, error: "Unable to persist reconciliation locally." };
+        return {
+          ok: false,
+          error: "Unable to persist reconciliation locally.",
+        };
       }
       callbacks?.onReconciliationApplied?.(
         res.record.adjustments,
@@ -286,7 +308,8 @@ export function StockManagementApp({
   );
 
   const groupedDamages = useMemo(
-    () => groupRecordsByDate(filteredDamages, (d) => d.damageDate || d.timestamp),
+    () =>
+      groupRecordsByDate(filteredDamages, (d) => d.damageDate || d.timestamp),
     [filteredDamages],
   );
 
@@ -972,7 +995,7 @@ export function StockManagementApp({
         </section>
       ) : activeTab === "movements" ? (
         <StockMovementHistoryView
-          movements={state.movements}
+          movements={catalog ? movementHistory(state) : state.movements}
           initialSku={initialSku}
           onOpenProduct={callbacks?.onOpenProduct}
         />

@@ -53,7 +53,10 @@ export function formatInvoiceDateTime(iso: string): string {
  */
 export function formatInvoiceShareText(
   invoice: PostedSaleInvoice,
-  profile: InvoiceShopProfile = DEFAULT_INVOICE_SHOP_PROFILE,
+  profile: InvoiceShopProfile = {
+    ...DEFAULT_INVOICE_SHOP_PROFILE,
+    businessName: invoice.shopName || DEFAULT_INVOICE_SHOP_PROFILE.businessName,
+  },
 ): string {
   const lines: string[] = [
     `${profile.businessName}${invoice.isDemo ? " [DEMO]" : ""}`,
@@ -75,7 +78,9 @@ export function formatInvoiceShareText(
   lines.push("--------------------------------");
   lines.push(`Subtotal: ${formatINRPaise(invoice.subtotalPaise)}`);
   if (invoice.totalDiscountPaise > 0) {
-    lines.push(`Total Discount: -${formatINRPaise(invoice.totalDiscountPaise)}`);
+    lines.push(
+      `Total Discount: -${formatINRPaise(invoice.totalDiscountPaise)}`,
+    );
   }
   lines.push(`Grand Total: ${formatINRPaise(invoice.grandTotalPaise)}`);
   lines.push(
@@ -111,7 +116,10 @@ export interface ShareInvoiceOutcome {
  */
 export async function shareInvoiceText(
   invoice: PostedSaleInvoice,
-  profile: InvoiceShopProfile = DEFAULT_INVOICE_SHOP_PROFILE,
+  profile: InvoiceShopProfile = {
+    ...DEFAULT_INVOICE_SHOP_PROFILE,
+    businessName: invoice.shopName || DEFAULT_INVOICE_SHOP_PROFILE.businessName,
+  },
 ): Promise<ShareInvoiceOutcome> {
   const text = formatInvoiceShareText(invoice, profile);
 

@@ -1,3 +1,5 @@
+import { browserTransactions } from "../home/transactionSource";
+import { shopDay, readPurchases } from "../integration/records";
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useFinancialPrivacy } from "../home/useFinancialPrivacy";
@@ -59,7 +61,77 @@ function loadPermissionEvents(): AuditEvent[] {
 export default function ActivityHistoryRoutePage() {
   const navigate = useNavigate();
   const [hidden, setHidden] = useFinancialPrivacy();
-  const changes = useMemo(loadPermissionEvents, []);
+  const changes = useMemo(
+    () => [
+      ...loadPermissionEvents(),
+      ...(readPurchases()?.receipts ?? [])
+        .filter((r) => !r.operationId.startsWith("seed-"))
+        .map((r): AuditEvent => ({
+          id: r.id,
+          eventKey: "goods:" + r.id,
+          timestampIso: r.timestamp,
+          date: shopDay(r.timestamp),
+          timeLabel: new Date(r.timestamp).toLocaleTimeString("en-IN", {
+            timeZone: "Asia/Kolkata",
+            hour: "numeric",
+            minute: "2-digit",
+          }),
+          staffId: "owner-1",
+          staffName: r.actor,
+          staffRole: "owner",
+          module: "suppliers_purchases",
+          action: "goods_received",
+          entityName: r.billRef,
+          reference: r.receiptRef,
+          summary: "Goods received",
+          changes: [],
+          syncStatus: "local_only",
+          isSensitive: false,
+        })),
+      ...browserTransactions().map((t): AuditEvent => {
+        const action =
+          t.status === "cancelled"
+            ? "invoice_cancelled"
+            : t.type === "sale"
+              ? "bill_created"
+              : t.type === "sales_return"
+                ? "sales_return"
+                : t.type === "payment_received"
+                  ? "payment_received"
+                  : t.type === "payment_made"
+                    ? "supplier_payment"
+                    : "purchase_recorded";
+        return {
+          id: t.id,
+          eventKey: "local:" + t.id,
+          timestampIso: t.occurredAt,
+          date: shopDay(t.occurredAt),
+          timeLabel: new Date(t.occurredAt).toLocaleTimeString("en-IN", {
+            timeZone: "Asia/Kolkata",
+            hour: "numeric",
+            minute: "2-digit",
+          }),
+          staffId: "owner-1",
+          staffName: "Shop Owner",
+          staffRole: "owner",
+          module:
+            t.type === "purchase" || t.type === "payment_made"
+              ? "suppliers_purchases"
+              : t.type === "payment_received"
+                ? "customers_payments"
+                : "billing_sales",
+          action,
+          entityName: t.partyName || t.reference || t.id,
+          reference: t.reference || t.id,
+          summary: action.replaceAll("_", " "),
+          changes: [],
+          syncStatus: "local_only",
+          isSensitive: t.status === "cancelled",
+        };
+      }),
+    ],
+    [],
+  );
   return (
     <ActivityHistoryPage
       role="owner"

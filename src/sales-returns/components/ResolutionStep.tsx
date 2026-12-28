@@ -22,6 +22,7 @@ import {
 } from "../types";
 
 export interface ResolutionStepProps {
+  catalogProducts?: typeof sampleInventoryProducts;
   invoice: ReturnableInvoice;
   draft: ReturnDraft;
   role: UserRole;
@@ -38,6 +39,7 @@ export interface ResolutionStepProps {
 }
 
 export function ResolutionStep({
+  catalogProducts = sampleInventoryProducts,
   invoice,
   draft,
   role,
@@ -71,8 +73,8 @@ export function ResolutionStep({
   );
 
   const activeCatalog = useMemo(
-    () => getActiveBillingProducts(sampleInventoryProducts),
-    [],
+    () => getActiveBillingProducts(catalogProducts),
+    [catalogProducts],
   );
 
   const searchResults = useMemo(() => {

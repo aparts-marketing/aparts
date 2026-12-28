@@ -1,3 +1,5 @@
+import { createCustomerRepository } from "../customers/repository/customerRepository";
+import { createCustomerLedgerRepository } from "../customers/repository/customerLedgerRepository";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -50,6 +52,8 @@ export default function CustomerRoutePage({
         </button>
       </div>
       <CustomersPage
+        repository={createCustomerRepository({ integrated: true })}
+        ledgerRepository={createCustomerLedgerRepository({ integrated: true })}
         role="owner"
         hideFinancialAmounts={hidden}
         navigation={{

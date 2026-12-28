@@ -119,7 +119,7 @@ export function TransactionHistoryPage() {
           Transaction History
         </h1>
         <p className="text-[14px] leading-5 text-fg-secondary">
-          Sample records and sales posted in this browser · Dates in IST
+          Browser transactions · Samples when empty · Dates in IST
         </p>
         <input
           type="search"
