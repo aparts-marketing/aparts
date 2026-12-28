@@ -15,14 +15,11 @@ import { MoreRoutePage } from "./MoreRoutePage";
 import { NotFoundPage } from "./NotFoundPage";
 import { PrimaryPlaceholderPage } from "./PrimaryPlaceholderPage";
 import { ProductDetailPlaceholderPage } from "./ProductDetailPlaceholderPage";
-import {
-  customerPaths,
-  quickActionPlaceholderRoutes,
-  secondaryMenuItems,
-} from "./routes";
+import { customerPaths, secondaryMenuItems } from "./routes";
 import { SecondaryFeaturePage } from "./SecondaryFeaturePage";
 import { TransactionHistoryPlaceholderPage } from "./TransactionHistoryPlaceholderPage";
 
+const SupplierRoutePage = lazy(() => import("../suppliers/SupplierRoutePage"));
 const CustomerRoutePage = lazy(() => import("./CustomerRoutePage"));
 
 // Development-only preview routes (never included in user navigation or prod builds).
@@ -201,9 +198,13 @@ export function App() {
                   {secondaryMenuItems
                     .filter(
                       (item) =>
-                        !["categories", "customers", "payments"].includes(
-                          item.id,
-                        ),
+                        ![
+                          "categories",
+                          "customers",
+                          "payments",
+                          "suppliers",
+                          "purchases",
+                        ].includes(item.id),
                     )
                     .map((item) => (
                       <Route
@@ -221,23 +222,19 @@ export function App() {
                   {/* Add Product screen (/inventory/new) */}
                   <Route path="/inventory/new" element={<AddProductPage />} />
 
-                  {/* Quick action placeholder sub-routes (/purchases/new) */}
-                  {quickActionPlaceholderRoutes
-                    .filter((route) => route.path !== "/inventory/new")
-                    .map((route) => (
+                  {["/suppliers", "/purchases", "/purchases/new"].map(
+                    (path) => (
                       <Route
-                        key={route.id}
-                        path={route.path}
+                        key={path}
+                        path={path}
                         element={
-                          <SecondaryFeaturePage
-                            item={route.featureItem}
-                            fallbackPath={route.backFallback}
-                            placeholderDescription="This form is coming soon and will be implemented in an upcoming phase."
-                          />
+                          <Suspense fallback={<p role="status">Loading…</p>}>
+                            <SupplierRoutePage />
+                          </Suspense>
                         }
                       />
-                    ))}
-
+                    ),
+                  )}
                   {/* Product details placeholder route (/inventory/:sku) */}
                   <Route
                     path="/inventory/:sku"
