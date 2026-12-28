@@ -133,6 +133,9 @@ test("header actions, overlays, logo tap, and bottom navigation work cleanly acr
       "page",
     );
   }
+  // More has its own menu instead of the ten layout preview sections.
+  await nav.getByRole("button", { name: "Home" }).click();
+  await expect(page.getByTestId("section-10")).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const clearance = await page.evaluate(() => {
     const last = document.querySelector('[data-testid="section-10"]')!;

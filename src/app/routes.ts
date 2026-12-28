@@ -133,10 +133,33 @@ export const quickActionPlaceholderRoutes: readonly (AppRouteMeta & {
   },
 ];
 
+export const customerPaths = {
+  customers: "/customers",
+  outstanding: "/customers/outstanding",
+  collections: "/customers/collections",
+} as const;
+
+const customerMenuItem = secondaryMenuItems.find(
+  (item) => item.id === "customers",
+);
+
 export const appRoutes: readonly AppRouteMeta[] = [
   ...primaryRoutes,
   ...secondaryRoutes,
   ...quickActionPlaceholderRoutes,
+  ...(["outstanding", "collections"] as const).map((section): AppRouteMeta => {
+    const title = section === "outstanding" ? "Outstanding" : "Collections";
+    return {
+      id: section,
+      path: customerPaths[section],
+      title,
+      documentTitle: title + " | APARTS Marketing",
+      primaryTab: "more",
+      featureItem: customerMenuItem,
+      allowedRoles: ["owner"],
+      backFallback: customerPaths.customers,
+    };
+  }),
   {
     id: "transactions",
     path: "/transactions",

@@ -13,9 +13,16 @@ export default defineConfig({
         : undefined,
     },
   },
-  webServer: {
-    command:
-      "npm run build && npm run preview -- --port 5190 --host 127.0.0.1 --strictPort --bypass-lock",
-    url: "http://127.0.0.1:5190",
-  },
+  webServer: [
+    {
+      command:
+        "npm run dev -- --port 5194 --host 127.0.0.1 --strictPort --bypass-lock",
+      url: "http://127.0.0.1:5194/customers-preview.html",
+    },
+    {
+      command:
+        "npm run build && npm run preview -- --port 5190 --host 127.0.0.1 --strictPort --bypass-lock",
+      url: "http://127.0.0.1:5190",
+    },
+  ],
 });

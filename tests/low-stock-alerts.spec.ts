@@ -40,7 +40,7 @@ test.describe("Phase 04.4 Low Stock Alerts", () => {
     await expect(page).toHaveURL(/\/inventory\?filter=stock-alerts$/);
     await expect(page.getByText("Filter: Stock Alerts (8)")).toBeVisible();
     await expect(
-      page.getByTestId("filtered-stock-alerts-list").locator("button"),
+      page.getByTestId("inventory-page").locator("[data-product-sku]"),
     ).toHaveCount(8);
   });
 

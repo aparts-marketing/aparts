@@ -15,9 +15,15 @@ import { MoreRoutePage } from "./MoreRoutePage";
 import { NotFoundPage } from "./NotFoundPage";
 import { PrimaryPlaceholderPage } from "./PrimaryPlaceholderPage";
 import { ProductDetailPlaceholderPage } from "./ProductDetailPlaceholderPage";
-import { quickActionPlaceholderRoutes, secondaryMenuItems } from "./routes";
+import {
+  customerPaths,
+  quickActionPlaceholderRoutes,
+  secondaryMenuItems,
+} from "./routes";
 import { SecondaryFeaturePage } from "./SecondaryFeaturePage";
 import { TransactionHistoryPlaceholderPage } from "./TransactionHistoryPlaceholderPage";
+
+const CustomerRoutePage = lazy(() => import("./CustomerRoutePage"));
 
 // Development-only preview routes (never included in user navigation or prod builds).
 const DevDesignSystem = import.meta.env.DEV
@@ -168,9 +174,37 @@ export function App() {
                     element={<CategoryDetailsPage />}
                   />
 
+                  {(
+                    [
+                      "customers",
+                      "outstanding",
+                      "collections",
+                      "payments",
+                    ] as const
+                  ).map((id) => (
+                    <Route
+                      key={id}
+                      path={id === "payments" ? "/payments" : customerPaths[id]}
+                      element={
+                        <Suspense
+                          fallback={<p role="status">Loading customers…</p>}
+                        >
+                          <CustomerRoutePage
+                            section={id === "payments" ? "collections" : id}
+                          />
+                        </Suspense>
+                      }
+                    />
+                  ))}
+
                   {/* Remaining secondary placeholder routes from centralized menuConfig */}
                   {secondaryMenuItems
-                    .filter((item) => item.id !== "categories")
+                    .filter(
+                      (item) =>
+                        !["categories", "customers", "payments"].includes(
+                          item.id,
+                        ),
+                    )
                     .map((item) => (
                       <Route
                         key={item.id}

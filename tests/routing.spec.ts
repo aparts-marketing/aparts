@@ -19,6 +19,8 @@ const allRoutes = [
   ["/sales", "Sales", "sales"],
   ["/more", "More", "more"],
   ["/customers", "Customers", "more"],
+  ["/customers/outstanding", "Outstanding", "more"],
+  ["/customers/collections", "Collections", "more"],
   ["/suppliers", "Suppliers", "more"],
   ["/purchases", "Purchases", "more"],
   ["/categories", "Categories", "more"],
@@ -35,9 +37,11 @@ const allRoutes = [
   ["/about", "About", "more"],
 ] as const;
 
-test("all 20 routes support deep linking, refresh, dynamic titles, and active highlights", async ({
+test("main and secondary routes support deep linking, refresh, dynamic titles, and active highlights", async ({
   page,
 }) => {
+  // Each route loads twice, once by direct URL and once by refresh.
+  test.setTimeout(2_000 * allRoutes.length);
   const errors: string[] = [];
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text());
@@ -70,7 +74,7 @@ test("back/forward, overlay back-first, direct secondary fallback, scroll restor
 
   // Direct secondary URL without internal history falls back to /more
   await page.goto("/customers");
-  await expect(page.getByTestId("placeholder-title")).toHaveText("Customers");
+  await expect(page.getByTestId("customers-page")).toBeVisible();
   await page.getByRole("button", { name: "Back" }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/more");
 
