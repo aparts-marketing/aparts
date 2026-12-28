@@ -15,7 +15,7 @@ export interface AppRouteMeta {
   primaryTab: NavItemId;
   /** Secondary feature item when visiting a route under More / sidebar groups. */
   featureItem?: MenuItemConfig;
-  /** Allowed roles prepared for future RBAC (not enforced yet). */
+  /** Allowed roles enforced by the demo AuthGate. */
   allowedRoles: readonly UserRole[];
   /** Fallback route when a secondary page is opened without internal history. */
   backFallback?: string;

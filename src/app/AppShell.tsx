@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "../auth/AuthContext";
+import { BottomSheet } from "../layout/Overlay";
+import { SessionProfile } from "./AuthGate";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { GlobalProductSearch } from "../inventory";
 import { ProductFormHeader } from "../products/ProductFormHeader";
@@ -12,7 +15,6 @@ import {
   HeaderActions,
   MobileBottomNav,
   PageContainer,
-  ProfileSheet,
   SidebarProfileButton,
   SyncStatusSheet,
   type HeaderOverlayType,
@@ -64,6 +66,8 @@ export function AppShell(props: AppShellProps) {
 function AppShellInner({ syncState, onSyncNow }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const user = useAuth().session!.user;
+  const initials = user.role === "owner" ? "SO" : "DS";
   const navigationGuard = useNavigationGuard();
   const pathname = normalizePathname(location.pathname);
   const routeMeta = getRouteMeta(pathname);
@@ -230,6 +234,7 @@ function AppShellInner({ syncState, onSyncNow }: AppShellProps) {
         }
         headerActions={
           <HeaderActions
+            ownerInitials={initials}
             syncState={syncState}
             activeOverlay={activeOverlay}
             onOpenOverlay={openOverlay}
@@ -241,13 +246,16 @@ function AppShellInner({ syncState, onSyncNow }: AppShellProps) {
             collapsed={sidebarCollapsed}
             activePrimary={activePrimary}
             activeFeatureId={activeFeatureId}
-            role="owner"
+            role={user.role}
             onSelectPrimary={(id) => handleSelectPrimary(id)}
             onSelectFeature={handleSelectFeature}
           />
         }
         sidebarFooter={
           <SidebarProfileButton
+            name={user.displayName}
+            initials={initials}
+            roleLabel={user.role === "owner" ? "Owner" : "Staff"}
             collapsed={sidebarCollapsed}
             onClick={() => openOverlay("profile")}
           />
@@ -281,7 +289,13 @@ function AppShellInner({ syncState, onSyncNow }: AppShellProps) {
         onSyncNow={onSyncNow}
         onClose={closeOverlay}
       />
-      <ProfileSheet open={activeOverlay === "profile"} onClose={closeOverlay} />
+      <BottomSheet
+        title="Profile"
+        open={activeOverlay === "profile"}
+        onClose={closeOverlay}
+      >
+        <SessionProfile />
+      </BottomSheet>
     </>
   );
 }

@@ -136,7 +136,9 @@ export function HeaderActions({
       {/* C. Circular profile avatar */}
       <button
         type="button"
-        aria-label="Open owner profile"
+        aria-label={
+          ownerInitials === "DS" ? "Open staff profile" : "Open owner profile"
+        }
         aria-expanded={activeOverlay === "profile"}
         aria-haspopup="dialog"
         onClick={() => onOpenOverlay("profile")}

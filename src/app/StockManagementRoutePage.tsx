@@ -1,3 +1,4 @@
+import { useAuth } from "../auth/AuthContext";
 import { ArrowLeft } from "lucide-react";
 import { useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -24,6 +25,7 @@ export default function StockManagementRoutePage({
   defaultTab,
 }: StockManagementRoutePageProps) {
   const location = useLocation();
+  const role = useAuth().session!.user.role;
   const navigate = useNavigate();
 
   const launch = useMemo(
@@ -64,7 +66,7 @@ export default function StockManagementRoutePage({
 
       <StockManagementApp
         key={routeKey}
-        role="owner"
+        role={role === "admin" ? "employee" : "owner"}
         initialTab={resolvedTab}
         initialSku={launch.sku}
         initialAction={launch.action}

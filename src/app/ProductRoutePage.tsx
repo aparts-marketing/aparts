@@ -1,3 +1,4 @@
+import { useAuth } from "../auth/AuthContext";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useProductCatalog } from "../data";
@@ -25,7 +26,7 @@ function ProductRoute({ sku }: { sku: string }) {
   const navigate = useNavigate();
   const { openSku, openStockInfo, closeStockInfo } = useStockInfoSheet();
   const record = demoCatalog.getProductBySku(sku);
-  const role = "owner";
+  const role = useAuth().session!.user.role;
   function changed(text: string) {
     window.dispatchEvent(new Event(demoCatalogChange));
     notify(text);

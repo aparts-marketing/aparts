@@ -57,3 +57,7 @@ Sync Center ഡെമോ ക്യൂ യഥാർഥ ഇടപാടുകള�
 ### Phase 21
 
 Backup, Restore, Recovery പരീക്ഷിക്കുമ്പോൾ ഡെമോ ഡാറ്റ മാത്രം ഉപയോഗിക്കുക. Sync ക്യൂ വായിക്കാൻ മാത്രം അനുവദിക്കുക. tests/backup.test.ts, tests/backup.spec.ts എന്നിവ പ്രവർത്തിപ്പിക്കുക.
+
+### Phase 22
+
+പ്രധാന ആപ്പിൽ AuthGate നിലവിലെ route metadata ഉപയോഗിക്കുന്നു. Staff Demo എന്നത് admin റോളാണ്. ഇത് സെർവർ സുരക്ഷ നൽകുന്നില്ല. Playwright ബിസിനസ് ടെസ്റ്റുകൾ ഡെമോ Owner session ഉപയോഗിക്കുന്നു. Login പരീക്ഷിക്കുമ്പോൾ tests/auth.spec.ts പോലെ ഒഴിഞ്ഞ storageState ഉപയോഗിക്കുക.

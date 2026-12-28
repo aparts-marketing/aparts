@@ -85,306 +85,317 @@ function DevFallback() {
   );
 }
 
+import { AuthProvider, useAuth } from "../auth/AuthContext";
+import { AuthGate } from "./AuthGate";
 export function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AuthGate>
+          <SignedInApp />
+        </AuthGate>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
+function SignedInApp() {
+  const role = useAuth().session!.user.role;
   const [syncState, setSyncState] = useState<SyncState>("synced");
 
   return (
-    <BrowserRouter>
-      <PriceVisibilityProvider>
-        <CategoryCatalogProvider>
-          <CustomFieldCatalogProvider>
-            <ProductCatalogProvider>
-              <Routes>
-                {/* Development-only preview routes (outside app navigation) */}
-                {import.meta.env.DEV &&
-                  DevDesignSystem &&
-                  DevLogoConcepts &&
-                  DevLogoFinal &&
-                  DevBrandingAssets &&
-                  DevInventoryPerf && (
-                    <>
-                      <Route
-                        path="/dev/design-system"
-                        element={
-                          <Suspense fallback={<DevFallback />}>
-                            <DevDesignSystem />
-                          </Suspense>
-                        }
-                      />
-                      <Route
-                        path="/dev/logo-concepts"
-                        element={
-                          <Suspense fallback={<DevFallback />}>
-                            <DevLogoConcepts />
-                          </Suspense>
-                        }
-                      />
-                      <Route
-                        path="/dev/logo-final"
-                        element={
-                          <Suspense fallback={<DevFallback />}>
-                            <DevLogoFinal />
-                          </Suspense>
-                        }
-                      />
-                      <Route
-                        path="/dev/branding"
-                        element={
-                          <Suspense fallback={<DevFallback />}>
-                            <DevBrandingAssets />
-                          </Suspense>
-                        }
-                      />
-                      <Route
-                        path="/dev/inventory-perf"
-                        element={
-                          <Suspense fallback={<DevFallback />}>
-                            <DevInventoryPerf />
-                          </Suspense>
-                        }
-                      />
-                    </>
-                  )}
+    <PriceVisibilityProvider>
+      <CategoryCatalogProvider>
+        <CustomFieldCatalogProvider>
+          <ProductCatalogProvider>
+            <Routes>
+              {/* Development-only preview routes (outside app navigation) */}
+              {import.meta.env.DEV &&
+                DevDesignSystem &&
+                DevLogoConcepts &&
+                DevLogoFinal &&
+                DevBrandingAssets &&
+                DevInventoryPerf && (
+                  <>
+                    <Route
+                      path="/dev/design-system"
+                      element={
+                        <Suspense fallback={<DevFallback />}>
+                          <DevDesignSystem />
+                        </Suspense>
+                      }
+                    />
+                    <Route
+                      path="/dev/logo-concepts"
+                      element={
+                        <Suspense fallback={<DevFallback />}>
+                          <DevLogoConcepts />
+                        </Suspense>
+                      }
+                    />
+                    <Route
+                      path="/dev/logo-final"
+                      element={
+                        <Suspense fallback={<DevFallback />}>
+                          <DevLogoFinal />
+                        </Suspense>
+                      }
+                    />
+                    <Route
+                      path="/dev/branding"
+                      element={
+                        <Suspense fallback={<DevFallback />}>
+                          <DevBrandingAssets />
+                        </Suspense>
+                      }
+                    />
+                    <Route
+                      path="/dev/inventory-perf"
+                      element={
+                        <Suspense fallback={<DevFallback />}>
+                          <DevInventoryPerf />
+                        </Suspense>
+                      }
+                    />
+                  </>
+                )}
 
-                {/* Primary application shell (persistent nested layout) */}
+              {/* Primary application shell (persistent nested layout) */}
+              <Route
+                element={
+                  <AppShell
+                    syncState={syncState}
+                    onSyncNow={() => setSyncState("synced")}
+                  />
+                }
+              >
                 <Route
+                  path="/"
                   element={
-                    <AppShell
-                      syncState={syncState}
-                      onSyncNow={() => setSyncState("synced")}
+                    <HomePage
+                      role={role}
+                      ownerName={role === "admin" ? "Staff" : "Owner"}
                     />
                   }
-                >
-                  <Route path="/" element={<HomePage />} />
-                  <Route path="/inventory" element={<InventoryPage />} />
+                />
+                <Route
+                  path="/inventory"
+                  element={<InventoryPage role={role} />}
+                />
+                <Route
+                  path="/billing"
+                  element={
+                    <Suspense fallback={<p role="status">Loading billing…</p>}>
+                      <BillingRoutePage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/sales"
+                  element={
+                    <Suspense fallback={<p role="status">Loading sales…</p>}>
+                      <SalesRoutePage />
+                    </Suspense>
+                  }
+                />
+                <Route path="/more" element={<MoreRoutePage role={role} />} />
+
+                {/* Category Management & Details screens (/categories, /categories/:categoryId) */}
+                <Route path="/categories" element={<CategoriesPage />} />
+                <Route
+                  path="/categories/:categoryId"
+                  element={<CategoryDetailsPage />}
+                />
+
+                {(
+                  [
+                    "customers",
+                    "outstanding",
+                    "collections",
+                    "payments",
+                  ] as const
+                ).map((id) => (
                   <Route
-                    path="/billing"
+                    key={id}
+                    path={id === "payments" ? "/payments" : customerPaths[id]}
                     element={
                       <Suspense
-                        fallback={<p role="status">Loading billing…</p>}
+                        fallback={<p role="status">Loading customers…</p>}
                       >
-                        <BillingRoutePage />
+                        <CustomerRoutePage
+                          section={id === "payments" ? "collections" : id}
+                        />
                       </Suspense>
                     }
                   />
+                ))}
+
+                {/* Remaining secondary placeholder routes from centralized menuConfig */}
+                <Route
+                  path="/reports"
+                  element={
+                    <Suspense fallback={<p role="status">Loading reports…</p>}>
+                      <ReportsRoutePage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/sales-returns"
+                  element={
+                    <Suspense fallback={<p role="status">Loading returns…</p>}>
+                      <SalesReturnsRoutePage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/staff"
+                  element={
+                    <Suspense fallback={<p role="status">Loading staff…</p>}>
+                      <div className="max-lg:[--staff-bottom:calc(69px+env(safe-area-inset-bottom))]">
+                        <p className="mb-3 text-xs text-fg-secondary">
+                          Demo only · Use fictional staff details. Permissions
+                          apply to this preview only.
+                        </p>
+                        <StaffApp role="owner" />
+                      </div>
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/activity-history"
+                  element={
+                    <Suspense fallback={<p role="status">Loading activity…</p>}>
+                      <ActivityHistoryRoutePage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/sync"
+                  element={
+                    <Suspense
+                      fallback={<p role="status">Loading sync center…</p>}
+                    >
+                      <SyncCenterPage role={role} />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/backup"
+                  element={
+                    <Suspense fallback={<p role="status">Loading backups…</p>}>
+                      <BackupRoutePage />
+                    </Suspense>
+                  }
+                />
+                {["/settings", "/help", "/about"].map((path) => (
                   <Route
-                    path="/sales"
+                    key={path}
+                    path={path}
                     element={
-                      <Suspense fallback={<p role="status">Loading sales…</p>}>
-                        <SalesRoutePage />
+                      <Suspense fallback={<p role="status">Loading…</p>}>
+                        <SettingsRoutePage key={path} />
                       </Suspense>
                     }
                   />
-                  <Route
-                    path="/more"
-                    element={<MoreRoutePage role="owner" />}
-                  />
-
-                  {/* Category Management & Details screens (/categories, /categories/:categoryId) */}
-                  <Route path="/categories" element={<CategoriesPage />} />
-                  <Route
-                    path="/categories/:categoryId"
-                    element={<CategoryDetailsPage />}
-                  />
-
-                  {(
-                    [
-                      "customers",
-                      "outstanding",
-                      "collections",
-                      "payments",
-                    ] as const
-                  ).map((id) => (
+                ))}
+                {secondaryMenuItems
+                  .filter(
+                    (item) =>
+                      ![
+                        "categories",
+                        "customers",
+                        "payments",
+                        "suppliers",
+                        "purchases",
+                        "reports",
+                        "staff-management",
+                        "settings",
+                        "sync-center",
+                        "backup-restore",
+                        "help-support",
+                        "about",
+                        "activity-history",
+                        "sales-returns",
+                        "stock-adjustments",
+                        "damaged-stock",
+                      ].includes(item.id),
+                  )
+                  .map((item) => (
                     <Route
-                      key={id}
-                      path={id === "payments" ? "/payments" : customerPaths[id]}
+                      key={item.id}
+                      path={item.path}
                       element={
-                        <Suspense
-                          fallback={<p role="status">Loading customers…</p>}
-                        >
-                          <CustomerRoutePage
-                            section={id === "payments" ? "collections" : id}
-                          />
-                        </Suspense>
+                        <SecondaryFeaturePage
+                          item={item}
+                          fallbackPath="/more"
+                        />
                       }
                     />
                   ))}
 
-                  {/* Remaining secondary placeholder routes from centralized menuConfig */}
+                {/* Phase 10 Stock Management screens */}
+                {(
+                  [
+                    ["/stock-adjustments", "adjustments"],
+                    ["/damaged-stock", "damaged"],
+                    ["/stock-movements", "movements"],
+                    ["/stock-reconciliation", "reconciliation"],
+                  ] as const
+                ).map(([path, defaultTab]) => (
                   <Route
-                    path="/reports"
+                    key={path}
+                    path={path}
                     element={
                       <Suspense
-                        fallback={<p role="status">Loading reports…</p>}
-                      >
-                        <ReportsRoutePage />
-                      </Suspense>
-                    }
-                  />
-                  <Route
-                    path="/sales-returns"
-                    element={
-                      <Suspense
-                        fallback={<p role="status">Loading returns…</p>}
-                      >
-                        <SalesReturnsRoutePage />
-                      </Suspense>
-                    }
-                  />
-                  <Route
-                    path="/staff"
-                    element={
-                      <Suspense fallback={<p role="status">Loading staff…</p>}>
-                        <div className="max-lg:[--staff-bottom:calc(69px+env(safe-area-inset-bottom))]">
-                          <p className="mb-3 text-xs text-fg-secondary">
-                            Demo only · Use fictional staff details. Permissions
-                            apply to this preview only.
-                          </p>
-                          <StaffApp role="owner" />
-                        </div>
-                      </Suspense>
-                    }
-                  />
-                  <Route
-                    path="/activity-history"
-                    element={
-                      <Suspense
-                        fallback={<p role="status">Loading activity…</p>}
-                      >
-                        <ActivityHistoryRoutePage />
-                      </Suspense>
-                    }
-                  />
-                  <Route
-                    path="/sync"
-                    element={
-                      <Suspense
-                        fallback={<p role="status">Loading sync center…</p>}
-                      >
-                        <SyncCenterPage />
-                      </Suspense>
-                    }
-                  />
-                  <Route
-                    path="/backup"
-                    element={
-                      <Suspense
-                        fallback={<p role="status">Loading backups…</p>}
-                      >
-                        <BackupRoutePage />
-                      </Suspense>
-                    }
-                  />
-                  {["/settings", "/help", "/about"].map((path) => (
-                    <Route
-                      key={path}
-                      path={path}
-                      element={
-                        <Suspense fallback={<p role="status">Loading…</p>}>
-                          <SettingsRoutePage key={path} />
-                        </Suspense>
-                      }
-                    />
-                  ))}
-                  {secondaryMenuItems
-                    .filter(
-                      (item) =>
-                        ![
-                          "categories",
-                          "customers",
-                          "payments",
-                          "suppliers",
-                          "purchases",
-                          "reports",
-                          "staff-management",
-                          "settings",
-                          "sync-center",
-                          "backup-restore",
-                          "help-support",
-                          "about",
-                          "activity-history",
-                          "sales-returns",
-                          "stock-adjustments",
-                          "damaged-stock",
-                        ].includes(item.id),
-                    )
-                    .map((item) => (
-                      <Route
-                        key={item.id}
-                        path={item.path}
-                        element={
-                          <SecondaryFeaturePage
-                            item={item}
-                            fallbackPath="/more"
-                          />
+                        fallback={
+                          <p role="status">Loading stock management…</p>
                         }
-                      />
-                    ))}
-
-                  {/* Phase 10 Stock Management screens */}
-                  {(
-                    [
-                      ["/stock-adjustments", "adjustments"],
-                      ["/damaged-stock", "damaged"],
-                      ["/stock-movements", "movements"],
-                      ["/stock-reconciliation", "reconciliation"],
-                    ] as const
-                  ).map(([path, defaultTab]) => (
-                    <Route
-                      key={path}
-                      path={path}
-                      element={
-                        <Suspense
-                          fallback={
-                            <p role="status">Loading stock management…</p>
-                          }
-                        >
-                          <StockManagementRoutePage defaultTab={defaultTab} />
-                        </Suspense>
-                      }
-                    />
-                  ))}
-
-                  {/* Add Product screen (/inventory/new) */}
-                  <Route path="/inventory/new" element={<AddProductPage />} />
-
-                  {["/suppliers", "/purchases", "/purchases/new"].map(
-                    (path) => (
-                      <Route
-                        key={path}
-                        path={path}
-                        element={
-                          <Suspense fallback={<p role="status">Loading…</p>}>
-                            <SupplierRoutePage />
-                          </Suspense>
-                        }
-                      />
-                    ),
-                  )}
-                  {/* Product details placeholder route (/inventory/:sku) */}
-                  <Route
-                    path="/inventory/:sku"
-                    element={
-                      <Suspense fallback={<p>Loading product…</p>}>
-                        <ProductRoutePage />
+                      >
+                        <StockManagementRoutePage defaultTab={defaultTab} />
                       </Suspense>
                     }
                   />
+                ))}
 
-                  {/* Transaction history placeholder route (/transactions) — separate from /sales */}
+                {/* Add Product screen (/inventory/new) */}
+                <Route
+                  path="/inventory/new"
+                  element={<AddProductPage userRole={role} />}
+                />
+
+                {["/suppliers", "/purchases", "/purchases/new"].map((path) => (
                   <Route
-                    path="/transactions"
-                    element={<TransactionHistoryPlaceholderPage />}
+                    key={path}
+                    path={path}
+                    element={
+                      <Suspense fallback={<p role="status">Loading…</p>}>
+                        <SupplierRoutePage />
+                      </Suspense>
+                    }
                   />
+                ))}
+                {/* Product details placeholder route (/inventory/:sku) */}
+                <Route
+                  path="/inventory/:sku"
+                  element={
+                    <Suspense fallback={<p>Loading product…</p>}>
+                      <ProductRoutePage />
+                    </Suspense>
+                  }
+                />
 
-                  {/* Branded 404 fallback for unknown routes */}
-                  <Route path="*" element={<NotFoundPage />} />
-                </Route>
-              </Routes>
-            </ProductCatalogProvider>
-          </CustomFieldCatalogProvider>
-        </CategoryCatalogProvider>
-      </PriceVisibilityProvider>
-    </BrowserRouter>
+                {/* Transaction history placeholder route (/transactions) — separate from /sales */}
+                <Route
+                  path="/transactions"
+                  element={<TransactionHistoryPlaceholderPage />}
+                />
+
+                {/* Branded 404 fallback for unknown routes */}
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+            </Routes>
+          </ProductCatalogProvider>
+        </CustomFieldCatalogProvider>
+      </CategoryCatalogProvider>
+    </PriceVisibilityProvider>
   );
 }

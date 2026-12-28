@@ -72,6 +72,7 @@ import type { VirtualListScrollHandle } from "./VirtualProductList";
 const sortCollator = new Intl.Collator("en");
 
 export interface InventoryPageProps {
+  role?: import("../more/menuConfig").UserRole;
   /** Optional product catalog override; defaults to unified IndexedDB + sample catalog. */
   products?: readonly InventoryProduct[];
   /** Optional virtualization override (used strictly by dev performance benchmarks). */
@@ -92,6 +93,7 @@ export interface InventoryPageProps {
  * - Preserves incoming ?filter=stock-alerts from Home Low Stock Alerts
  */
 export function InventoryPage({
+  role = "owner",
   products: providedProducts,
   forceVirtual,
 }: InventoryPageProps) {
@@ -944,6 +946,7 @@ export function InventoryPage({
 
       {/* Product Quick Actions (Phase 05.7: mobile sheet, desktop menu, archive preview) */}
       <ProductQuickActions
+        role={role}
         product={actionsProduct}
         mode={actionsMode}
         triggerEl={actionsTriggerEl}
