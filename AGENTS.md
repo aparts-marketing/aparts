@@ -31,3 +31,6 @@
 
 - Phase 10 സ്റ്റോക്ക് മാനേജ്മെന്റ് പേജുകൾക്ക് (`/stock-adjustments`, `/damaged-stock`, `/stock-movements`, `/stock-reconciliation`) `src/app/StockManagementRoutePage.tsx` ഉപയോഗിക്കുക. `stock-management-preview.html` പ്രത്യേക പ്രിവ്യൂ ആണ്; റോൾ മാറ്റവും `Reset Demo`-യും അതിൽ മാത്രം നിലനിർത്തുക. എല്ലാ ബിസിനസ് നിയമങ്ങളും `src/stock-management/stockRules.ts`-ൽ സൂക്ഷിക്കുക (മാന്വൽ സ്റ്റോക്കിന് എണ്ണം അനുമാനിക്കരുത്, കേടായ സ്റ്റോക്കിന് ഇരട്ട കിഴിവും പരിശോധനയില്ലാത്ത റീസ്റ്റോറും തടയുക, നെഗറ്റീവ് സ്റ്റോക്ക് `0` ആക്കാതെ മുന്നറിയിപ്പ് നിലനിർത്തുക, സപ്ലയർ റിട്ടേൺ `owner`-ന് മാത്രം). `isPersistedLocal` ഉൽപ്പന്നങ്ങളെ സാമ്പിൾ `localStorage` (`aparts.stockManagement.preview.v1`) സ്റ്റോക്ക് അഡ്ജസ്റ്റ്മെന്റിലേക്ക് മാറ്റരുത്; Dexie v6 മൈഗ്രേഷൻ പ്ലാൻ `docs/PHASE_10_INTEGRATION.md`-ൽ കാണുക.
 
+- Phase 12 Billing & POS പേജിന് (`/billing`) `src/app/BillingRoutePage.tsx` ഉപയോഗിക്കുക. `billing-preview.html` പ്രത്യേക പ്രിവ്യൂ ആണ്; `Owner`/`Staff` റോൾ മാറ്റം അതിൽ മാത്രം നിലനിർത്തുക. `aparts.billing.*.v1` ഡ്രാഫ്റ്റ്/`INV-DEMO-*` സംഭരണം Dexie v5-ൽ നിന്നും വേറിട്ടു സൂക്ഷിക്കുക. `BillingPage`, `CheckoutSummaryView`, `ReviewBillView` എന്നിവയിലെ `stickyBottomOffsetClass` വഴി `MobileBottomNav`-ന് മുകളിലെ ക്ലിയറൻസ് നിലനിർത്തുക.
+
+

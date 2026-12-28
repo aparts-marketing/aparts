@@ -1,5 +1,21 @@
 # മാറ്റങ്ങൾ
 
+## Phase 12 · ബില്ലിംഗും POS-ഉം (Billing, Checkout, Payments & Demo Invoice)
+
+- **ZIP ഇന്റഗ്രേഷൻ (`src/billing/`, `billing-preview.html`, `docs/BILLING.md`, `docs/PHASE_12_INTEGRATION.md`):**
+  - `BILLING_FILE_MANIFEST.txt`-ലെ 20 പ്രോജക്ട് ഫയലുകൾ നിലവിലുള്ള Phase 08/09/10/11/14 ഫയലുകളും Dexie v5 ഡാറ്റയും മാറ്റാതെ ചേർത്തു.
+  - [vite.config.ts](vite.config.ts)-ൽ `"billing-preview": "billing-preview.html"` പ്രൊഡക്ഷൻ ബിൽഡ് ഇൻപുട്ടായി ചേർത്തു.
+- **റൂട്ടിംഗും UI ഇന്റഗ്രേഷനും:**
+  - പുതിയ `src/app/BillingRoutePage.tsx` വഴി `/billing` റൂട്ട് (`src/app/App.tsx`) `BillingPage`-ലേക്ക് ബന്ധിപ്പിച്ചു; `Owner`/`Staff` റോൾ മാറ്റം `billing-preview.html`-ൽ മാത്രം നിലനിർത്തി.
+  - `BillingPage.tsx`, `CheckoutSummaryView.tsx`, `ReviewBillView.tsx` എന്നിവയിൽ `stickyBottomOffsetClass` (ഡീഫോൾട്ട് `"bottom-0"`) ചേർത്ത് പ്രധാന ആപ്പിൽ `MobileBottomNav`-ന് മുകളിലായി സ്റ്റിക്കി കാർട്ട്/റിവ്യൂ/കൺഫേം ബാറുകളും ഡെസ്‌ക്ടോപ്പിൽ `lg:sticky` സ്ഥാനവും ഉറപ്പാക്കി.
+  - `src/billing/invoicePrint.css`-ൽ `.invoice-print-shell` പ്രിന്റ് ചെയ്യുമ്പോൾ പ്രധാന ആപ്പിന്റെ ഹെഡർ, സൈഡ്ബാർ, താഴത്തെ നാവിഗേഷൻ എന്നിവ മറയ്ക്കാനുള്ള നിയമങ്ങൾ ചേർത്തു.
+  - എല്ലാ ബിസിനസ് ഡാറ്റയും വേറിട്ട `aparts.billing.*.v1` ബ്രൗസർ സ്റ്റോറേജിൽ (`INV-DEMO-*`) സൂക്ഷിക്കുന്നു.
+- **പരിശോധനകൾ:**
+  - `npm test`: **`264/264`** വിജയിച്ചു (`59` സ്യൂട്ടുകൾ).
+  - `npm run build` (`tsc --noEmit && vite build`): വിജയിച്ചു (`dist/billing-preview.html` ഉൾപ്പെടെ).
+  - Playwright (`/usr/bin/google-chrome`): `billing.spec.ts` (**`3/3`**), `sorting-global-search.spec.ts` (**`2/2`**), `quick-actions.spec.ts` (**`3/3`**), `routing.spec.ts` (**`3/3`**), `layout.spec.ts` (**`1/1`**), `sidebar.spec.ts` (**`1/1`**); `320px`–`1440px` വ്യൂപോയിന്റുകളിൽ `0px` ഓവർഫ്ലോ.
+  - **നടത്താത്തവ:** Node 24 (ഈ VM-ൽ `v22.23.5`), മറ്റ് പഴയ Playwright `.spec.ts` ഫയലുകൾ, യഥാർഥ തെർമൽ/A4 പ്രിന്റർ & Android ഫോൺ പരിശോധന.
+
 ## Phase 10 · സ്റ്റോക്ക് മാനേജ്മെന്റ് (Stock Adjustments, Damaged Stock, Movement History & Reconciliation)
 
 - **മൊബൈൽ UI പരിഷ്കരണങ്ങൾ (`aparts-phase-10-stock-management-mobile-refined.zip`):**

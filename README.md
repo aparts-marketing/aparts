@@ -58,3 +58,8 @@ Inventory-യിലെ സാമ്പിൾ ഉൽപ്പന്നം തു�
 
 More → Stock Adjustments (`/stock-adjustments`), Damaged Stock (`/damaged-stock`), `/stock-movements`, `/stock-reconciliation` എന്നിവ വഴി സ്റ്റോക്ക് ക്രമീകരണങ്ങൾ, കേടായ സാധനങ്ങൾ (quarantine, പരിശോധനയ്ക്ക് ശേഷമുള്ള Restore, Dispose, ഉടമയ്ക്ക് മാത്രം Supplier Return), Movement History, Reconciliation എന്നിവ പരീക്ഷിക്കാം. Inventory ക്വിക്ക് ആക്ഷനുകളിൽ നിന്നും Phase 09 Product Details-ൽ നിന്നും തിരഞ്ഞെടുത്ത SKU-വുമായി നേരിട്ട് തുറക്കാം. സാമ്പിൾ ഡാറ്റ `aparts.stockManagement.preview.v1` എന്ന വേറിട്ട ബ്രൗസർ സ്റ്റോറേജിലാണ്; Dexie v5 ഡാറ്റയെ ഇത് ബാധിക്കില്ല. റോൾ മാറ്റവും ഡെമോ റീസെറ്റും `/stock-management-preview.html`-ൽ മാത്രം ലഭ്യമാണ്. [വിശദാംശങ്ങൾ](docs/PHASE_10_INTEGRATION.md)
 
+## Phase 12 — Billing & POS
+
+Home → New Bill അല്ലെങ്കിൽ താഴത്തെ `Billing` ടാബ് (`/billing`) വഴി Retail/Wholesale ബില്ലിംഗ്, ഡിസ്കൗണ്ട്, Cash/UPI/Credit/Partial/Mixed പേയ്മെന്റുകൾ, Review Bill, `INV-DEMO-*` ഇൻവോയ്സ് പ്രിവ്യൂ (A4 / 80mm / 58mm പ്രിന്റ്), Share എന്നിവ പരീക്ഷിക്കാം. സാമ്പിൾ ഡ്രാഫ്റ്റുകളും ഇൻവോയ്സുകളും വേറിട്ട `aparts.billing.*.v1` ബ്രൗസർ സ്റ്റോറേജിലാണ്; Dexie v5 ഡാറ്റയെ ഇത് ബാധിക്കില്ല. `Owner`/`Staff` റോൾ മാറ്റം `/billing-preview.html`-ൽ മാത്രം ലഭ്യമാണ്. [വിശദാംശങ്ങൾ](docs/PHASE_12_INTEGRATION.md)
+
+

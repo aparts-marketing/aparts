@@ -1,5 +1,9 @@
 # പരിശോധന
 
+## Phase 12 — ബില്ലിംഗും POS-ഉം
+
+`tests/billing.spec.ts` (`3/3`) വഴി `/billing` പൂർണ്ണ POS ഫ്ലോ (`AP-1001` Quick Add, `MobileBottomNav`-ന് മുകളിലുള്ള കാർട്ട്/റിവ്യൂ ബാറുകൾ, Exact Cash, Review Bill, `INV-DEMO-0001`, A4/80mm/58mm ഇൻവോയ്സ് പ്രിവ്യൂ, New Bill), `320px`–`1440px` `0px` ഓവർഫ്ലോ, `/billing-preview.html` `Owner`/`Staff` ഡിസ്കൗണ്ട്/ക്രെഡിറ്റ് നിയന്ത്രണങ്ങൾ എന്നിവ പരിശോധിച്ചു. ബന്ധപ്പെട്ട `sorting-global-search.spec.ts` (`2/2`), `quick-actions.spec.ts` (`3/3`), `routing.spec.ts` (`3/3`), `layout.spec.ts` (`1/1`), `sidebar.spec.ts` (`1/1`) സ്യൂട്ടുകളും വിജയിച്ചു. (ഈ VM-ൽ Node `v22.23.5` ഉം സിസ്റ്റം `/usr/bin/google-chrome` ഉം ആണ് ഉപയോഗിച്ചത്; യഥാർഥ തെർമൽ/A4 പ്രിന്ററും ഭൗതിക Android ഫോണും ഇവിടെ പരിശോധിച്ചിട്ടില്ല.)
+
 ## Phase 10 — സ്റ്റോക്ക് മാനേജ്മെന്റ്
 
 `tests/stock-management.rules.test.ts` (`5/5`) വഴി ബിസിനസ് നിയമങ്ങളും, `tests/stock-management.spec.ts` (`4/4`) വഴി `/stock-adjustments`, `/damaged-stock`, `/stock-movements`, `/stock-reconciliation`, `Adjust`/`Damaged`/`History`/`Verify` ടാബുകൾ, `FilterSheet`, `MobileBottomNav`-ന് മുകളിലുള്ള സ്റ്റിക്കി CTA, Inventory/Phase 09 SKU പ്രീ-സെലക്ട്, `320px`–`1440px` `0px` ഓവർഫ്ലോ, `stock-management-preview.html` റീഡ്-ഓൺലി വ്യൂവർ മോഡ് എന്നിവയും പരിശോധിച്ചു. ബന്ധപ്പെട്ട `product-quick-actions.spec.ts` (`2/2`), `routing.spec.ts` (`3/3`), `product-details-main.spec.ts` (`1/1`), `more.spec.ts` (`1/1`) സ്യൂട്ടുകളും വിജയിച്ചു. (ഈ VM-ൽ Node `v22.23.5` ഉം സിസ്റ്റം `/usr/bin/google-chrome` ഉം ആണ് ഉപയോഗിച്ചത്; മറ്റു പഴയ Playwright സ്യൂട്ടുകളും ഭൗതിക Android ഫോണും ഇവിടെ പ്രവർത്തിപ്പിച്ചിട്ടില്ല.)
