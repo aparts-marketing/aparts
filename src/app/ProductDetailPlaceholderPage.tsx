@@ -1,7 +1,12 @@
 import { ArrowLeft } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ProductRepositoryError, useProductCatalog } from "../data";
+import { resolveProductFieldDisplayValues } from "../categories/customFieldRules";
+import {
+  ProductRepositoryError,
+  useCustomFieldCatalog,
+  useProductCatalog,
+} from "../data";
 import { Button, Card, StatusBadge } from "../design-system/components";
 import { findSampleProductBySku, ProductThumbnail } from "../home";
 import {
@@ -26,9 +31,18 @@ export function ProductDetailPlaceholderPage() {
   const navigate = useNavigate();
   const decodedSku = decodeURIComponent(sku);
   const { findProductBySku, recordOpeningStock } = useProductCatalog();
+  const { customFields } = useCustomFieldCatalog();
 
   const catalogProduct = findProductBySku(decodedSku);
   const product = catalogProduct ?? findSampleProductBySku(decodedSku);
+
+  const resolvedSpecs = useMemo(
+    () =>
+      catalogProduct
+        ? resolveProductFieldDisplayValues(catalogProduct, customFields)
+        : [],
+    [catalogProduct, customFields],
+  );
 
   const [openingOpen, setOpeningOpen] = useState(false);
   const [openingSaving, setOpeningSaving] = useState(false);
@@ -156,24 +170,38 @@ export function ProductDetailPlaceholderPage() {
         )}
 
         {catalogProduct?.isPersistedLocal && (
-          <div className="mt-2 flex w-full max-w-md flex-col gap-1.5 rounded-lg border border-edge-subtle bg-surface-subtle p-3 text-left text-[12px] text-fg-secondary">
-            {catalogProduct.capacity && (
-              <p>
-                <strong className="text-fg-primary">Capacity:</strong>{" "}
-                {catalogProduct.capacity}
-              </p>
-            )}
-            {catalogProduct.size && (
-              <p>
-                <strong className="text-fg-primary">Size:</strong>{" "}
-                {catalogProduct.size}
-              </p>
-            )}
-            {catalogProduct.material && (
-              <p>
-                <strong className="text-fg-primary">Material:</strong>{" "}
-                {catalogProduct.material}
-              </p>
+          <div
+            data-testid="product-detail-specs"
+            className="mt-2 flex w-full max-w-md flex-col gap-1.5 rounded-lg border border-edge-subtle bg-surface-subtle p-3 text-left text-[12px] text-fg-secondary"
+          >
+            {resolvedSpecs.length > 0 ? (
+              resolvedSpecs.map((spec) => (
+                <p key={spec.fieldId}>
+                  <strong className="text-fg-primary">{spec.label}:</strong>{" "}
+                  {spec.displayValue}
+                </p>
+              ))
+            ) : (
+              <>
+                {catalogProduct.capacity && (
+                  <p>
+                    <strong className="text-fg-primary">Capacity:</strong>{" "}
+                    {catalogProduct.capacity}
+                  </p>
+                )}
+                {catalogProduct.size && (
+                  <p>
+                    <strong className="text-fg-primary">Size:</strong>{" "}
+                    {catalogProduct.size}
+                  </p>
+                )}
+                {catalogProduct.material && (
+                  <p>
+                    <strong className="text-fg-primary">Material:</strong>{" "}
+                    {catalogProduct.material}
+                  </p>
+                )}
+              </>
             )}
             {catalogProduct.compatibleModels &&
               (typeof catalogProduct.compatibleModels === "string"

@@ -1,4 +1,4 @@
-import { Check, SearchX, X } from "lucide-react";
+import { Check, Plus, SearchX, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SearchInput } from "../design-system/components";
@@ -7,6 +7,12 @@ import { filterSelectableItems } from "./categoryData";
 export interface SelectionSheetOption {
   id: string;
   name: string;
+}
+
+export interface SelectionSheetFooterAction {
+  label: string;
+  onClick: () => void;
+  testId?: string;
 }
 
 export interface SearchableSelectionSheetProps {
@@ -19,6 +25,8 @@ export interface SearchableSelectionSheetProps {
   noSearchMatchesMessage?: string;
   clearLabel?: string;
   testId?: string;
+  /** Optional inline creation CTA shown inside the sheet footer (e.g. "+ Add Subcategory"). */
+  footerAction?: SelectionSheetFooterAction;
   onSelect: (id: string) => void;
   onClear: () => void;
   onClose: () => void;
@@ -45,6 +53,7 @@ export function SearchableSelectionSheet({
   noSearchMatchesMessage = "No matching options found.",
   clearLabel = "Clear selection",
   testId,
+  footerAction,
   onSelect,
   onClear,
   onClose,
@@ -243,8 +252,22 @@ export function SearchableSelectionSheet({
           )}
         </div>
 
-        {/* Footer clear action */}
-        <div className="shrink-0 border-t border-edge-subtle bg-surface px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-3">
+        {/* Footer clear & optional inline add action */}
+        <div className="flex shrink-0 flex-col gap-2 border-t border-edge-subtle bg-surface px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-3">
+          {footerAction && (
+            <button
+              type="button"
+              data-testid={footerAction.testId}
+              onClick={() => {
+                onClose();
+                footerAction.onClick();
+              }}
+              className="ds-focus-ring inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-md border border-brand-primary bg-brand-primary-soft/60 px-4 text-[14px] font-semibold text-brand-primary transition-colors duration-100 hover:bg-brand-primary-soft active:bg-brand-primary-soft"
+            >
+              <Plus size={17} strokeWidth={2.2} aria-hidden="true" />
+              <span>{footerAction.label}</span>
+            </button>
+          )}
           {selectedId ? (
             <button
               type="button"
@@ -258,9 +281,11 @@ export function SearchableSelectionSheet({
               {clearLabel}
             </button>
           ) : (
-            <p className="py-1 text-center text-[12px] leading-4 text-fg-muted">
-              Optional — you can also leave this unselected.
-            </p>
+            !footerAction && (
+              <p className="py-1 text-center text-[12px] leading-4 text-fg-muted">
+                Optional — you can also leave this unselected.
+              </p>
+            )
           )}
         </div>
       </div>

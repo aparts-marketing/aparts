@@ -40,9 +40,11 @@ export interface RankedSearchResult<T extends SearchableProduct> {
   tier: SearchMatchTier;
 }
 
-const MEASUREMENT_TOKEN_RE = /^\d+(?:\.\d+)?(?:l|kg|g|ml|mm|in|v|w|hz|a)$/;
+const MEASUREMENT_TOKEN_RE =
+  /^\d+(?:\.\d+)?(?:l|kg|g|ml|mm|cm|m|in|v|w|kw|hz|a|rpm|uf|ohm|hp|ton)$/;
 const BARE_NUMBER_RE = /^\d+(?:\.\d+)?$/;
-const MEASUREMENT_VALUE_RE = /^(\d+(?:\.\d+)?)(?:l|kg|g|ml|mm|in|v|w|hz|a)$/;
+const MEASUREMENT_VALUE_RE =
+  /^(\d+(?:\.\d+)?)(?:l|kg|g|ml|mm|cm|m|in|v|w|kw|hz|a|rpm|uf|ohm|hp|ton)$/;
 
 const UNIT_PATTERNS: ReadonlyArray<{ pattern: RegExp; unit: string }> = [
   {
@@ -62,12 +64,60 @@ const UNIT_PATTERNS: ReadonlyArray<{ pattern: RegExp; unit: string }> = [
     unit: "mm",
   },
   {
+    pattern: /(\d+(?:\.\d+)?)\s*(?:centimetres?|centimeters?|cm)\b/gi,
+    unit: "cm",
+  },
+  {
+    pattern: /(\d+(?:\.\d+)?)\s*(?:metres?|meters?)\b/gi,
+    unit: "m",
+  },
+  {
     pattern: /(\d+(?:\.\d+)?)\s*(?:grams?|gms?|g)\b/gi,
     unit: "g",
   },
   {
     pattern: /(\d+(?:\.\d+)?)\s*(?:inches?|inch|in)\b/gi,
     unit: "in",
+  },
+  {
+    pattern: /(\d+(?:\.\d+)?)\s*(?:kilowatts?|kw)\b/gi,
+    unit: "kw",
+  },
+  {
+    pattern: /(\d+(?:\.\d+)?)\s*(?:watts?|w)\b/gi,
+    unit: "w",
+  },
+  {
+    pattern: /(\d+(?:\.\d+)?)\s*(?:volts?|v)\b/gi,
+    unit: "v",
+  },
+  {
+    pattern: /(\d+(?:\.\d+)?)\s*(?:amps?|amperes?|a)\b/gi,
+    unit: "a",
+  },
+  {
+    pattern: /(\d+(?:\.\d+)?)\s*(?:hertz|hz)\b/gi,
+    unit: "hz",
+  },
+  {
+    pattern: /(\d+(?:\.\d+)?)\s*(?:rpm)\b/gi,
+    unit: "rpm",
+  },
+  {
+    pattern: /(\d+(?:\.\d+)?)\s*(?:µf|μf|mfd|uf)(?=$|[^\p{L}\p{N}])/giu,
+    unit: "uf",
+  },
+  {
+    pattern: /(\d+(?:\.\d+)?)\s*(?:Ω|ω|ohms?|ohm)(?=$|[^\p{L}\p{N}])/giu,
+    unit: "ohm",
+  },
+  {
+    pattern: /(\d+(?:\.\d+)?)\s*(?:hp)\b/gi,
+    unit: "hp",
+  },
+  {
+    pattern: /(\d+(?:\.\d+)?)\s*(?:tons?|ton)\b/gi,
+    unit: "ton",
   },
 ];
 

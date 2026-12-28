@@ -14,6 +14,7 @@ import {
   type ExtractedFilterOptions,
   type FilterOptionItem,
   type InventoryFilterState,
+  type NumericRangeFilter,
   type StockStatusFilterValue,
   type StockTrackingFilterValue,
 } from "./productFilterEngine";
@@ -36,6 +37,7 @@ export interface InventoryFilterSheetProps {
   onToggleSize: (value: string) => void;
   onToggleMaterial: (value: string) => void;
   onToggleCustomAttribute: (attrKey: string, value: string) => void;
+  onChangeNumericRange?: (attrKey: string, range: NumericRangeFilter) => void;
   onToggleStockStatus: (status: StockStatusFilterValue) => void;
   onClearStockStatuses: () => void;
   onChangeTrackingType: (tracking: StockTrackingFilterValue) => void;
@@ -75,6 +77,7 @@ export function InventoryFilterSheet({
   onToggleSize,
   onToggleMaterial,
   onToggleCustomAttribute,
+  onChangeNumericRange,
   onToggleStockStatus,
   onClearStockStatuses,
   onChangeTrackingType,
@@ -369,7 +372,9 @@ export function InventoryFilterSheet({
           <DynamicAttributeFilter
             groups={options.customAttributes}
             selected={draft.customAttributes}
+            numericRanges={draft.customNumericRanges}
             onToggleValue={onToggleCustomAttribute}
+            onChangeNumericRange={onChangeNumericRange}
           />
 
           {/* Stock Status & Tracking Type */}

@@ -66,10 +66,12 @@ export interface UseProductAttributesResult {
   getIncompatibleForCategoryChange: (
     nextCategoryId: string | null,
     nextSubcategoryId: string | null,
+    nextAllowedDefinitions?: readonly AttributeFieldDefinition[],
   ) => AttributeFieldDefinition[];
   pruneForCategoryChange: (
     nextCategoryId: string | null,
     nextSubcategoryId: string | null,
+    nextAllowedDefinitions?: readonly AttributeFieldDefinition[],
   ) => void;
   buildSearchFilterPayload: () => ReturnType<
     typeof buildFilterableSpecificationsPayload
@@ -281,18 +283,74 @@ export function useProductAttributes({
   }, []);
 
   const getIncompatibleForCategoryChange = useCallback(
-    (nextCategoryId: string | null, nextSubcategoryId: string | null) =>
-      getIncompatiblePopulatedFields(
+    (
+      nextCategoryId: string | null,
+      nextSubcategoryId: string | null,
+      nextAllowedDefinitions?: readonly AttributeFieldDefinition[],
+    ) => {
+      if (nextAllowedDefinitions) {
+        const nextIds = new Set(nextAllowedDefinitions.map((d) => d.id));
+        const affected: AttributeFieldDefinition[] = [];
+        for (const def of activeDefinitions) {
+          if (def.archived || nextIds.has(def.id)) continue;
+          if (def.id === "capacity" && values.capacity.value.trim()) {
+            affected.push(def);
+          } else if (def.id === "size" && values.size.value.trim()) {
+            affected.push(def);
+          } else if (def.id === "material" && values.material.trim()) {
+            affected.push(def);
+          } else if (!def.isCoreField) {
+            const raw = values.customAttributes[def.id];
+            const populated =
+              typeof raw === "boolean" ||
+              (typeof raw === "string" && raw.trim().length > 0) ||
+              (Array.isArray(raw) && raw.length > 0) ||
+              (typeof raw === "object" &&
+                raw !== null &&
+                "value" in raw &&
+                raw.value.trim().length > 0);
+            if (populated) affected.push(def);
+          }
+        }
+        return affected;
+      }
+      return getIncompatiblePopulatedFields(
         values,
         nextCategoryId,
         nextSubcategoryId,
         definitions,
-      ),
-    [definitions, values],
+      );
+    },
+    [activeDefinitions, definitions, values],
   );
 
   const pruneForCategoryChange = useCallback(
-    (nextCategoryId: string | null, nextSubcategoryId: string | null) => {
+    (
+      nextCategoryId: string | null,
+      nextSubcategoryId: string | null,
+      nextAllowedDefinitions?: readonly AttributeFieldDefinition[],
+    ) => {
+      if (nextAllowedDefinitions) {
+        const nextIds = new Set(nextAllowedDefinitions.map((d) => d.id));
+        setValues((prev) => {
+          const nextCustom: Record<string, CustomAttributeValue> = {};
+          for (const [k, v] of Object.entries(prev.customAttributes)) {
+            if (nextIds.has(k)) nextCustom[k] = v;
+          }
+          return {
+            ...prev,
+            capacity: nextIds.has("capacity")
+              ? prev.capacity
+              : { value: "", unit: prev.capacity.unit },
+            size: nextIds.has("size")
+              ? prev.size
+              : { value: "", unit: prev.size.unit },
+            material: nextIds.has("material") ? prev.material : "",
+            customAttributes: nextCustom,
+          };
+        });
+        return;
+      }
       setValues((prev) =>
         pruneIncompatibleAttributes(
           prev,
@@ -306,8 +364,8 @@ export function useProductAttributes({
   );
 
   const buildSearchFilterPayload = useCallback(
-    () => buildFilterableSpecificationsPayload(values),
-    [values],
+    () => buildFilterableSpecificationsPayload(values, activeDefinitions),
+    [activeDefinitions, values],
   );
 
   const resetAttributes = useCallback(() => {

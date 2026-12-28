@@ -12,7 +12,12 @@ import {
   sampleInventoryProducts,
   type InventoryProduct,
 } from "../inventory/inventoryData";
+import { resolveProductCategoryId } from "../categories/categoryRules";
+import { resolveProductSubcategoryId } from "../categories/subcategoryRules";
+import { buildSearchableCustomAttributes } from "../categories/customFieldRules";
 import { getApartsDb, type ApartsDatabase } from "./apartsDb";
+import { useCategoryCatalog } from "./CategoryCatalogContext";
+import { useCustomFieldCatalog } from "./CustomFieldCatalogContext";
 import {
   projectCatalogProductToInventory,
   recordOpeningStockAtomic,
@@ -62,7 +67,7 @@ const ProductCatalogContext =
   createContext<ProductCatalogContextValue>(defaultContextValue);
 
 export interface ProductCatalogProviderProps {
-  /** Optional database instance override (defaults to shared `aparts-prototype` v2). */
+  /** Optional database instance override (defaults to shared `aparts-prototype` v3). */
   db?: ApartsDatabase;
   /** Base preview sample products preserved alongside real saved items. */
   seedProducts?: readonly InventoryProduct[];
@@ -71,9 +76,11 @@ export interface ProductCatalogProviderProps {
 
 /**
  * Single unified product data source powering Inventory List/Grid, Global Search,
- * Search/Filters/Sorting, Low Stock Alerts, Product Details, and Add Product.
+ * Search/Filters/Sorting, Low Stock Alerts, Product Details, Category Management,
+ * and Add Product.
  *
- * - Persists new products & Blob photos genuinely in IndexedDB (`aparts-prototype` v2).
+ * - Persists new products & Blob photos genuinely in IndexedDB (`aparts-prototype` v3).
+ * - Resolves live category names from `categoryId` so renames reflect immediately.
  * - Manages object URLs once per photoId and revokes them only when obsolete or unmounted.
  * - Never exposes purchase prices in ordinary `products` projections.
  */
@@ -83,6 +90,14 @@ export function ProductCatalogProvider({
   children,
 }: ProductCatalogProviderProps) {
   const db = useMemo(() => providedDb ?? getApartsDb(), [providedDb]);
+  const { categoryNameById, subcategoryNameById } = useCategoryCatalog();
+  const { customFields } = useCustomFieldCatalog();
+  const categoryNameByIdRef = useRef(categoryNameById);
+  categoryNameByIdRef.current = categoryNameById;
+  const subcategoryNameByIdRef = useRef(subcategoryNameById);
+  subcategoryNameByIdRef.current = subcategoryNameById;
+  const customFieldsRef = useRef(customFields);
+  customFieldsRef.current = customFields;
   const urlCacheRef = useRef<Map<string, ManagedPhotoUrlEntry>>(new Map());
   const channelRef = useRef<BroadcastChannel | null>(null);
 
@@ -142,6 +157,8 @@ export function ProductCatalogProvider({
           record,
           photosByProduct.get(record.id) ?? [],
           urlCacheRef.current,
+          categoryNameByIdRef.current,
+          subcategoryNameByIdRef.current,
         ),
       );
 
@@ -182,17 +199,77 @@ export function ProductCatalogProvider({
   }, [refreshCatalog]);
 
   const products = useMemo<InventoryProduct[]>(() => {
+    const resolveDisplayClassification = (
+      product: InventoryProduct,
+    ): InventoryProduct => {
+      const stableCategoryId = resolveProductCategoryId(
+        product.categoryId,
+        product.category,
+      );
+      const liveCategoryName = stableCategoryId
+        ? categoryNameById.get(stableCategoryId)
+        : undefined;
+      const stableSubcategoryId = product.isPersistedLocal
+        ? (product.subcategoryId ?? null)
+        : resolveProductSubcategoryId(product.sku, product.subcategoryId);
+      const liveSubcategoryName = stableSubcategoryId
+        ? subcategoryNameById.get(stableSubcategoryId)
+        : undefined;
+
+      const nextCategory = liveCategoryName ?? product.category;
+      const nextSubcategory = liveSubcategoryName ?? product.subcategory;
+
+      const enrichedBase = {
+        ...product,
+        categoryId: stableCategoryId,
+        category: nextCategory,
+        subcategoryId: stableSubcategoryId,
+        subcategory: nextSubcategory,
+      };
+      const nextSearchable = buildSearchableCustomAttributes(
+        enrichedBase,
+        customFields,
+      );
+
+      if (
+        product.categoryId === stableCategoryId &&
+        product.subcategoryId === stableSubcategoryId &&
+        product.category === nextCategory &&
+        product.subcategory === nextSubcategory &&
+        nextSearchable.length === 0 &&
+        !product.searchableAttributes?.length
+      ) {
+        return product;
+      }
+      return {
+        ...enrichedBase,
+        ...(nextSearchable.length > 0
+          ? { searchableAttributes: nextSearchable }
+          : {}),
+      };
+    };
+
+    const resolvedSeed = seedProducts.map(resolveDisplayClassification);
     if (persistedProducts.length === 0) {
-      return [...seedProducts];
+      return resolvedSeed;
     }
-    const persistedSkus = new Set(
-      persistedProducts.map((p) => p.sku.toLowerCase()),
+    const resolvedPersisted = persistedProducts.map(
+      resolveDisplayClassification,
     );
-    const remainingSeed = seedProducts.filter(
+    const persistedSkus = new Set(
+      resolvedPersisted.map((p) => p.sku.toLowerCase()),
+    );
+    const remainingSeed = resolvedSeed.filter(
       (p) => !persistedSkus.has(p.sku.toLowerCase()),
     );
-    return [...persistedProducts, ...remainingSeed];
-  }, [persistedProducts, seedProducts]);
+    return [...resolvedPersisted, ...remainingSeed];
+  }, [
+    categoryNameById,
+    customFields,
+    persistedProducts,
+    seedProducts,
+    subcategoryNameById,
+  ]);
 
   const saveNewProduct = useCallback(
     async (input: SaveNewProductInput): Promise<SaveNewProductResult> => {
@@ -201,6 +278,8 @@ export function ProductCatalogProvider({
         result.product,
         result.photos,
         urlCacheRef.current,
+        categoryNameByIdRef.current,
+        subcategoryNameByIdRef.current,
       );
       setPersistedProducts((prev) => {
         const filtered = prev.filter((p) => p.sku !== projected.sku);

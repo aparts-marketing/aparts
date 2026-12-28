@@ -24,6 +24,8 @@ export interface ProductFormProps {
   onCancel: () => void;
   /** Intercepts category selection/clearing to warn before dropping populated specs. */
   onRequestCategoryChange?: (nextCategoryId: string | null) => void;
+  /** Optional inline "+ Add Subcategory" trigger inside SubcategorySelector. */
+  onAddSubcategory?: () => void;
   /** Live duplicate warning / similar products panel rendered directly under Product Name. */
   nameValidationSlot?: ReactNode;
   /** Primary Save Product handler (runs full validation & atomic DB commit). */
@@ -66,6 +68,7 @@ export function ProductForm({
   stockTracking,
   onCancel,
   onRequestCategoryChange,
+  onAddSubcategory,
   nameValidationSlot,
   onSave,
   onSaveAndAddAnother,
@@ -231,6 +234,7 @@ export function ProductForm({
             selectedSubcategoryId={form.values.subcategoryId}
             selectedSubcategory={form.selectedSubcategory}
             disabled={form.subcategoryDisabled}
+            onAddSubcategory={onAddSubcategory}
             onSelect={form.setSubcategoryId}
             onClear={form.clearSubcategory}
           />

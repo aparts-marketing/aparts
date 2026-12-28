@@ -178,6 +178,23 @@ export function getRouteMeta(pathname: string): AppRouteMeta | undefined {
     }
   }
 
+  if (normalized.startsWith("/categories/")) {
+    const rest = normalized.slice("/categories/".length);
+    if (rest && !rest.includes("/")) {
+      const catItem = secondaryMenuItems.find((i) => i.id === "categories");
+      return {
+        id: "category-details",
+        path: normalized,
+        title: "Categories",
+        documentTitle: "Category Details | APARTS Marketing",
+        primaryTab: "more",
+        featureItem: catItem,
+        allowedRoles: ["owner", "admin"],
+        backFallback: "/categories",
+      };
+    }
+  }
+
   return undefined;
 }
 

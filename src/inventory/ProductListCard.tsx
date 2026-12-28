@@ -157,7 +157,9 @@ export const ProductListCard = memo(function ProductListCard({
           data-testid="product-category"
           className="min-w-0 truncate text-[12px] font-medium leading-4 text-fg-secondary"
         >
-          {product.category}
+          {product.subcategory
+            ? `${product.category} › ${product.subcategory}`
+            : product.category}
         </span>
 
         <ProductStockBadge product={product} onClick={onStockClick} />

@@ -8,6 +8,8 @@ export interface SubcategorySelectorProps {
   selectedSubcategoryId: string | null;
   selectedSubcategory?: ProductSubcategory;
   disabled: boolean;
+  /** Optional inline "+ Add Subcategory" callback for authorized users. */
+  onAddSubcategory?: () => void;
   onSelect: (subcategoryId: string) => void;
   onClear: () => void;
 }
@@ -24,6 +26,7 @@ export function SubcategorySelector({
   selectedSubcategoryId,
   selectedSubcategory,
   disabled,
+  onAddSubcategory,
   onSelect,
   onClear,
 }: SubcategorySelectorProps) {
@@ -138,6 +141,15 @@ export function SubcategorySelector({
         noSearchMatchesMessage="No matching subcategories found."
         clearLabel="Clear subcategory"
         testId="subcategory-selector-sheet"
+        footerAction={
+          onAddSubcategory
+            ? {
+                label: "Add Subcategory",
+                testId: "subcategory-selector-add-btn",
+                onClick: onAddSubcategory,
+              }
+            : undefined
+        }
         onSelect={onSelect}
         onClear={onClear}
         onClose={() => setSheetOpen(false)}

@@ -11,6 +11,7 @@ import { normalizeSearchText } from "../inventory/productSearch.ts";
 
 export type AttributeFieldType =
   | "text"
+  | "textarea"
   | "number"
   | "decimal"
   | "dropdown"
@@ -32,9 +33,17 @@ export interface CompatibleModelEntry {
 export type CustomAttributeValue =
   string | string[] | boolean | MeasurementValue;
 
+export interface AttributeOptionItem {
+  id: string;
+  label: string;
+  archived?: boolean;
+}
+
 export interface AttributeFieldDefinition {
   /** Stable field identifier (matches FilterableProduct / customAttributes keys). */
   id: string;
+  /** Optional persisted CustomFieldRecord.id when sourced from Dexie v5. */
+  fieldId?: string;
   label: string;
   type: AttributeFieldType;
   /** Applicable category IDs; empty/omitted means shared across all categories. */
@@ -43,6 +52,10 @@ export interface AttributeFieldDefinition {
   subcategoryIds?: readonly string[];
   /** Predefined selectable options (for dropdown / multiselect). */
   options?: readonly string[];
+  /** Stable option objects (preserves IDs & archived flags for saved selections). */
+  optionItems?: readonly AttributeOptionItem[];
+  /** Optional primary unit (displayed beside number/decimal/measurement inputs). */
+  unit?: string;
   /** Supported units (for measurement fields). */
   units?: readonly string[];
   /** Allows user to enter an additional custom option temporarily. */
@@ -51,6 +64,11 @@ export interface AttributeFieldDefinition {
   allowFractions?: boolean;
   placeholder?: string;
   helperText?: string;
+  showInPreview?: boolean;
+  searchable?: boolean;
+  filterable?: boolean;
+  isInherited?: boolean;
+  isCustomField?: boolean;
   displayOrder: number;
   archived?: boolean;
   /** True for core top-level FilterableProduct fields (brand, modelNumber, capacity, size, material). */
@@ -468,13 +486,41 @@ export function pruneIncompatibleAttributes(
   };
 }
 
+export interface CustomFieldMetaPayload {
+  fieldId?: string;
+  attributeKey: string;
+  value?: string;
+  unit?: string | null;
+  optionIds?: string[];
+  booleanValue?: boolean;
+  numericValue?: number | null;
+}
+
+function parseFiniteNumeric(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? n : null;
+  }
+  const frac = /^(\d+)\s*\/\s*(\d+)$/.exec(trimmed);
+  if (frac) {
+    const num = Number.parseInt(frac[1]!, 10);
+    const den = Number.parseInt(frac[2]!, 10);
+    if (den > 0) return num / den;
+  }
+  return null;
+}
+
 /**
  * Projects specifications into the exact structure consumed by
- * ProductFilterEngine & ProductSearchEngine (Phase 06.1–06.4).
- * Ensures one product record carries all compatible models without duplication.
+ * ProductFilterEngine & ProductSearchEngine (Phase 06.1–06.4) plus structured
+ * `customFieldMeta` (Phase 08.3) preserving numeric value separately from unit,
+ * stable option IDs, and explicit false booleans.
  */
 export function buildFilterableSpecificationsPayload(
   specs: ProductSpecificationsState,
+  definitions: readonly AttributeFieldDefinition[] = [],
 ): {
   brand?: string;
   modelNumber?: string;
@@ -483,8 +529,14 @@ export function buildFilterableSpecificationsPayload(
   material?: string;
   compatibleModels?: string[];
   customAttributes?: Record<string, string | string[]>;
+  customFieldMeta?: Record<string, CustomFieldMetaPayload>;
 } {
   const payload: ReturnType<typeof buildFilterableSpecificationsPayload> = {};
+  const defByKey = new Map<string, AttributeFieldDefinition>();
+  for (const def of definitions) {
+    defByKey.set(def.id, def);
+  }
+
   if (specs.brand.trim()) payload.brand = specs.brand.trim();
   if (specs.modelNumber.trim()) payload.modelNumber = specs.modelNumber.trim();
   const cap = formatMeasurementDisplay(specs.capacity);
@@ -499,13 +551,97 @@ export function buildFilterableSpecificationsPayload(
   }
 
   const customOut: Record<string, string | string[]> = {};
+  const metaOut: Record<string, CustomFieldMetaPayload> = {};
+
+  // Capture core measurement metadata when definitions exist.
+  const recordCoreMeasurementMeta = (
+    key: "capacity" | "size",
+    mv: MeasurementValue,
+  ) => {
+    const val = mv.value.trim();
+    if (!val) return;
+    const def = defByKey.get(key);
+    if (!def?.fieldId) return;
+    metaOut[key] = {
+      fieldId: def.fieldId,
+      attributeKey: key,
+      value: val,
+      unit: mv.unit || def.unit || null,
+      numericValue: parseFiniteNumeric(val),
+    };
+  };
+  recordCoreMeasurementMeta("capacity", specs.capacity);
+  recordCoreMeasurementMeta("size", specs.size);
+
+  if (specs.material.trim()) {
+    const matDef = defByKey.get("material");
+    if (matDef?.fieldId) {
+      const matchedOpt = matDef.optionItems?.find(
+        (o) =>
+          o.label.trim().toLowerCase() === specs.material.trim().toLowerCase(),
+      );
+      metaOut["material"] = {
+        fieldId: matDef.fieldId,
+        attributeKey: "material",
+        value: specs.material.trim(),
+        ...(matchedOpt ? { optionIds: [matchedOpt.id] } : {}),
+      };
+    }
+  }
+
   for (const [key, val] of Object.entries(specs.customAttributes)) {
+    const def = defByKey.get(key);
     if (typeof val === "string" && val.trim()) {
-      customOut[key] = val.trim();
+      const trimmed = val.trim();
+      customOut[key] = trimmed;
+      if (def) {
+        const optionMatch =
+          def.type === "dropdown"
+            ? def.optionItems?.find(
+                (o) => o.label.trim().toLowerCase() === trimmed.toLowerCase(),
+              )
+            : undefined;
+        metaOut[key] = {
+          fieldId: def.fieldId,
+          attributeKey: key,
+          value: trimmed,
+          ...(def.type === "number" || def.type === "decimal"
+            ? {
+                unit: def.unit ?? null,
+                numericValue: parseFiniteNumeric(trimmed),
+              }
+            : {}),
+          ...(optionMatch ? { optionIds: [optionMatch.id] } : {}),
+        };
+      }
     } else if (typeof val === "boolean") {
       customOut[key] = val ? "Yes" : "No";
+      metaOut[key] = {
+        fieldId: def?.fieldId,
+        attributeKey: key,
+        booleanValue: val,
+        value: val ? "Yes" : "No",
+      };
     } else if (Array.isArray(val) && val.length > 0) {
       customOut[key] = [...val];
+      if (def?.optionItems) {
+        const optIds = val
+          .map(
+            (label) =>
+              def.optionItems?.find(
+                (o) =>
+                  o.label.trim().toLowerCase() === label.trim().toLowerCase(),
+              )?.id,
+          )
+          .filter((id): id is string => Boolean(id));
+        if (optIds.length > 0) {
+          metaOut[key] = {
+            fieldId: def.fieldId,
+            attributeKey: key,
+            optionIds: optIds,
+          };
+        }
+      }
     } else if (
       typeof val === "object" &&
       val !== null &&
@@ -513,10 +649,20 @@ export function buildFilterableSpecificationsPayload(
       val.value.trim()
     ) {
       customOut[key] = formatMeasurementDisplay(val);
+      metaOut[key] = {
+        fieldId: def?.fieldId,
+        attributeKey: key,
+        value: val.value.trim(),
+        unit: val.unit || def?.unit || null,
+        numericValue: parseFiniteNumeric(val.value),
+      };
     }
   }
   if (Object.keys(customOut).length > 0) {
     payload.customAttributes = customOut;
+  }
+  if (Object.keys(metaOut).length > 0) {
+    payload.customFieldMeta = metaOut;
   }
   return payload;
 }

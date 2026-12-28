@@ -1,12 +1,10 @@
-import type { InventoryCategory } from "./inventoryData";
-
 export interface CategoryChipsProps {
-  categories: readonly InventoryCategory[];
-  selected?: InventoryCategory;
+  categories: readonly string[];
+  selected?: string;
   /** Optional multi-selected category values synchronized with InventoryFilterSheet. */
   selectedCategories?: readonly string[];
-  counts?: Partial<Record<InventoryCategory, number>>;
-  onSelect: (category: InventoryCategory) => void;
+  counts?: Partial<Record<string, number>>;
+  onSelect: (category: string) => void;
 }
 
 /**

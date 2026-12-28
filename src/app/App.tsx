@@ -1,6 +1,11 @@
 import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { ProductCatalogProvider } from "../data";
+import { CategoriesPage, CategoryDetailsPage } from "../categories";
+import {
+  CategoryCatalogProvider,
+  CustomFieldCatalogProvider,
+  ProductCatalogProvider,
+} from "../data";
 import { HomePage } from "../home";
 import { InventoryPage, PriceVisibilityProvider } from "../inventory";
 import { AddProductPage } from "../products";
@@ -65,140 +70,159 @@ export function App() {
   return (
     <BrowserRouter>
       <PriceVisibilityProvider>
-        <ProductCatalogProvider>
-          <Routes>
-            {/* Development-only preview routes (outside app navigation) */}
-            {import.meta.env.DEV &&
-              DevDesignSystem &&
-              DevLogoConcepts &&
-              DevLogoFinal &&
-              DevBrandingAssets &&
-              DevInventoryPerf && (
-                <>
-                  <Route
-                    path="/dev/design-system"
-                    element={
-                      <Suspense fallback={<DevFallback />}>
-                        <DevDesignSystem />
-                      </Suspense>
-                    }
-                  />
-                  <Route
-                    path="/dev/logo-concepts"
-                    element={
-                      <Suspense fallback={<DevFallback />}>
-                        <DevLogoConcepts />
-                      </Suspense>
-                    }
-                  />
-                  <Route
-                    path="/dev/logo-final"
-                    element={
-                      <Suspense fallback={<DevFallback />}>
-                        <DevLogoFinal />
-                      </Suspense>
-                    }
-                  />
-                  <Route
-                    path="/dev/branding"
-                    element={
-                      <Suspense fallback={<DevFallback />}>
-                        <DevBrandingAssets />
-                      </Suspense>
-                    }
-                  />
-                  <Route
-                    path="/dev/inventory-perf"
-                    element={
-                      <Suspense fallback={<DevFallback />}>
-                        <DevInventoryPerf />
-                      </Suspense>
-                    }
-                  />
-                </>
-              )}
+        <CategoryCatalogProvider>
+          <CustomFieldCatalogProvider>
+            <ProductCatalogProvider>
+              <Routes>
+                {/* Development-only preview routes (outside app navigation) */}
+                {import.meta.env.DEV &&
+                  DevDesignSystem &&
+                  DevLogoConcepts &&
+                  DevLogoFinal &&
+                  DevBrandingAssets &&
+                  DevInventoryPerf && (
+                    <>
+                      <Route
+                        path="/dev/design-system"
+                        element={
+                          <Suspense fallback={<DevFallback />}>
+                            <DevDesignSystem />
+                          </Suspense>
+                        }
+                      />
+                      <Route
+                        path="/dev/logo-concepts"
+                        element={
+                          <Suspense fallback={<DevFallback />}>
+                            <DevLogoConcepts />
+                          </Suspense>
+                        }
+                      />
+                      <Route
+                        path="/dev/logo-final"
+                        element={
+                          <Suspense fallback={<DevFallback />}>
+                            <DevLogoFinal />
+                          </Suspense>
+                        }
+                      />
+                      <Route
+                        path="/dev/branding"
+                        element={
+                          <Suspense fallback={<DevFallback />}>
+                            <DevBrandingAssets />
+                          </Suspense>
+                        }
+                      />
+                      <Route
+                        path="/dev/inventory-perf"
+                        element={
+                          <Suspense fallback={<DevFallback />}>
+                            <DevInventoryPerf />
+                          </Suspense>
+                        }
+                      />
+                    </>
+                  )}
 
-            {/* Primary application shell (persistent nested layout) */}
-            <Route
-              element={
-                <AppShell
-                  syncState={syncState}
-                  onSyncNow={() => setSyncState("synced")}
-                />
-              }
-            >
-              <Route path="/" element={<HomePage />} />
-              <Route path="/inventory" element={<InventoryPage />} />
-              <Route
-                path="/billing"
-                element={
-                  <PrimaryPlaceholderPage
-                    tabId="billing"
-                    title="Billing"
-                    purpose="Create a new bill"
-                  />
-                }
-              />
-              <Route
-                path="/sales"
-                element={
-                  <PrimaryPlaceholderPage
-                    tabId="sales"
-                    title="Sales"
-                    purpose="Sales and bill history"
-                  />
-                }
-              />
-              <Route path="/more" element={<MoreRoutePage role="owner" />} />
-
-              {/* Secondary routes reused directly from centralized menuConfig */}
-              {secondaryMenuItems.map((item) => (
+                {/* Primary application shell (persistent nested layout) */}
                 <Route
-                  key={item.id}
-                  path={item.path}
                   element={
-                    <SecondaryFeaturePage item={item} fallbackPath="/more" />
+                    <AppShell
+                      syncState={syncState}
+                      onSyncNow={() => setSyncState("synced")}
+                    />
                   }
-                />
-              ))}
-
-              {/* Phase 07.1 Add Product screen (/inventory/new) */}
-              <Route path="/inventory/new" element={<AddProductPage />} />
-
-              {/* Quick action placeholder sub-routes (/purchases/new) */}
-              {quickActionPlaceholderRoutes
-                .filter((route) => route.path !== "/inventory/new")
-                .map((route) => (
+                >
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/inventory" element={<InventoryPage />} />
                   <Route
-                    key={route.id}
-                    path={route.path}
+                    path="/billing"
                     element={
-                      <SecondaryFeaturePage
-                        item={route.featureItem}
-                        fallbackPath={route.backFallback}
-                        placeholderDescription="This form is coming soon and will be implemented in an upcoming phase."
+                      <PrimaryPlaceholderPage
+                        tabId="billing"
+                        title="Billing"
+                        purpose="Create a new bill"
                       />
                     }
                   />
-                ))}
+                  <Route
+                    path="/sales"
+                    element={
+                      <PrimaryPlaceholderPage
+                        tabId="sales"
+                        title="Sales"
+                        purpose="Sales and bill history"
+                      />
+                    }
+                  />
+                  <Route
+                    path="/more"
+                    element={<MoreRoutePage role="owner" />}
+                  />
 
-              {/* Product details placeholder route (/inventory/:sku) */}
-              <Route
-                path="/inventory/:sku"
-                element={<ProductDetailPlaceholderPage />}
-              />
+                  {/* Category Management & Details screens (/categories, /categories/:categoryId) */}
+                  <Route path="/categories" element={<CategoriesPage />} />
+                  <Route
+                    path="/categories/:categoryId"
+                    element={<CategoryDetailsPage />}
+                  />
 
-              {/* Transaction history placeholder route (/transactions) — separate from /sales */}
-              <Route
-                path="/transactions"
-                element={<TransactionHistoryPlaceholderPage />}
-              />
+                  {/* Remaining secondary placeholder routes from centralized menuConfig */}
+                  {secondaryMenuItems
+                    .filter((item) => item.id !== "categories")
+                    .map((item) => (
+                      <Route
+                        key={item.id}
+                        path={item.path}
+                        element={
+                          <SecondaryFeaturePage
+                            item={item}
+                            fallbackPath="/more"
+                          />
+                        }
+                      />
+                    ))}
 
-              {/* Branded 404 fallback for unknown routes */}
-              <Route path="*" element={<NotFoundPage />} />
-            </Route>
-          </Routes>
-        </ProductCatalogProvider>
+                  {/* Add Product screen (/inventory/new) */}
+                  <Route path="/inventory/new" element={<AddProductPage />} />
+
+                  {/* Quick action placeholder sub-routes (/purchases/new) */}
+                  {quickActionPlaceholderRoutes
+                    .filter((route) => route.path !== "/inventory/new")
+                    .map((route) => (
+                      <Route
+                        key={route.id}
+                        path={route.path}
+                        element={
+                          <SecondaryFeaturePage
+                            item={route.featureItem}
+                            fallbackPath={route.backFallback}
+                            placeholderDescription="This form is coming soon and will be implemented in an upcoming phase."
+                          />
+                        }
+                      />
+                    ))}
+
+                  {/* Product details placeholder route (/inventory/:sku) */}
+                  <Route
+                    path="/inventory/:sku"
+                    element={<ProductDetailPlaceholderPage />}
+                  />
+
+                  {/* Transaction history placeholder route (/transactions) — separate from /sales */}
+                  <Route
+                    path="/transactions"
+                    element={<TransactionHistoryPlaceholderPage />}
+                  />
+
+                  {/* Branded 404 fallback for unknown routes */}
+                  <Route path="*" element={<NotFoundPage />} />
+                </Route>
+              </Routes>
+            </ProductCatalogProvider>
+          </CustomFieldCatalogProvider>
+        </CategoryCatalogProvider>
       </PriceVisibilityProvider>
     </BrowserRouter>
   );

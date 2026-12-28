@@ -10,9 +10,11 @@ import {
   pruneIncompatibleSubcategories,
   removeFilterChip,
   type ActiveFilterChip,
+  type CustomFilterFieldConfig,
   type ExtractedFilterOptions,
   type FilterableProduct,
   type InventoryFilterState,
+  type NumericRangeFilter,
   type StockStatusFilterValue,
   type StockTrackingFilterValue,
 } from "./productFilterEngine";
@@ -20,6 +22,7 @@ import {
 export interface UseInventoryFiltersOptions<T extends FilterableProduct> {
   products: readonly T[];
   knownCategories: readonly string[];
+  customFieldConfigs?: ReadonlyMap<string, CustomFilterFieldConfig>;
   initialState?: InventoryFilterState;
   onResetStockAlertsUrl?: () => void;
 }
@@ -55,6 +58,7 @@ export interface UseInventoryFiltersResult<T extends FilterableProduct> {
   toggleDraftSize: (value: string) => void;
   toggleDraftMaterial: (value: string) => void;
   toggleDraftCustomAttribute: (attrKey: string, value: string) => void;
+  setDraftNumericRange: (attrKey: string, range: NumericRangeFilter) => void;
   toggleDraftStockStatus: (status: StockStatusFilterValue) => void;
   clearDraftStockStatuses: () => void;
   setDraftTrackingType: (tracking: StockTrackingFilterValue) => void;
@@ -75,6 +79,7 @@ function toggleInArray<V>(arr: readonly V[], value: V): V[] {
 export function useInventoryFilters<T extends FilterableProduct>({
   products,
   knownCategories,
+  customFieldConfigs,
   initialState,
   onResetStockAlertsUrl,
 }: UseInventoryFiltersOptions<T>): UseInventoryFiltersResult<T> {
@@ -90,13 +95,23 @@ export function useInventoryFilters<T extends FilterableProduct>({
   const [isOpen, setIsOpen] = useState(false);
 
   const appliedOptions = useMemo(
-    () => engine.extractOptions(knownCategories, appliedFilters.categories),
-    [engine, knownCategories, appliedFilters.categories],
+    () =>
+      engine.extractOptions(
+        knownCategories,
+        appliedFilters.categories,
+        customFieldConfigs,
+      ),
+    [engine, knownCategories, appliedFilters.categories, customFieldConfigs],
   );
 
   const draftOptions = useMemo(
-    () => engine.extractOptions(knownCategories, draftFilters.categories),
-    [engine, knownCategories, draftFilters.categories],
+    () =>
+      engine.extractOptions(
+        knownCategories,
+        draftFilters.categories,
+        customFieldConfigs,
+      ),
+    [engine, knownCategories, draftFilters.categories, customFieldConfigs],
   );
 
   const filteredProducts = useMemo(
@@ -272,6 +287,21 @@ export function useInventoryFilters<T extends FilterableProduct>({
     [],
   );
 
+  const setDraftNumericRange = useCallback(
+    (attrKey: string, range: NumericRangeFilter) => {
+      setDraftFilters((prev) => {
+        const nextRanges = { ...(prev.customNumericRanges ?? {}) };
+        if (!range.min?.trim() && !range.max?.trim()) {
+          delete nextRanges[attrKey];
+        } else {
+          nextRanges[attrKey] = range;
+        }
+        return { ...prev, customNumericRanges: nextRanges };
+      });
+    },
+    [],
+  );
+
   const toggleDraftStockStatus = useCallback(
     (status: StockStatusFilterValue) => {
       setDraftFilters((prev) => ({
@@ -340,6 +370,7 @@ export function useInventoryFilters<T extends FilterableProduct>({
     toggleDraftSize,
     toggleDraftMaterial,
     toggleDraftCustomAttribute,
+    setDraftNumericRange,
     toggleDraftStockStatus,
     clearDraftStockStatuses,
     setDraftTrackingType,

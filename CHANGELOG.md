@@ -1,5 +1,57 @@
 # മാറ്റങ്ങൾ
 
+## Phase 08.3 · കസ്റ്റം ഫീൽഡുകളും ഡൈനാമിക് സവിശേഷതകളും (Custom Fields & Dynamic Specifications)
+
+- **Dexie v5 നോൺ-ഡിസ്ട്രക്റ്റീവ് മൈഗ്രേഷൻ & റെപ്പോസിറ്ററി (`src/data/`):**
+  - `apartsDb.ts` (`v1`–`v4` പട്ടികകൾ സംരക്ഷിച്ച് `version(5)` / native `50` — പുതിയ `customFields` പട്ടിക + `CatalogProductRecord.customFieldMeta` സംഖ്യാമൂല്യവും യൂണിറ്റും വേർതിരിച്ച്, സ്ഥിരമായ `optionIds`, `booleanValue: false` സംരക്ഷണം).
+  - `customFieldRules.ts` (8 ഫീൽഡ് ടൈപ്പുകൾ: `text`, `textarea`, `number`, `decimal`, `dropdown`, `multiselect`, `boolean`, `measurement`; 18 സ്റ്റാൻഡേർഡ് യൂണിറ്റുകൾ + കസ്റ്റം യൂണിറ്റ്; Phase 07.4 സ്റ്റാറ്റിക് ഫീൽഡുകളുടെ സുരക്ഷിത മൈഗ്രേഷൻ + `Mixer Grinder Motor/Coupler`, `Washing Machine Belt`, `Refrigerator Compressor`, `Fan Capacitor` റിയലിസ്റ്റിക് സാമ്പിൾ കോൺഫിഗറേഷനുകൾ; സ്റ്റാൻഡേർഡ് ഫീൽഡ് ഡ്യൂപ്ലിക്കേറ്റ് & സ്കോപ്പ് ഡ്യൂപ്ലിക്കേറ്റ് തടയൽ; സേവ് ചെയ്ത മൂല്യമുള്ളപ്പോൾ പൊരുത്തപ്പെടാത്ത തരം/പ്രാഥമിക യൂണിറ്റ് ലോക്ക്).
+  - `customFieldRepository.ts` & `CustomFieldCatalogContext.tsx` (ഒരിക്കൽ മാത്രം ഓർഫൻ-രഹിത സീഡിങ്, CRUD, ഡ്യൂപ്ലിക്കേഷൻ, ഓർഡർ സംഭരണം, ആർക്കൈവ്/റീസ്റ്റോർ, `BroadcastChannel` ക്രോസ്-ടാബ് സിങ്ക്).
+- **UI ഘടകങ്ങൾ & സംയോജനം:**
+  - `CategoryDetailsPage.tsx` (`Subcategories` | `Custom Fields` ടാബുകൾ, `SubcategoryActionMenu`-ൽ `Manage Custom Fields`, വേറെ സൈഡ്ബാർ മെനു ഇല്ല).
+  - `CustomFieldsTab.tsx`, `CustomFieldFormModal.tsx` (തത്സമയ `DynamicAttributeField` പ്രിവ്യൂ, ഡീഫോൾട്ടായി കൊളാപ്സ് ചെയ്ത `Advanced Options`), `CustomFieldOptionsEditor.tsx` (ചേർക്കൽ/റീനെയിം/ഓർഡർ/ആർക്കൈവ്/റീസ്റ്റോർ), `CustomFieldActionMenu.tsx` (റീനെൻഡറിങ്ങിൽ പോപ്പോവർ അബദ്ധത്തിൽ അടയാതിരിക്കാൻ rAF സ്ക്രോൾ ലിസണർ), `ArchiveCustomFieldDialog.tsx`.
+  - `AddProductPage.tsx`, `DynamicAttributeField.tsx`, `useProductAttributes.ts`, `CategoryAttributeConfig.ts` — തത്സമയ കാറ്റഗറി/ഇൻഹെറിറ്റഡ് + സബ്കാറ്റഗറി ഫീൽഡ് റെൻഡറിങ്, `textarea`, ന്യൂമറിക് യൂണിറ്റ് സഫിക്സ്, തിരയാവുന്ന മൾട്ടിസെലക്ട്, ആർക്കൈവ് ചെയ്ത തിരഞ്ഞെടുത്ത ഓപ്ഷനുകളുടെ സംരക്ഷണം.
+  - `productSearch.ts` (18 യൂണിറ്റുകൾക്ക് കൃത്യമായ ടോക്കൺ സമീകരണം; Unicode `µF`/`Ω` ബൗണ്ടറി ഫിക്സ്), `productFilterEngine.ts` + `DynamicAttributeFilter.tsx` + `InventoryFilterSheet.tsx` + `InventoryPage.tsx` (`filterable: false` ഒഴിവാക്കൽ, ന്യൂമറിക് Min/Max റേഞ്ച് ഫിൽറ്റർ), `ProductQuickPreview.tsx` (`showInPreview`), `ProductDetailPlaceholderPage.tsx`.
+- **പരിശോധനകൾ & ബിൽഡ്:**
+  - `npm test`: **`154/154`** വിജയിച്ചു (`35` സ്യൂട്ടുകൾ, `tests/custom-fields.test.ts`-ലെ 6 പുതിയ ടെസ്റ്റുകൾ ഉൾപ്പെടെ).
+  - `npm run build`: വിജയിച്ചു (`tsc --noEmit && vite build`, `977ms`; `dist/assets/main-C3hkJa0a.js`: `681.62 kB` raw / `165.69 kB` gzip).
+  - Playwright (`/usr/bin/google-chrome`): `custom-fields.spec.ts` (**`4/4`**), `phase075-save-stock.spec.ts` (**`5/5`**, `v1 → v5` native `50`), `categories.spec.ts` (**`3/3`**), `subcategories.spec.ts` (**`4/4`**), `add-product.spec.ts` (**`4/4`**), `product-pricing-specs.spec.ts` (**`5/5`**), `inventory.spec.ts` (**`2/2`**), `product-filters.spec.ts` (**`2/2`**), `sidebar.spec.ts` (**`1/1`**).
+
+## Phase 08.2 · സബ്കാറ്റഗറി മാനേജ്മെന്റ് (Subcategory Management)
+
+- **Dexie v4 നോൺ-ഡിസ്ട്രക്റ്റീവ് മൈഗ്രേഷൻ & റെപ്പോസിറ്ററി (`src/data/`):**
+  - `apartsDb.ts` (`v1`–`v3` പട്ടികകൾ സംരക്ഷിച്ച് `version(4)` / native `40` — പുതിയ `subcategories` പട്ടിക: `id, parentId, &[parentId+nameKey], archived, createdAt`).
+  - `subcategoryRepository.ts` (`seedSubcategoriesIfNeeded` — 39 റിയലിസ്റ്റിക് സ്പെയർ-പാർട്സ് സബ്കാറ്റഗറികൾ, `others` ശൂന്യം, `Mixer Grinder` & `Washing Machine` രണ്ടിനും `Motor`, നിലവിലുള്ള ഉൽപ്പന്നങ്ങളിലെ സബ്കാറ്റഗറി സംരക്ഷണവും ഓർഫൻ തടയലും; `createSubcategoryAtomic`, `updateSubcategoryAtomic` — ലിങ്ക് ചെയ്ത ഉൽപ്പന്നങ്ങളുള്ളപ്പോൾ പേരന്റ് മാറ്റം തടയുന്നു, `setSubcategoryArchivedAtomic` — വ്യക്തിഗത ആർക്കൈവ് നില മാത്രം മാറ്റുന്നു).
+  - `CategoryCatalogContext.tsx`, `ProductCatalogContext.tsx`, `productRepository.ts` — തത്സമയ `subcategoriesByParentId`, `subcategoryNameById`, പേരന്റ് ആർക്കൈവ് ഇൻഹെറിറ്റൻസ് (പേരന്റ് ആർക്കൈവ് ചെയ്താൽ പുതിയ ഉൽപ്പന്ന തിരഞ്ഞെടുപ്പിൽ നിന്ന് മറയ്ക്കുന്നു; റീസ്റ്റോർ ചെയ്യുമ്പോൾ വ്യക്തിഗത സബ്കാറ്റഗറി ആർക്കൈവ് നിലകൾ സംരക്ഷിക്കുന്നു).
+- **UI ഘടകങ്ങൾ & സംയോജനം:**
+  - `CategoryDetailsPage.tsx` (`/categories/:categoryId` — `Categories` സൈഡ്ബാർ ഹൈലൈറ്റ് നിലനിർത്തി വേറെ `Subcategories` മെനു ഐറ്റം ചേർക്കാതെ), `SubcategoryFormModal.tsx`, `SubcategoryActionMenu.tsx`, `ArchiveSubcategoryDialog.tsx`, `subcategoryRules.ts`.
+  - `CategoriesPage.tsx` — തത്സമയ സബ്കാറ്റഗറി എണ്ണം, കാർഡ്/വരി ടാപ്പ് & `Manage Subcategories` ആക്ഷൻ.
+  - `AddProductPage.tsx`, `ProductForm.tsx`, `SubcategorySelector.tsx`, `SearchableSelectionSheet.tsx` — ഇൻലൈൻ `+ Add Subcategory` ആക്ഷൻ (ഫോം വിവരങ്ങളും ഫോട്ടോകളും നഷ്ടപ്പെടാതെ ഓട്ടോ-സെലക്ട്).
+  - `InventoryPage.tsx`, `ProductListCard.tsx`, `ProductQuickPreview.tsx` — `?category=<id>&subcategory=<id>` ഫിൽറ്ററിങ്, ആർക്കൈവ് ചെയ്ത സബ്കാറ്റഗറി ബാനർ, `Category › Subcategory` പ്രദർശനം.
+- **പരിശോധനകൾ & ബിൽഡ്:**
+  - `npm test`: **`148/148`** വിജയിച്ചു (`34` സ്യൂട്ടുകൾ, `tests/subcategories.test.ts`-ലെ 6 പുതിയ ടെസ്റ്റുകൾ ഉൾപ്പെടെ).
+  - `npm run build`: വിജയിച്ചു (`dist/assets/main-DopNu0-e.js`: `598.08 kB` raw / `146.63 kB` gzip).
+  - Playwright (`/usr/bin/google-chrome`): `subcategories.spec.ts` (**`4/4`**), `categories.spec.ts` (**`3/3`**), `add-product.spec.ts` (**`4/4`**), `inventory.spec.ts` (**`2/2`**), `product-filters.spec.ts` (**`2/2`**), `sidebar.spec.ts` (**`1/1`**), `phase075-save-stock.spec.ts` (**`5/5`**, `v1 → v4` `native 40` റേസ് പരിഹരിച്ചു).
+
+## Phase 08.1 · കാറ്റഗറി മാനേജ്മെന്റ് (Category Management)
+
+- **Dexie v3 നോൺ-ഡിസ്ട്രക്റ്റീവ് മൈഗ്രേഷൻ & റെപ്പോസിറ്ററി (`src/data/`):**
+  - `apartsDb.ts` (`aparts-prototype` v1 `demo` & v2 ഉൽപ്പന്ന/ഫോട്ടോ/വില/സ്റ്റോക്ക് പട്ടികകൾ സംരക്ഷിച്ച് `version(3)` / native `30` — പുതിയ `categories` പട്ടിക: `id, &nameKey, archived, createdAt`).
+  - `categoryRepository.ts` (`seedCategoriesIfNeeded` ഒരിക്കൽ മാത്രം സുരക്ഷിത സീഡിങ്ങും പഴയ `catalogProducts`-ലെ കാറ്റഗറി സംരക്ഷണവും, `createCategoryAtomic`, `updateCategoryAtomic` — സ്ഥിരമായ `id` നിലനിർത്തി ബന്ധിപ്പിച്ച ഉൽപ്പന്നങ്ങളുടെ `categoryName` അറ്റോമിക്കായി പുതുക്കുന്നു, `setCategoryArchivedAtomic` — ഒരിക്കലും സ്ഥിരമായി ഡിലീറ്റ് ചെയ്യുന്നില്ല).
+  - `CategoryCatalogContext.tsx` (`BroadcastChannel` ക്രോസ്-ടാബ് അപ്‌ഡേറ്റ്, തത്സമയ `categoryNameById`, `inventoryCategoryNames`, `categoryCatalog`).
+  - `ProductCatalogContext.tsx` & `productRepository.ts` — `categoryId` വഴി തത്സമയ കാറ്റഗറി പേര് പ്രൊജക്ട് ചെയ്യുന്നു (കസ്റ്റം/റീനെയിം ചെയ്ത കാറ്റഗറികൾ `"Others"` ആക്കി മാറ്റില്ല; `categoryNameByIdRef` വഴി അനാവശ്യ Dexie റീ-ഓപ്പണിങ് ഒഴിവാക്കി).
+- **UI ഘടകങ്ങൾ (`src/categories/`):**
+  - `CategoriesPage.tsx` (മൊബൈൽ കോംപാക്റ്റ് കാർഡുകൾ, ടാബ്‌ലെറ്റ്/ഡെസ്‌ക്ടോപ്പ് `table-fixed` പട്ടിക, സെർച്ച്, `All`/`Active`/`Archived` ഫിൽറ്ററുകൾ, `A–Z`/`Z–A` സോർട്ടിങ്, ലോഡിങ്/എംപ്റ്റി/നോ-റിസൾട്ട്സ്/എറർ അവസ്ഥകൾ).
+  - `CategoryFormModal.tsx` (മൊബൈൽ ബോട്ടം ഷീറ്റ് / ഡെസ്‌ക്ടോപ്പ് മോഡൽ, Lucide ഐക്കൺ പിക്കർ, നോർമലൈസ്ഡ് കേസ്-ഇൻസെൻസിറ്റീവ് ഡ്യൂപ്ലിക്കേറ്റ് തടയൽ, `Save Category` & `Save & Add Another`, അൺസേവ്ഡ് മാറ്റങ്ങളുടെ സ്ഥിരീകരണം).
+  - `CategoryActionMenu.tsx` (`Edit`, `View Products`, `Archive` / `Restore`), `ArchiveCategoryDialog.tsx` (ബന്ധിപ്പിച്ച ഉൽപ്പന്ന/സബ്കാറ്റഗറി എണ്ണം), `CategoryIcon.tsx`, `categoryIcons.ts`, `categoryRules.ts`, `CategoryStatusBadge.tsx`, `CategoryToast.tsx`.
+- **റൂട്ടിങ്ങും സംയോജനവും:**
+  - `/categories` പ്ലേസ്ഹോൾഡർ മാറ്റി `CategoriesPage` ഘടിപ്പിച്ചു (`src/app/App.tsx`).
+  - `InventoryPage.tsx` & `inventoryData.ts` — ഡൈനാമിക് കാറ്റഗറി ചിപ്പുകൾ, `?category=<id>` URL ഫിൽറ്റർ (`View Products`), ആർക്കൈവ് ചെയ്ത കാറ്റഗറി ബാനർ.
+  - `AddProductPage.tsx` — `useCategoryCatalog()` വഴി തത്സമയ കാറ്റഗറികൾ (ആർക്കൈവ് ചെയ്തവ പുതിയ തിരഞ്ഞെടുപ്പിൽ നിന്ന് ഒഴിവാക്കുന്നു).
+- **പരിശോധനകൾ & ബിൽഡ്:**
+  - `npm test`: **`142/142`** വിജയിച്ചു (`33` സ്യൂട്ടുകൾ, `tests/categories.test.ts`-ലെ 8 പുതിയ സ്യൂട്ടുകൾ ഉൾപ്പെടെ).
+  - `npm run build`: വിജയിച്ചു (`dist/assets/main-BmIXRCuB.js`: `543.86 kB` raw / `138.46 kB` gzip).
+  - Playwright (`/usr/bin/google-chrome`): `categories.spec.ts` (**`3/3`**), `phase075-save-stock.spec.ts` (**`5/5`**), `add-product.spec.ts`, `inventory.spec.ts`, `more.spec.ts`, `sidebar.spec.ts`, `product-filters.spec.ts`, `routing.spec.ts` (ഒറ്റയ്ക്കുള്ള റണ്ണിൽ **`3/3`**; സമാന്തര റണ്ണിൽ 1 സ്ക്രോൾ-റീസ്റ്റോർ ടൈമിങ് ഫ്ലേക്ക് നിരീക്ഷിച്ചു).
+
 ## Vercel റൂട്ടിങ്
 
 - `/inventory/new` പോലുള്ള ലിങ്കുകൾ നേരിട്ട് തുറക്കുമ്പോഴും റിഫ്രഷ് ചെയ്യുമ്പോഴും Vercel `index.html` നൽകാൻ `vercel.json` ചേർത്തു. രണ്ട് സാഹചര്യങ്ങളിലും Add Product ഫോം തുറക്കുന്നുണ്ടെന്ന് പരിശോധിക്കാൻ ബ്രൗസർ ടെസ്റ്റ് ചേർത്തു.

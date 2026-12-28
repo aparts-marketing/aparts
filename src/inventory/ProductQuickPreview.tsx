@@ -1,4 +1,7 @@
 import { Eye, ZoomIn } from "lucide-react";
+import { useMemo } from "react";
+import { resolveProductFieldDisplayValues } from "../categories/customFieldRules";
+import { useCustomFieldCatalog } from "../data/CustomFieldCatalogContext";
 import { Button } from "../design-system/components";
 import { ProductThumbnail, StockStatusBadge } from "../home";
 import { BottomSheet } from "../layout/Overlay";
@@ -25,6 +28,7 @@ export interface ProductQuickPreviewProps {
  *
  * - Larger tappable photograph opens the existing full-screen ProductImageViewer
  * - Displays name, SKU, category, stock status, and permitted selling prices
+ * - Displays custom specifications configured with "Show in Product Preview"
  * - Never exposes purchase cost or profit; never modifies billing drafts
  */
 export function ProductQuickPreview({
@@ -35,6 +39,17 @@ export function ProductQuickPreview({
   onClose,
   showViewDetailsButton = true,
 }: ProductQuickPreviewProps) {
+  const { customFields } = useCustomFieldCatalog();
+  const previewSpecs = useMemo(
+    () =>
+      product
+        ? resolveProductFieldDisplayValues(product, customFields, {
+            previewOnly: true,
+          })
+        : [],
+    [customFields, product],
+  );
+
   if (!open || !product) return null;
   const stock = formatProductStockStatus(product);
 
@@ -77,7 +92,11 @@ export function ProductQuickPreview({
                 {product.sku}
               </span>
               <span aria-hidden="true">·</span>
-              <span>{product.category}</span>
+              <span>
+                {product.subcategory
+                  ? `${product.category} › ${product.subcategory}`
+                  : product.category}
+              </span>
             </div>
             <div className="mt-1">
               <StockStatusBadge
@@ -98,6 +117,25 @@ export function ProductQuickPreview({
           layout="columns"
           className="rounded-lg border border-edge-subtle bg-surface px-3.5 py-3"
         />
+
+        {/* Configured Preview Specifications (only fields with Show in Product Preview enabled) */}
+        {previewSpecs.length > 0 && (
+          <dl
+            data-testid="quick-preview-specs"
+            className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-edge-subtle bg-surface-subtle/60 px-3.5 py-3"
+          >
+            {previewSpecs.map((spec) => (
+              <div key={spec.fieldId} className="min-w-0">
+                <dt className="truncate text-[11px] font-medium text-fg-muted">
+                  {spec.label}
+                </dt>
+                <dd className="break-words text-[13px] font-semibold leading-[18px] text-fg-primary">
+                  {spec.displayValue}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
         {/* Read-only actions (never modifies billing drafts) */}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

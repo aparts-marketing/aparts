@@ -40,6 +40,11 @@ export interface CatalogProductRecord {
   material?: string;
   compatibleModels?: CompatibleModelEntry[];
   customAttributes?: Record<string, string | string[]>;
+  /**
+   * Structured custom specification values preserving numeric values separately
+   * from units, stable dropdown option IDs, and explicit false booleans.
+   */
+  customFieldMeta?: Record<string, ProductCustomFieldMeta>;
   /** Stock tracking config; initial qty/level is strictly null ("Stock not set"). */
   stock: TrackedStock;
   archived: boolean;
@@ -114,6 +119,128 @@ export interface ProductSubmissionRecord {
   createdAt: string;
 }
 
+export interface CategoryRecord {
+  /** Stable internal ID (never regenerated on rename; matches existing sample IDs). */
+  id: string;
+  /** Trimmed display name as entered by owner/admin. */
+  name: string;
+  /** Normalized NFKC case-insensitive uniqueness key (unique across active & archived). */
+  nameKey: string;
+  /** Optional Lucide icon key (e.g. "flame", "cooking-pot", "tag"). */
+  iconKey?: string | null;
+  /** Optional short description. */
+  description?: string | null;
+  archived: boolean;
+  /** True for initial seeded sample categories (remains fully editable and archivable). */
+  isDefault?: boolean;
+  /** Optimistic record version for safe future sync & edits. */
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SubcategoryRecord {
+  /** Stable internal ID (never regenerated on rename; matches e.g. "pressure-cooker--gasket"). */
+  id: string;
+  /** Parent category ID (references CategoryRecord.id). */
+  parentId: string;
+  /** Trimmed display name as entered by owner/admin. */
+  name: string;
+  /** Normalized NFKC case-insensitive uniqueness key scoped to parentId. */
+  nameKey: string;
+  /** Optional Lucide icon key. */
+  iconKey?: string | null;
+  /** Optional short description. */
+  description?: string | null;
+  /** Individual archive status (preserved independently when parent is archived/restored). */
+  archived: boolean;
+  /** True for initial seeded sample subcategories (remains fully editable and archivable). */
+  isDefault?: boolean;
+  /** Optimistic record version for safe future sync & edits. */
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CustomFieldType =
+  | "text"
+  | "textarea"
+  | "number"
+  | "decimal"
+  | "dropdown"
+  | "multiselect"
+  | "boolean"
+  | "measurement";
+
+export interface CustomFieldOption {
+  /** Stable option identifier (never regenerated on rename). */
+  id: string;
+  /** Display label shown in forms, filters, and previews. */
+  label: string;
+  /** Normalized NFKC case-insensitive uniqueness key within a field. */
+  labelKey: string;
+  displayOrder: number;
+  archived: boolean;
+}
+
+export interface ProductCustomFieldMeta {
+  /** Stable CustomFieldRecord.id when created/updated via dynamic field config. */
+  fieldId?: string;
+  /** Stable key matching customAttributes[attributeKey]. */
+  attributeKey: string;
+  /** Raw text or numeric value string (stored separately from unit). */
+  value?: string;
+  /** Exact unit recorded when saved (never silently converted on config edit). */
+  unit?: string | null;
+  /** Stable selected option IDs for dropdown / multiselect fields. */
+  optionIds?: string[];
+  /** Explicit boolean value preserving `false` ("No") as populated. */
+  booleanValue?: boolean;
+  /** Parsed finite numeric value for exact/range inventory filtering. */
+  numericValue?: number | null;
+}
+
+export interface CustomFieldRecord {
+  /** Stable internal field ID (never regenerated on rename). */
+  id: string;
+  /** Stable attribute key linking product.customAttributes & core fields. */
+  attributeKey: string;
+  /** Parent category ID (references CategoryRecord.id). */
+  categoryId: string;
+  /** Optional subcategory ID (null = category-level, inherited by all subcategories). */
+  subcategoryId: string | null;
+  /** Display field name as configured by the owner. */
+  name: string;
+  /** Normalized NFKC case-insensitive uniqueness key within scope. */
+  nameKey: string;
+  type: CustomFieldType;
+  /** Optional primary unit (e.g. "mm", "V", "W", "µF"). */
+  unit?: string | null;
+  /** Optional selectable unit list for measurement fields (e.g. ["L", "ml", "kg", "g"]). */
+  units?: string[];
+  /** Optional dropdown / multiselect options with stable IDs. */
+  options?: CustomFieldOption[];
+  allowCustomOption?: boolean;
+  allowFractions?: boolean;
+  placeholder?: string | null;
+  helperText?: string | null;
+  /** Show in Product Preview & compact spec summaries. */
+  showInPreview: boolean;
+  /** Index values for Inventory & Global Search. */
+  searchable: boolean;
+  /** Expose field in Advanced Inventory Filters. */
+  filterable: boolean;
+  displayOrder: number;
+  archived: boolean;
+  /** True for initial seeded / migrated default configs (still editable & archivable). */
+  isDefault?: boolean;
+  /** True for top-level CatalogProductRecord fields (capacity, size, material). */
+  isCoreField?: boolean;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface LegacyDemoRow {
   id: string;
   revision: number;
@@ -128,6 +255,9 @@ export class ApartsDatabase extends Dexie {
   priceHistory!: Table<InitialPriceHistoryRecord, string>;
   stockMovements!: Table<StockMovementRecord, string>;
   productSubmissions!: Table<ProductSubmissionRecord, string>;
+  categories!: Table<CategoryRecord, string>;
+  subcategories!: Table<SubcategoryRecord, string>;
+  customFields!: Table<CustomFieldRecord, string>;
 
   constructor(name: string = APARTS_DB_NAME) {
     super(name);
@@ -146,6 +276,46 @@ export class ApartsDatabase extends Dexie {
       priceHistory: "id, productId, [productId+timestamp]",
       stockMovements: "id, productId, &operationId, [productId+timestamp]",
       productSubmissions: "submissionId, productId, createdAt",
+    });
+
+    // Version 3 adds persistent categories non-destructively (native IndexedDB version = 30).
+    this.version(3).stores({
+      demo: "id",
+      catalogProducts: "id, &sku, &nameKey, categoryId, archived, createdAt",
+      productPhotos: "id, productId, [productId+displayOrder]",
+      productCosts: "productId",
+      priceHistory: "id, productId, [productId+timestamp]",
+      stockMovements: "id, productId, &operationId, [productId+timestamp]",
+      productSubmissions: "submissionId, productId, createdAt",
+      categories: "id, &nameKey, archived, createdAt",
+    });
+
+    // Version 4 adds persistent subcategories non-destructively (native IndexedDB version = 40).
+    this.version(4).stores({
+      demo: "id",
+      catalogProducts: "id, &sku, &nameKey, categoryId, archived, createdAt",
+      productPhotos: "id, productId, [productId+displayOrder]",
+      productCosts: "productId",
+      priceHistory: "id, productId, [productId+timestamp]",
+      stockMovements: "id, productId, &operationId, [productId+timestamp]",
+      productSubmissions: "submissionId, productId, createdAt",
+      categories: "id, &nameKey, archived, createdAt",
+      subcategories: "id, parentId, &[parentId+nameKey], archived, createdAt",
+    });
+
+    // Version 5 adds persistent custom field definitions non-destructively (native IndexedDB version = 50).
+    this.version(5).stores({
+      demo: "id",
+      catalogProducts: "id, &sku, &nameKey, categoryId, archived, createdAt",
+      productPhotos: "id, productId, [productId+displayOrder]",
+      productCosts: "productId",
+      priceHistory: "id, productId, [productId+timestamp]",
+      stockMovements: "id, productId, &operationId, [productId+timestamp]",
+      productSubmissions: "submissionId, productId, createdAt",
+      categories: "id, &nameKey, archived, createdAt",
+      subcategories: "id, parentId, &[parentId+nameKey], archived, createdAt",
+      customFields:
+        "id, categoryId, subcategoryId, archived, displayOrder, createdAt",
     });
   }
 }

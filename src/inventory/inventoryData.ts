@@ -28,13 +28,32 @@ export type InventoryCategory = (typeof INVENTORY_CATEGORIES)[number];
 export interface InventoryProduct extends StockAlertProduct, SearchableProduct {
   /** Stable internal UUID for persisted IndexedDB products. */
   id?: string;
-  category: Exclude<InventoryCategory, "All">;
+  /** Stable category ID linking products across renames and archives. */
+  categoryId?: string | null;
+  /** Stable subcategory ID linking products across renames and archives. */
+  subcategoryId?: string | null;
+  category: string;
   /** Retail selling price in integer paise; null when not set. Never default to 0. */
   retailPricePaise: number | null;
   /** Wholesale selling price in integer paise; null when not set. Never default to 0. */
   wholesalePricePaise: number | null;
   /** Optional future data-driven custom technical attributes (never mandatory). */
   customAttributes?: Readonly<Record<string, string | readonly string[]>>;
+  /** Structured metadata preserving separate measurement value/unit, optionIds, and boolean false. */
+  customFieldMeta?: Readonly<
+    Record<
+      string,
+      {
+        fieldId?: string;
+        attributeKey: string;
+        value?: string;
+        unit?: string | null;
+        optionIds?: string[];
+        booleanValue?: boolean;
+        numericValue?: number | null;
+      }
+    >
+  >;
   /** Optional persisted gallery photos (main + additional ordered Blob URLs). */
   galleryPhotos?: readonly {
     id: string;
@@ -238,16 +257,17 @@ export function filterInventoryProducts(
  */
 export function getCategoryCounts(
   products: readonly InventoryProduct[],
-  options: { stockAlertsOnly?: boolean } = {},
-): Record<InventoryCategory, number> {
-  const counts: Record<InventoryCategory, number> = {
-    All: 0,
-    "Pressure Cooker": 0,
-    "Gas Stove": 0,
-    "Washing Machine": 0,
-    Refrigerator: 0,
-    Others: 0,
-  };
+  options: {
+    stockAlertsOnly?: boolean;
+    knownCategories?: readonly string[];
+  } = {},
+): Record<string, number> {
+  const counts: Record<string, number> = { All: 0 };
+  const initialCategories = options.knownCategories ?? INVENTORY_CATEGORIES;
+  for (let i = 0; i < initialCategories.length; i++) {
+    const cat = initialCategories[i]!;
+    if (cat !== "All") counts[cat] = 0;
+  }
 
   for (let i = 0; i < products.length; i++) {
     const product = products[i]!;
@@ -256,7 +276,7 @@ export function getCategoryCounts(
       continue;
     }
     counts.All += 1;
-    counts[product.category] += 1;
+    counts[product.category] = (counts[product.category] ?? 0) + 1;
   }
 
   return counts;
@@ -266,7 +286,7 @@ export function getCategoryCounts(
  * Formats the product list toolbar label for the current selection.
  */
 export function getToolbarLabel(
-  category: InventoryCategory,
+  category: string,
   stockAlertsOnly = false,
 ): string {
   if (category === "All") {

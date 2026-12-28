@@ -37,6 +37,18 @@ export const STOCK_STATUS_FILTER_LABELS: Readonly<
   review_required: "Review Required",
 };
 
+export interface CustomFilterFieldConfig {
+  label: string;
+  filterable: boolean;
+  isNumeric?: boolean;
+  unit?: string | null;
+}
+
+export interface NumericRangeFilter {
+  min?: string;
+  max?: string;
+}
+
 export interface FilterableProduct extends StockAlertProduct {
   category: string;
   subcategory?: string;
@@ -48,6 +60,19 @@ export interface FilterableProduct extends StockAlertProduct {
   material?: string;
   /** Optional future data-driven custom technical attributes (key -> value(s)). */
   customAttributes?: Readonly<Record<string, string | readonly string[]>>;
+  /** Structured metadata preserving numeric value separately from unit, optionIds, and boolean false. */
+  customFieldMeta?: Readonly<
+    Record<
+      string,
+      {
+        attributeKey: string;
+        value?: string;
+        unit?: string | null;
+        numericValue?: number | null;
+        booleanValue?: boolean;
+      }
+    >
+  >;
 }
 
 export interface InventoryFilterState {
@@ -59,6 +84,7 @@ export interface InventoryFilterState {
   sizes: string[];
   materials: string[];
   customAttributes: Record<string, string[]>;
+  customNumericRanges?: Record<string, NumericRangeFilter>;
   stockStatuses: StockStatusFilterValue[];
   trackingType: StockTrackingFilterValue;
   manualLevels: ManualStockLevel[];
@@ -76,6 +102,8 @@ export interface DynamicAttributeOptionGroup {
   key: string;
   label: string;
   options: FilterOptionItem[];
+  isNumeric?: boolean;
+  unit?: string | null;
 }
 
 export interface ExtractedFilterOptions {
@@ -103,6 +131,7 @@ export type ActiveFilterChipGroup =
   | "size"
   | "material"
   | "customAttribute"
+  | "customNumericRange"
   | "stockStatus"
   | "trackingType"
   | "manualLevel"
@@ -130,6 +159,7 @@ export function createEmptyFilterState(
     sizes: [],
     materials: [],
     customAttributes: {},
+    customNumericRanges: {},
     stockStatuses: [],
     trackingType: "all",
     manualLevels: [],
@@ -145,6 +175,17 @@ export function cloneFilterState(
   for (const [k, v] of Object.entries(state.customAttributes)) {
     if (v.length > 0) customCopy[k] = [...v];
   }
+  const rangeCopy: Record<string, NumericRangeFilter> = {};
+  if (state.customNumericRanges) {
+    for (const [k, r] of Object.entries(state.customNumericRanges)) {
+      if (r.min?.trim() || r.max?.trim()) {
+        rangeCopy[k] = {
+          ...(r.min?.trim() ? { min: r.min.trim() } : {}),
+          ...(r.max?.trim() ? { max: r.max.trim() } : {}),
+        };
+      }
+    }
+  }
   return {
     categories: [...state.categories],
     subcategories: [...state.subcategories],
@@ -154,6 +195,7 @@ export function cloneFilterState(
     sizes: [...state.sizes],
     materials: [...state.materials],
     customAttributes: customCopy,
+    customNumericRanges: rangeCopy,
     stockStatuses: [...state.stockStatuses],
     trackingType: state.trackingType,
     manualLevels: [...state.manualLevels],
@@ -342,7 +384,20 @@ interface IndexedFilterProduct<T extends FilterableProduct> {
     string,
     { label: string; values: ReadonlyMap<string, string> }
   >;
+  customNumericValues: ReadonlyMap<string, number>;
   stockFlags: ProductStockFlags;
+}
+
+function parseLeadingNumeric(raw: string): number | null {
+  const match = /^\s*(\d+(?:\.\d+)?)(?:\s*(?:\/)\s*(\d+))?/.exec(raw);
+  if (!match) return null;
+  const num = Number(match[1]);
+  if (!Number.isFinite(num)) return null;
+  if (match[2]) {
+    const den = Number(match[2]);
+    if (Number.isFinite(den) && den > 0) return num / den;
+  }
+  return num;
 }
 
 function indexFilterProduct<T extends FilterableProduct>(
@@ -373,6 +428,24 @@ function indexFilterProduct<T extends FilterableProduct>(
     string,
     { label: string; values: Map<string, string> }
   >();
+  const customNumericValues = new Map<string, number>();
+
+  if (product.customFieldMeta) {
+    for (const meta of Object.values(product.customFieldMeta)) {
+      const key = normalizeFilterValue(meta.attributeKey);
+      if (!key) continue;
+      if (
+        typeof meta.numericValue === "number" &&
+        Number.isFinite(meta.numericValue)
+      ) {
+        customNumericValues.set(key, meta.numericValue);
+      } else if (typeof meta.value === "string") {
+        const parsed = parseLeadingNumeric(meta.value);
+        if (parsed !== null) customNumericValues.set(key, parsed);
+      }
+    }
+  }
+
   if (product.customAttributes) {
     for (const [rawKey, rawVal] of Object.entries(product.customAttributes)) {
       const key = normalizeFilterValue(rawKey);
@@ -391,6 +464,10 @@ function indexFilterProduct<T extends FilterableProduct>(
         const valKey = normalizeFilterValue(item);
         if (valKey && !group.values.has(valKey)) {
           group.values.set(valKey, item);
+        }
+        if (!customNumericValues.has(key)) {
+          const parsed = parseLeadingNumeric(item);
+          if (parsed !== null) customNumericValues.set(key, parsed);
         }
       }
     }
@@ -417,6 +494,7 @@ function indexFilterProduct<T extends FilterableProduct>(
     materialKey: materialRaw ? normalizeFilterValue(materialRaw) : null,
     materialLabel: materialRaw || null,
     customAttrs,
+    customNumericValues,
     stockFlags: getProductStockFlags(product),
   };
 }
@@ -465,6 +543,7 @@ export class ProductFilterEngine<T extends FilterableProduct> {
   extractOptions(
     knownCategories: readonly string[] = [],
     selectedCategories: readonly string[] = [],
+    customFieldConfigs?: ReadonlyMap<string, CustomFilterFieldConfig>,
   ): ExtractedFilterOptions {
     const catCounts = new Map<string, { label: string; count: number }>();
     for (const c of knownCategories) {
@@ -481,7 +560,12 @@ export class ProductFilterEngine<T extends FilterableProduct> {
     const materialCounts = new Map<string, { label: string; count: number }>();
     const customGroups = new Map<
       string,
-      { label: string; counts: Map<string, { label: string; count: number }> }
+      {
+        label: string;
+        isNumeric?: boolean;
+        unit?: string | null;
+        counts: Map<string, { label: string; count: number }>;
+      }
     >();
 
     const stockStatuses: Record<StockStatusFilterValue, number> = {
@@ -557,9 +641,16 @@ export class ProductFilterEngine<T extends FilterableProduct> {
       // Only include custom attributes relevant to selected categories when narrowed.
       if (!selectedCatSet || selectedCatSet.has(e.category)) {
         for (const [attrKey, group] of e.customAttrs.entries()) {
+          const cfg = customFieldConfigs?.get(attrKey);
+          if (cfg && !cfg.filterable) continue;
           let target = customGroups.get(attrKey);
           if (!target) {
-            target = { label: group.label, counts: new Map() };
+            target = {
+              label: cfg?.label ?? group.label,
+              isNumeric: cfg?.isNumeric,
+              unit: cfg?.unit,
+              counts: new Map(),
+            };
             customGroups.set(attrKey, target);
           }
           for (const [valKey, valLabel] of group.values.entries()) {
@@ -582,7 +673,13 @@ export class ProductFilterEngine<T extends FilterableProduct> {
     for (const [key, group] of customGroups.entries()) {
       const options = finalizeOptions(group.counts);
       if (options.length > 0) {
-        customAttributes.push({ key, label: group.label, options });
+        customAttributes.push({
+          key,
+          label: group.label,
+          options,
+          isNumeric: group.isNumeric,
+          unit: group.unit,
+        });
       }
     }
     customAttributes.sort((a, b) => collator.compare(a.label, b.label));
@@ -650,6 +747,27 @@ export class ProductFilterEngine<T extends FilterableProduct> {
       ]);
     }
 
+    const numericRanges: Array<[string, number | null, number | null]> = [];
+    if (state.customNumericRanges) {
+      for (const [rawKey, range] of Object.entries(state.customNumericRanges)) {
+        const minStr = range.min?.trim() ?? "";
+        const maxStr = range.max?.trim() ?? "";
+        const minVal = minStr ? Number(minStr) : null;
+        const maxVal = maxStr ? Number(maxStr) : null;
+        const validMin =
+          minVal !== null && Number.isFinite(minVal) ? minVal : null;
+        const validMax =
+          maxVal !== null && Number.isFinite(maxVal) ? maxVal : null;
+        if (validMin !== null || validMax !== null) {
+          numericRanges.push([
+            normalizeFilterValue(rawKey),
+            validMin,
+            validMax,
+          ]);
+        }
+      }
+    }
+
     const out: T[] = [];
 
     for (let i = 0; i < this.entries.length; i++) {
@@ -705,6 +823,27 @@ export class ProductFilterEngine<T extends FilterableProduct> {
           }
         }
         if (!allCustomOk) continue;
+      }
+
+      if (numericRanges.length > 0) {
+        let rangesOk = true;
+        for (let r = 0; r < numericRanges.length; r++) {
+          const [attrKey, minVal, maxVal] = numericRanges[r]!;
+          const prodNum = e.customNumericValues.get(attrKey);
+          if (prodNum === undefined) {
+            rangesOk = false;
+            break;
+          }
+          if (minVal !== null && prodNum < minVal) {
+            rangesOk = false;
+            break;
+          }
+          if (maxVal !== null && prodNum > maxVal) {
+            rangesOk = false;
+            break;
+          }
+        }
+        if (!rangesOk) continue;
       }
 
       if (state.stockAlertsOnly && !e.stockFlags.isAlert) continue;
@@ -786,6 +925,11 @@ export function countActiveFilterGroups(state: InventoryFilterState): number {
   if (state.materials.length > 0) count += 1;
   for (const vals of Object.values(state.customAttributes)) {
     if (vals.length > 0) count += 1;
+  }
+  if (state.customNumericRanges) {
+    for (const r of Object.values(state.customNumericRanges)) {
+      if (r.min?.trim() || r.max?.trim()) count += 1;
+    }
   }
   if (state.stockStatuses.length > 0 || state.stockAlertsOnly) count += 1;
   if (state.trackingType !== "all") count += 1;
@@ -909,6 +1053,30 @@ export function buildActiveFilterChips(
     }
   }
 
+  if (state.customNumericRanges) {
+    for (const [attrKey, range] of Object.entries(state.customNumericRanges)) {
+      const minStr = range.min?.trim() ?? "";
+      const maxStr = range.max?.trim() ?? "";
+      if (!minStr && !maxStr) continue;
+      const group = options.customAttributes.find((g) => g.key === attrKey);
+      const groupLabel = group?.label ?? attrKey;
+      const unitSuffix = group?.unit ? ` ${group.unit}` : "";
+      const rangeText =
+        minStr && maxStr
+          ? `${minStr}–${maxStr}${unitSuffix}`
+          : minStr
+            ? `≥ ${minStr}${unitSuffix}`
+            : `≤ ${maxStr}${unitSuffix}`;
+      chips.push({
+        id: `customRange:${attrKey}`,
+        group: "customNumericRange",
+        attrKey,
+        value: rangeText,
+        label: `${groupLabel}: ${rangeText}`,
+      });
+    }
+  }
+
   for (const s of state.stockStatuses) {
     chips.push({
       id: `stockStatus:${s}`,
@@ -988,6 +1156,11 @@ export function removeFilterChip(
         } else {
           next.customAttributes[chip.attrKey] = filtered;
         }
+      }
+      break;
+    case "customNumericRange":
+      if (chip.attrKey && next.customNumericRanges) {
+        delete next.customNumericRanges[chip.attrKey];
       }
       break;
     case "stockStatus":

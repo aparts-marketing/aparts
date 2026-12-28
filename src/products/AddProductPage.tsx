@@ -1,9 +1,12 @@
 import { Info, X } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { SubcategoryFormModal } from "../categories/SubcategoryFormModal";
 import {
   ProductRepositoryError,
   projectCatalogProductToInventory,
+  useCategoryCatalog,
+  useCustomFieldCatalog,
   useProductCatalog,
 } from "../data";
 import {
@@ -15,7 +18,7 @@ import {
 import { ProductQuickPreview, type InventoryProduct } from "../inventory";
 import type { UserRole } from "../more/menuConfig";
 import { CategoryChangeConfirmDialog } from "./CategoryChangeConfirmDialog";
-import { defaultCategoryCatalog, type CategoryCatalog } from "./categoryData";
+import type { CategoryCatalog } from "./categoryData";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import type { ProductDuplicateCandidate } from "./DuplicateProductDetector";
 import { DuplicateProductWarning } from "./DuplicateProductWarning";
@@ -36,7 +39,7 @@ import { useProductStockTracking } from "./useProductStockTracking";
 import { useUnsavedChangesGuard } from "./useUnsavedChangesGuard";
 
 export interface AddProductPageProps {
-  /** Dynamic category & subcategory catalog (defaults to active repo catalog). */
+  /** Dynamic category & subcategory catalog (defaults to live IndexedDB categories). */
   categoryCatalog?: CategoryCatalog;
   /** Optional inventory override (defaults to unified live IndexedDB + sample catalog). */
   existingProducts?: readonly InventoryProduct[];
@@ -70,19 +73,27 @@ function scrollToSection(id: string) {
 /**
  * Complete Add Product screen mounted at `/inventory/new` (Phase 07.1–07.5).
  *
- * - Unified local catalog powered by IndexedDB / Dexie (`aparts-prototype` v2).
+ * - Unified local catalog powered by IndexedDB / Dexie (`aparts-prototype` v3).
  * - Atomic save transaction committing product + Blob photos + thumbnails +
  *   separate owner-only purchase cost + initial price history + submission ID.
  * - Separate Opening Stock workflow (never auto-creates opening stock).
  * - Supports Save Product (with success sheet) and Save & Add Another.
  */
 export function AddProductPage({
-  categoryCatalog = defaultCategoryCatalog,
+  categoryCatalog: providedCategoryCatalog,
   existingProducts: providedProducts,
   userRole = "owner",
 }: AddProductPageProps) {
   const navigate = useNavigate();
+  const {
+    categoryCatalog: liveCategoryCatalog,
+    categories: liveCategories,
+    subcategories: liveSubcategories,
+    createSubcategory,
+  } = useCategoryCatalog();
+  const { getAttributeDefinitions } = useCustomFieldCatalog();
   const catalog = useProductCatalog();
+  const categoryCatalog = providedCategoryCatalog ?? liveCategoryCatalog;
   const existingProducts = providedProducts ?? catalog.products;
 
   const form = useProductForm({
@@ -90,6 +101,23 @@ export function AddProductPage({
     categoryCatalog,
     existingProducts,
   });
+
+  const [addSubcategoryOpen, setAddSubcategoryOpen] = useState(false);
+  const [pendingSelectSubId, setPendingSelectSubId] = useState<string | null>(
+    null,
+  );
+
+  // Auto-select newly created inline subcategory once the live catalog updates.
+  useEffect(() => {
+    if (!pendingSelectSubId) return;
+    const exists = form.selectableSubcategories.some(
+      (s) => s.id === pendingSelectSubId,
+    );
+    if (exists) {
+      form.setSubcategoryId(pendingSelectSubId);
+      setPendingSelectSubId(null);
+    }
+  }, [form, pendingSelectSubId]);
 
   const photoManager = useProductPhotos();
   const pricing = useProductPricing({ role: userRole });
@@ -102,10 +130,24 @@ export function AddProductPage({
     return brands;
   }, [existingProducts]);
 
+  const liveFieldDefinitions = useMemo(
+    () =>
+      getAttributeDefinitions(
+        form.values.categoryId,
+        form.values.subcategoryId,
+      ),
+    [
+      form.values.categoryId,
+      form.values.subcategoryId,
+      getAttributeDefinitions,
+    ],
+  );
+
   const attributes = useProductAttributes({
     categoryId: form.values.categoryId,
     subcategoryId: form.values.subcategoryId,
     existingBrands,
+    definitions: liveFieldDefinitions,
   });
 
   const stockTracking = useProductStockTracking();
@@ -173,22 +215,25 @@ export function AddProductPage({
 
   const applyCategoryChange = useCallback(
     (nextCategoryId: string | null) => {
-      attributes.pruneForCategoryChange(nextCategoryId, null);
+      const nextDefs = getAttributeDefinitions(nextCategoryId, null);
+      attributes.pruneForCategoryChange(nextCategoryId, null, nextDefs);
       if (nextCategoryId) {
         form.setCategoryId(nextCategoryId);
       } else {
         form.clearCategory();
       }
     },
-    [attributes, form],
+    [attributes, form, getAttributeDefinitions],
   );
 
   const handleRequestCategoryChange = useCallback(
     (nextCategoryId: string | null) => {
       if (nextCategoryId === form.values.categoryId) return;
+      const nextDefs = getAttributeDefinitions(nextCategoryId, null);
       const affected = attributes.getIncompatibleForCategoryChange(
         nextCategoryId,
         null,
+        nextDefs,
       );
       if (affected.length > 0) {
         setPendingCategoryChange({
@@ -199,7 +244,12 @@ export function AddProductPage({
       }
       applyCategoryChange(nextCategoryId);
     },
-    [applyCategoryChange, attributes, form.values.categoryId],
+    [
+      applyCategoryChange,
+      attributes,
+      form.values.categoryId,
+      getAttributeDefinitions,
+    ],
   );
 
   const nameValidation = useProductNameValidation({
@@ -304,6 +354,7 @@ export function AddProductPage({
           wholesalePricePaise: pricing.paise.wholesalePaise,
           retailPricePaise: pricing.paise.retailPaise,
           specifications: attributes.values,
+          attributeDefinitions: liveFieldDefinitions,
           stock: stockResult.stock,
           actor: userRole === "owner" ? "Owner" : "Admin",
         });
@@ -545,6 +596,11 @@ export function AddProductPage({
         stockTracking={stockTracking}
         nameValidationSlot={combinedSlot}
         onRequestCategoryChange={handleRequestCategoryChange}
+        onAddSubcategory={
+          form.values.categoryId && !form.selectedCategory?.archived
+            ? () => setAddSubcategoryOpen(true)
+            : undefined
+        }
         onSave={() => void handlePerformSave("save")}
         onSaveAndAddAnother={() =>
           void handlePerformSave("save_and_add_another")
@@ -702,6 +758,23 @@ export function AddProductPage({
             applyCategoryChange(pendingCategoryChange.nextCategoryId);
           }
           setPendingCategoryChange(null);
+        }}
+      />
+
+      {/* Inline Add Subcategory modal (preserves all entered form fields & uploaded photos) */}
+      <SubcategoryFormModal
+        open={addSubcategoryOpen && Boolean(form.values.categoryId)}
+        mode="create"
+        categories={liveCategories}
+        existingSubcategories={liveSubcategories}
+        defaultParentId={form.values.categoryId}
+        lockParentCategory
+        hideSaveAndAddAnother
+        onClose={() => setAddSubcategoryOpen(false)}
+        onSave={async (values) => {
+          const created = await createSubcategory(values);
+          setAddSubcategoryOpen(false);
+          setPendingSelectSubId(created.id);
         }}
       />
 

@@ -1,7 +1,4 @@
-import type {
-  InventoryCategory,
-  InventoryProduct,
-} from "../inventory/inventoryData.ts";
+import type { InventoryProduct } from "../inventory/inventoryData.ts";
 import type { ManualStockLevel, TrackedStock } from "../home/stockAlerts.ts";
 import {
   DuplicateProductDetector,
@@ -9,6 +6,7 @@ import {
 } from "../products/DuplicateProductDetector.ts";
 import {
   buildFilterableSpecificationsPayload,
+  type AttributeFieldDefinition,
   type ProductSpecificationsState,
 } from "../products/CategoryAttributeConfig.ts";
 import type { ReadyPhotoPersistenceItem } from "../products/photoTypes.ts";
@@ -66,6 +64,8 @@ export interface SaveNewProductInput {
   wholesalePricePaise: number | null;
   retailPricePaise: number | null;
   specifications: ProductSpecificationsState;
+  /** Active dynamic field definitions used to capture stable optionIds & measurement units. */
+  attributeDefinitions?: readonly AttributeFieldDefinition[];
   /** Must have unset qty/level (null) at creation time. */
   stock: TrackedStock;
   actor?: string;
@@ -176,6 +176,7 @@ export async function saveNewProductAtomic(
   const sanitizedStock = sanitizeCreationStock(input.stock);
   const specPayload = buildFilterableSpecificationsPayload(
     input.specifications,
+    input.attributeDefinitions,
   );
   const actor = input.actor ?? "Owner";
   const nowIso = new Date().toISOString();
@@ -340,6 +341,9 @@ export async function saveNewProductAtomic(
             : {}),
           ...(specPayload.customAttributes
             ? { customAttributes: specPayload.customAttributes }
+            : {}),
+          ...(specPayload.customFieldMeta
+            ? { customFieldMeta: specPayload.customFieldMeta }
             : {}),
           stock: sanitizedStock,
           archived: false,
@@ -541,23 +545,20 @@ export interface ManagedPhotoUrlEntry {
   mainUrl: string;
 }
 
-const VALID_INVENTORY_CATEGORIES = new Set<string>([
-  "Pressure Cooker",
-  "Gas Stove",
-  "Washing Machine",
-  "Refrigerator",
-  "Others",
-]);
-
 /**
  * Projects a persisted CatalogProductRecord + its photo URLs into the unified
  * cost-free `InventoryProduct` shape consumed across Inventory, Search, Global
  * Search, Filters, Sorting, Low Stock Alerts, and Product Details.
+ *
+ * When `categoryNameById` is supplied, resolves the live category display name
+ * from the category's stable `categoryId` so renames propagate immediately.
  */
 export function projectCatalogProductToInventory(
   record: CatalogProductRecord,
   photos: readonly PersistedProductPhotoRecord[],
   urlCache: Map<string, ManagedPhotoUrlEntry>,
+  categoryNameById?: ReadonlyMap<string, string>,
+  subcategoryNameById?: ReadonlyMap<string, string>,
 ): InventoryProduct {
   const orderedPhotos = [...photos].sort(
     (a, b) => a.displayOrder - b.displayOrder,
@@ -587,10 +588,18 @@ export function projectCatalogProductToInventory(
   });
 
   const mainUrls = mainPhoto ? urlCache.get(mainPhoto.id) : undefined;
-  const safeCategory: Exclude<InventoryCategory, "All"> =
-    record.categoryName && VALID_INVENTORY_CATEGORIES.has(record.categoryName)
-      ? (record.categoryName as Exclude<InventoryCategory, "All">)
-      : "Others";
+  const resolvedCategoryName =
+    (record.categoryId
+      ? categoryNameById?.get(record.categoryId)
+      : undefined) ??
+    record.categoryName?.trim() ??
+    "Others";
+  const resolvedSubcategoryName =
+    (record.subcategoryId
+      ? subcategoryNameById?.get(record.subcategoryId)
+      : undefined) ??
+    record.subcategoryName?.trim() ??
+    undefined;
 
   const compatibleStrings =
     record.compatibleModels && record.compatibleModels.length > 0
@@ -603,8 +612,10 @@ export function projectCatalogProductToInventory(
     id: record.id,
     sku: record.sku,
     name: record.name,
-    category: safeCategory,
-    subcategory: record.subcategoryName ?? undefined,
+    categoryId: record.categoryId ?? null,
+    category: resolvedCategoryName,
+    subcategoryId: record.subcategoryId ?? null,
+    subcategory: resolvedSubcategoryName,
     photo: mainUrls?.thumbUrl ?? null,
     galleryPhotos,
     stock: record.stock,
@@ -617,6 +628,7 @@ export function projectCatalogProductToInventory(
     material: record.material,
     compatibleModels: compatibleStrings,
     customAttributes: record.customAttributes,
+    customFieldMeta: record.customFieldMeta,
     archived: record.archived,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,

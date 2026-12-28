@@ -318,7 +318,7 @@ test.describe("Phase 07.5 — Stock Tracking, Atomic Save & Opening Stock", () =
   test("preserves existing IndexedDB v1 legacy demo record during non-destructive upgrade to v2", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/logo.svg");
 
     // Seed a legacy v1 DB row in a fresh DB name check via browser IndexedDB API
     const preserved = await page.evaluate(async () => {
@@ -399,7 +399,7 @@ test.describe("Phase 07.5 — Stock Tracking, Atomic Save & Opening Stock", () =
     });
 
     expect(legacyAfter).toEqual({
-      version: 20, // Dexie maps user version(2) -> native IndexedDB version 20
+      version: 50, // Dexie maps user version(5) -> native IndexedDB version 50
       revision: 7,
       saleId: "legacy-sale-1",
       legacyProductName: "Legacy Brass Valve",

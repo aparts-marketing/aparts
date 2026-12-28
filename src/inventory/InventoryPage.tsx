@@ -18,13 +18,18 @@ import {
 } from "../home/stockAlerts";
 import { ActiveFilterChips } from "./ActiveFilterChips";
 import { CategoryChips } from "./CategoryChips";
-import { useProductCatalog } from "../data";
+import { resolveCategoryFromUrlParam } from "../categories/categoryRules";
+import { resolveSubcategoryFromUrlParam } from "../categories/subcategoryRules";
+import { isNumericFieldType } from "../categories/customFieldRules";
+import {
+  useCategoryCatalog,
+  useCustomFieldCatalog,
+  useProductCatalog,
+} from "../data";
 import {
   getActiveInventoryProducts,
   getCategoryCounts,
   getToolbarLabel,
-  INVENTORY_CATEGORIES,
-  type InventoryCategory,
   type InventoryProduct,
 } from "./inventoryData";
 import { InventoryEmptyState } from "./InventoryEmptyState";
@@ -37,6 +42,8 @@ import { ProductContentArea } from "./ProductContentArea";
 import {
   cloneFilterState,
   createEmptyFilterState,
+  normalizeFilterValue,
+  type CustomFilterFieldConfig,
 } from "./productFilterEngine";
 import { ProductListToolbar } from "./ProductListToolbar";
 import { ProductSearchBar } from "./ProductSearchBar";
@@ -88,16 +95,61 @@ export function InventoryPage({
   products: providedProducts,
   forceVirtual,
 }: InventoryPageProps) {
+  const {
+    categories: liveCategories,
+    subcategories: liveSubcategories,
+    inventoryCategoryNames,
+    isLoading: categoriesLoading,
+  } = useCategoryCatalog();
   const { products: catalogProducts } = useProductCatalog();
+  const { customFields } = useCustomFieldCatalog();
   const products = providedProducts ?? catalogProducts;
+
+  const customFieldConfigs = useMemo(() => {
+    const map = new Map<string, CustomFilterFieldConfig>();
+    for (const field of customFields) {
+      const key = normalizeFilterValue(field.attributeKey);
+      if (!key) continue;
+      // Prefer active/filterable config when multiple scopes share an attributeKey.
+      const prev = map.get(key);
+      if (!prev || (!prev.filterable && field.filterable) || !field.archived) {
+        map.set(key, {
+          label: field.name,
+          filterable: field.archived ? false : field.filterable,
+          isNumeric: isNumericFieldType(field.type),
+          unit: field.unit ?? field.units?.[0] ?? null,
+        });
+      }
+    }
+    return map;
+  }, [customFields]);
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const [searchParams, setSearchParams] = useSearchParams();
   const stockAlertsOnlyUrl = searchParams.get("filter") === "stock-alerts";
   const urlQueryParam = searchParams.get("q") ?? "";
+  const urlCategoryParam = searchParams.get("category") ?? "";
+  const urlSubcategoryParam = searchParams.get("subcategory") ?? "";
   const sessionKey = stockAlertsOnlyUrl
     ? "/inventory?filter=stock-alerts"
-    : "/inventory";
+    : urlCategoryParam || urlSubcategoryParam
+      ? `/inventory?category=${encodeURIComponent(urlCategoryParam)}&subcategory=${encodeURIComponent(urlSubcategoryParam)}`
+      : "/inventory";
+
+  const resolvedUrlCategory = useMemo(
+    () => resolveCategoryFromUrlParam(urlCategoryParam, liveCategories),
+    [liveCategories, urlCategoryParam],
+  );
+
+  const resolvedUrlSubcategory = useMemo(
+    () =>
+      resolveSubcategoryFromUrlParam(
+        urlSubcategoryParam,
+        liveSubcategories,
+        resolvedUrlCategory?.id ?? null,
+      ),
+    [liveSubcategories, resolvedUrlCategory?.id, urlSubcategoryParam],
+  );
 
   const initialSessionState = useMemo(
     () =>
@@ -130,9 +182,34 @@ export function InventoryPage({
   );
 
   const handleClearStockAlertFilterUrl = useCallback(() => {
-    if (searchParams.get("filter") !== "stock-alerts") return;
+    if (
+      searchParams.get("filter") !== "stock-alerts" &&
+      !searchParams.has("category") &&
+      !searchParams.has("subcategory")
+    ) {
+      return;
+    }
     const next = new URLSearchParams(searchParams);
     next.delete("filter");
+    next.delete("category");
+    next.delete("subcategory");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  const handleClearCategoryUrl = useCallback(() => {
+    if (!searchParams.has("category") && !searchParams.has("subcategory")) {
+      return;
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("category");
+    next.delete("subcategory");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  const handleClearSubcategoryUrl = useCallback(() => {
+    if (!searchParams.has("subcategory")) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("subcategory");
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
@@ -140,6 +217,18 @@ export function InventoryPage({
     // Incoming global search (?q=) must never be silently hidden by stale category filters.
     if (urlQueryParam.trim().length > 0 && navigationType !== "POP") {
       return createEmptyFilterState({ stockAlertsOnly: stockAlertsOnlyUrl });
+    }
+    if (
+      urlCategoryParam.trim().length > 0 ||
+      urlSubcategoryParam.trim().length > 0
+    ) {
+      const catName = resolvedUrlCategory?.name;
+      const subName = resolvedUrlSubcategory?.name;
+      return createEmptyFilterState({
+        categories: catName ? [catName] : [],
+        subcategories: subName ? [subName.toLowerCase()] : [],
+        stockAlertsOnly: stockAlertsOnlyUrl,
+      });
     }
     if (initialSessionState?.filters) {
       return cloneFilterState({
@@ -155,14 +244,57 @@ export function InventoryPage({
           : [],
       stockAlertsOnly: stockAlertsOnlyUrl,
     });
-  }, [initialSessionState, navigationType, stockAlertsOnlyUrl, urlQueryParam]);
+  }, [
+    initialSessionState,
+    navigationType,
+    resolvedUrlCategory?.name,
+    resolvedUrlSubcategory?.name,
+    stockAlertsOnlyUrl,
+    urlCategoryParam,
+    urlQueryParam,
+    urlSubcategoryParam,
+  ]);
 
   const filters = useInventoryFilters({
     products: activeProducts,
-    knownCategories: INVENTORY_CATEGORIES,
+    knownCategories: inventoryCategoryNames,
+    customFieldConfigs,
     initialState: initialFilters,
     onResetStockAlertsUrl: handleClearStockAlertFilterUrl,
   });
+
+  // Sync incoming ?category= / ?subcategory= once IndexedDB categories finish loading.
+  const lastSyncedCategoryKeyRef = useRef<string>("");
+  useEffect(() => {
+    if (!urlCategoryParam.trim() && !urlSubcategoryParam.trim()) {
+      lastSyncedCategoryKeyRef.current = "";
+      return;
+    }
+    if (categoriesLoading) return;
+    const targetCatName = resolvedUrlCategory?.name ?? urlCategoryParam.trim();
+    const targetSubName =
+      resolvedUrlSubcategory?.name ?? urlSubcategoryParam.trim();
+    const syncKey = `${urlCategoryParam}::${targetCatName}::${urlSubcategoryParam}::${targetSubName}`;
+    if (lastSyncedCategoryKeyRef.current === syncKey) return;
+    lastSyncedCategoryKeyRef.current = syncKey;
+    filters.setAppliedFiltersDirect(
+      createEmptyFilterState({
+        categories: targetCatName ? [targetCatName] : [],
+        subcategories: targetSubName
+          ? [targetSubName.toLowerCase().trim()]
+          : [],
+        stockAlertsOnly: stockAlertsOnlyUrl,
+      }),
+    );
+  }, [
+    categoriesLoading,
+    filters,
+    resolvedUrlCategory?.name,
+    resolvedUrlSubcategory?.name,
+    stockAlertsOnlyUrl,
+    urlCategoryParam,
+    urlSubcategoryParam,
+  ]);
 
   // Sync incoming ?q= changes while already on /inventory (e.g. Global Search -> View all results).
   const prevUrlQueryRef = useRef<string>(urlQueryParam);
@@ -179,10 +311,31 @@ export function InventoryPage({
   }, [filters, stockAlertsOnlyUrl, urlQueryParam]);
 
   const stockAlertsOnly = filters.appliedFilters.stockAlertsOnly;
-  const selectedCategory: InventoryCategory =
+  const selectedCategory: string =
     filters.appliedFilters.categories.length === 1
-      ? (filters.appliedFilters.categories[0] as InventoryCategory)
+      ? (filters.appliedFilters.categories[0] ?? "All")
       : "All";
+
+  const handleSelectQuickCategory = useCallback(
+    (category: string) => {
+      if (category === "All") {
+        handleClearCategoryUrl();
+      } else if (searchParams.has("category")) {
+        const matched = liveCategories.find((c) => c.name === category);
+        const next = new URLSearchParams(searchParams);
+        next.set("category", matched ? matched.id : category);
+        setSearchParams(next, { replace: true });
+      }
+      filters.selectQuickCategory(category);
+    },
+    [
+      filters,
+      handleClearCategoryUrl,
+      liveCategories,
+      searchParams,
+      setSearchParams,
+    ],
+  );
 
   // Persist category, search, and full applied filter state for Back restoration.
   useEffect(() => {
@@ -254,8 +407,12 @@ export function InventoryPage({
   );
 
   const categoryCounts = useMemo(
-    () => getCategoryCounts(activeProducts, { stockAlertsOnly }),
-    [activeProducts, stockAlertsOnly],
+    () =>
+      getCategoryCounts(activeProducts, {
+        stockAlertsOnly,
+        knownCategories: inventoryCategoryNames,
+      }),
+    [activeProducts, inventoryCategoryNames, stockAlertsOnly],
   );
 
   // Filter strictly via ProductFilterEngine BEFORE search so fuzzy matching
@@ -549,18 +706,79 @@ export function InventoryPage({
       {/* 3. Category Quick Filters (scrolls horizontally, page never scrolls X) */}
       <div className="mt-2 flex flex-col gap-2">
         <CategoryChips
-          categories={INVENTORY_CATEGORIES}
+          categories={inventoryCategoryNames}
           selectedCategories={filters.appliedFilters.categories}
           counts={categoryCounts}
-          onSelect={filters.selectQuickCategory}
+          onSelect={handleSelectQuickCategory}
         />
 
         {/* Active removable filter chips (excludes redundant single-category chip) */}
         <ActiveFilterChips
           chips={filters.activeChips}
-          onRemoveChip={filters.removeChip}
+          onRemoveChip={(chip) => {
+            if (chip.group === "category") {
+              handleClearCategoryUrl();
+            } else if (chip.group === "subcategory") {
+              handleClearSubcategoryUrl();
+            }
+            filters.removeChip(chip);
+          }}
           onClearAll={handleClearAllFilters}
         />
+
+        {/* Indicate when viewing products linked to an archived category */}
+        {resolvedUrlCategory?.archived &&
+          selectedCategory === resolvedUrlCategory.name && (
+            <div
+              data-testid="inventory-archived-category-banner"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-border bg-neutral-soft px-3 py-2"
+            >
+              <StatusBadge variant="neutral" dot>
+                Archived category: {resolvedUrlCategory.name}
+              </StatusBadge>
+              <button
+                type="button"
+                data-testid="inventory-clear-archived-category"
+                onClick={() => handleSelectQuickCategory("All")}
+                className="ds-focus-ring inline-flex min-h-touch items-center gap-1 rounded-md px-2 text-[13px] font-semibold text-fg-secondary transition-colors duration-100 hover:bg-bg-muted/50 hover:text-fg-primary"
+              >
+                <X size={14} strokeWidth={2.2} aria-hidden="true" />
+                <span>Clear</span>
+              </button>
+            </div>
+          )}
+
+        {/* Indicate when viewing products linked to an archived subcategory */}
+        {resolvedUrlSubcategory?.archived &&
+          filters.appliedFilters.subcategories.includes(
+            resolvedUrlSubcategory.name.toLowerCase().trim(),
+          ) && (
+            <div
+              data-testid="inventory-archived-subcategory-banner"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-border bg-neutral-soft px-3 py-2"
+            >
+              <StatusBadge variant="neutral" dot>
+                Archived subcategory: {resolvedUrlSubcategory.name}
+              </StatusBadge>
+              <button
+                type="button"
+                data-testid="inventory-clear-archived-subcategory"
+                onClick={() => {
+                  handleClearSubcategoryUrl();
+                  filters.removeChip({
+                    id: `subcategory:${resolvedUrlSubcategory.name.toLowerCase().trim()}`,
+                    group: "subcategory",
+                    value: resolvedUrlSubcategory.name.toLowerCase().trim(),
+                    label: resolvedUrlSubcategory.name,
+                  });
+                }}
+                className="ds-focus-ring inline-flex min-h-touch items-center gap-1 rounded-md px-2 text-[13px] font-semibold text-fg-secondary transition-colors duration-100 hover:bg-bg-muted/50 hover:text-fg-primary"
+              >
+                <X size={14} strokeWidth={2.2} aria-hidden="true" />
+                <span>Clear</span>
+              </button>
+            </div>
+          )}
 
         {/* Preserve incoming ?filter=stock-alerts context visibly */}
         {stockAlertsOnly && (
@@ -653,6 +871,7 @@ export function InventoryPage({
         onToggleSize={filters.toggleDraftSize}
         onToggleMaterial={filters.toggleDraftMaterial}
         onToggleCustomAttribute={filters.toggleDraftCustomAttribute}
+        onChangeNumericRange={filters.setDraftNumericRange}
         onToggleStockStatus={filters.toggleDraftStockStatus}
         onClearStockStatuses={filters.clearDraftStockStatuses}
         onChangeTrackingType={filters.setDraftTrackingType}

@@ -5,7 +5,6 @@ import {
   useRef,
   type MutableRefObject,
 } from "react";
-import type { InventoryCategory } from "./inventoryData";
 import {
   resolveScrollAnchorSku,
   type InventoryViewMode,
@@ -24,7 +23,7 @@ interface ScrollAnchorSnapshot {
 }
 
 export interface SavedInventorySessionState {
-  category: InventoryCategory;
+  category: string;
   searchQuery: string;
   /** Full applied advanced filter state restored on POP/Back navigation. */
   filters?: InventoryFilterState;
