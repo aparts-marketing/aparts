@@ -26,6 +26,7 @@ const StockManagementRoutePage = lazy(
 );
 const BillingRoutePage = lazy(() => import("./BillingRoutePage"));
 const SalesReturnsRoutePage = lazy(() => import("./SalesReturnsRoutePage"));
+const StaffApp = lazy(() => import("../staff/StaffApp"));
 const ReportsRoutePage = lazy(() => import("./ReportsRoutePage"));
 const SalesRoutePage = lazy(() => import("./SalesRoutePage"));
 
@@ -220,6 +221,20 @@ export function App() {
                       </Suspense>
                     }
                   />
+                  <Route
+                    path="/staff"
+                    element={
+                      <Suspense fallback={<p role="status">Loading staff…</p>}>
+                        <div className="max-lg:[--staff-bottom:calc(69px+env(safe-area-inset-bottom))]">
+                          <p className="mb-3 text-xs text-fg-secondary">
+                            Demo only · Use fictional staff details. Permissions
+                            apply to this preview only.
+                          </p>
+                          <StaffApp role="owner" />
+                        </div>
+                      </Suspense>
+                    }
+                  />
                   {secondaryMenuItems
                     .filter(
                       (item) =>
@@ -230,6 +245,7 @@ export function App() {
                           "suppliers",
                           "purchases",
                           "reports",
+                          "staff-management",
                           "sales-returns",
                           "stock-adjustments",
                           "damaged-stock",
