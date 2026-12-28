@@ -53,3 +53,8 @@ More → Suppliers വഴി സപ്ലയറുടെ വിവരങ്ങ�
 ## Phase 09 — Product Details
 
 Inventory-യിലെ സാമ്പിൾ ഉൽപ്പന്നം തുറന്ന് Edit, History, Archive എന്നിവ പരീക്ഷിക്കാം. Archived products തുറന്ന് Restore ചെയ്യാം. പുതിയ ചിത്രങ്ങൾ ഈ സെഷനിൽ മാത്രം ലഭിക്കും. Add Product വഴി ചേർത്ത ഉൽപ്പന്നങ്ങൾക്ക് നിലവിലെ വിവരങ്ങളും Opening Stock സംവിധാനവും തുടരും. അവയ്ക്ക് സാമ്പിൾ എഡിറ്റർ ബാധകമല്ല.
+
+## Phase 10 — Stock Management
+
+More → Stock Adjustments (`/stock-adjustments`), Damaged Stock (`/damaged-stock`), `/stock-movements`, `/stock-reconciliation` എന്നിവ വഴി സ്റ്റോക്ക് ക്രമീകരണങ്ങൾ, കേടായ സാധനങ്ങൾ (quarantine, പരിശോധനയ്ക്ക് ശേഷമുള്ള Restore, Dispose, ഉടമയ്ക്ക് മാത്രം Supplier Return), Movement History, Reconciliation എന്നിവ പരീക്ഷിക്കാം. Inventory ക്വിക്ക് ആക്ഷനുകളിൽ നിന്നും Phase 09 Product Details-ൽ നിന്നും തിരഞ്ഞെടുത്ത SKU-വുമായി നേരിട്ട് തുറക്കാം. സാമ്പിൾ ഡാറ്റ `aparts.stockManagement.preview.v1` എന്ന വേറിട്ട ബ്രൗസർ സ്റ്റോറേജിലാണ്; Dexie v5 ഡാറ്റയെ ഇത് ബാധിക്കില്ല. റോൾ മാറ്റവും ഡെമോ റീസെറ്റും `/stock-management-preview.html`-ൽ മാത്രം ലഭ്യമാണ്. [വിശദാംശങ്ങൾ](docs/PHASE_10_INTEGRATION.md)
+

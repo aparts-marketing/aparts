@@ -26,6 +26,8 @@ const allRoutes = [
   ["/categories", "Categories", "more"],
   ["/stock-adjustments", "Stock Adjustments", "more"],
   ["/damaged-stock", "Damaged Stock", "more"],
+  ["/stock-movements", "Stock Movements", "more"],
+  ["/stock-reconciliation", "Stock Reconciliation", "more"],
   ["/sales-returns", "Sales Returns", "more"],
   ["/payments", "Payments", "more"],
   ["/staff", "Staff Management", "more"],

@@ -1,5 +1,24 @@
 # മാറ്റങ്ങൾ
 
+## Phase 10 · സ്റ്റോക്ക് മാനേജ്മെന്റ് (Stock Adjustments, Damaged Stock, Movement History & Reconciliation)
+
+- **ZIP ഇന്റഗ്രേഷൻ (`src/stock-management/`, `stock-management-preview.html`, `docs/STOCK_MANAGEMENT.md`, `docs/PHASE_10_INTEGRATION.md`, `tests/stock-management.rules.test.ts`):**
+  - `MANIFEST.json`-ലെ `20` ഫയലുകൾ പരിശോധിച്ച് നിലവിലുള്ള Phase 08/09/11/14 ഫയലുകളും സമാനമായ `public/branding/favicon.*` ഫയലുകളും Dexie v5 ഡാറ്റയും മാറ്റാതെ ചേർത്തു.
+  - സ്റ്റാൻഡ്‌അലോൺ പ്രിവ്യൂ പ്രൊഡക്ഷൻ ബിൽഡിൽ ലഭിക്കാൻ `vite.config.ts`-ൽ `"stock-management-preview": "stock-management-preview.html"` ചേർത്തു; മൊബൈൽ വീതിയിൽ `Reset Demo` ബട്ടണിന് `aria-label="Reset Demo"` ചേർത്തു.
+- **റൂട്ടിംഗും എൻട്രി കോൾബാക്കുകളും:**
+  - `src/app/StockManagementRoutePage.tsx` വഴി `/stock-adjustments`, `/damaged-stock`, `/stock-movements`, `/stock-reconciliation` റൂട്ടുകൾ (`src/app/App.tsx`, `src/app/routes.ts`) ബന്ധിപ്പിച്ചു.
+  - `InventoryPage.tsx` & `ProductQuickActions.tsx` — സാമ്പിൾ ഉൽപ്പന്നങ്ങൾക്ക് `Adjust Stock` ക്ലിക്ക് ചെയ്യുമ്പോൾ `/stock-adjustments?sku=<SKU>&action=new_adjustment` തുറക്കുന്നു (മൊബൈൽ ഹിസ്റ്ററി-ബാക്ക്ഡ് ബോട്ടം ഷീറ്റിലെ `navigate(-1)` റേസ് `replaceSheetEntry` വഴി പരിഹരിച്ചു); `isPersistedLocal` Dexie ഉൽപ്പന്നങ്ങൾ അവയുടെ `/inventory/:sku` പേജിൽ തന്നെ തുടരുന്നു.
+  - `ProductRoutePage.tsx` (Phase 09) — `onAdjustStock`, `onMarkDamaged`, `onViewStockHistory`, ഹെഡറിലെ `Stock movements` ബട്ടൺ എന്നിവ പ്രീ-സെലക്റ്റ് ചെയ്ത SKU-വുമായി ബന്ധിപ്പിച്ചു.
+  - `StockManagementApp.tsx` ടോസ്റ്റ് മൊബൈൽ `MobileBottomNav`-ന് മുകളിൽ സുരക്ഷിതമായി (`bottom-[calc(80px+env(safe-area-inset-bottom))] lg:bottom-6`) കാണിക്കുന്നു.
+- **ബിസിനസ് നിയമങ്ങളും Dexie v6 പ്ലാനും:**
+  - എല്ലാ ബിസിനസ് നിയമങ്ങളും `src/stock-management/stockRules.ts`-ൽ നിലനിർത്തി (മാന്വൽ സ്റ്റോക്കിന് എണ്ണം അനുമാനിക്കില്ല, കേടായ സ്റ്റോക്കിന് ഇരട്ട കിഴിവോ പരിശോധനയില്ലാത്ത റീസ്റ്റോറോ ഇല്ല, നെഗറ്റീവ് സ്റ്റോക്ക് `0` ആക്കില്ല, `supplier_return` `owner`-ന് മാത്രം, എക്സ്റ്റേണൽ സീഡ് എൻട്രികൾ `Sample`).
+  - നിലവിലെ `aparts-prototype` Dexie v5 സംരക്ഷിച്ച്, വിശദമായ Dexie v6 അറ്റോമിക് മൈഗ്രേഷൻ പ്ലാൻ `docs/PHASE_10_INTEGRATION.md`-ൽ രേഖപ്പെടുത്തി.
+- **പരിശോധനകൾ:**
+  - `npm test`: **`264/264`** വിജയിച്ചു (`59` സ്യൂട്ടുകൾ, `tests/stock-management.rules.test.ts`-ലെ `5/5` ഉൾപ്പെടെ).
+  - `npm run build` (`tsc --noEmit && vite build`): വിജയിച്ചു (`dist/stock-management-preview.html` ഉൾപ്പെടെ).
+  - Playwright (`/usr/bin/google-chrome`): `stock-management.spec.ts` (**`4/4`**), `product-quick-actions.spec.ts` (**`2/2`**), `routing.spec.ts` (**`3/3`**), `product-details-main.spec.ts` (**`1/1`**), `more.spec.ts` (**`1/1`**); `320px`, `390px`, `768px`, `1024px`, `1440px` വ്യൂപോയിന്റുകളിൽ `0px` ഓവർഫ്ലോ സ്ഥിരീകരിച്ചു.
+  - **നടത്താത്തവ:** പൂർണ്ണ Playwright സ്യൂട്ടിലെ മറ്റു പഴയ `.spec.ts` ഫയലുകൾ, Node 24 (ഈ VM-ൽ `v22.23.5`), ഭൗതിക Android ഫോൺ പരിശോധന.
+
 ## Phase 14.1–14.4 · ഉപഭോക്താക്കളും കുടിശ്ശികയും
 
 - More → Customers വഴി ഉപഭോക്താക്കളെ ചേർക്കാനും പഴയ കടം തീയതി സഹിതം രേഖപ്പെടുത്താനും ലെഡ്ജർ കാണാനും കഴിയും. Outstanding വഴി കുടിശ്ശികയുടെ പഴക്കം പരിശോധിക്കാം. Home → Payment വഴി പിരിവുകൾ തുറക്കാം.

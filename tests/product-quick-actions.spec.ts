@@ -171,8 +171,10 @@ test.describe("Phase 05.7 Product Quick Actions", () => {
     expect((menuBox?.x ?? 0) + (menuBox?.width ?? 0)).toBeLessThanOrEqual(1440);
     expect((menuBox?.y ?? 0) + (menuBox?.height ?? 0)).toBeLessThanOrEqual(900);
 
-    // First enabled item ("View Details") receives focus; ArrowDown moves to "Archive Product"
+    // First enabled item ("View Details") receives focus; ArrowDown moves to "Adjust Stock", then "Archive Product"
     await expect(page.getByTestId("quick-action-view_details")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByTestId("quick-action-adjust_stock")).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(
       page.getByTestId("quick-action-archive_product"),

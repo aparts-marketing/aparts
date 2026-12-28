@@ -21,6 +21,9 @@ import { TransactionHistoryPlaceholderPage } from "./TransactionHistoryPlacehold
 
 const SupplierRoutePage = lazy(() => import("../suppliers/SupplierRoutePage"));
 const CustomerRoutePage = lazy(() => import("./CustomerRoutePage"));
+const StockManagementRoutePage = lazy(
+  () => import("./StockManagementRoutePage"),
+);
 
 // Development-only preview routes (never included in user navigation or prod builds).
 const DevDesignSystem = import.meta.env.DEV
@@ -204,6 +207,8 @@ export function App() {
                           "payments",
                           "suppliers",
                           "purchases",
+                          "stock-adjustments",
+                          "damaged-stock",
                         ].includes(item.id),
                     )
                     .map((item) => (
@@ -218,6 +223,30 @@ export function App() {
                         }
                       />
                     ))}
+
+                  {/* Phase 10 Stock Management screens */}
+                  {(
+                    [
+                      ["/stock-adjustments", "adjustments"],
+                      ["/damaged-stock", "damaged"],
+                      ["/stock-movements", "movements"],
+                      ["/stock-reconciliation", "reconciliation"],
+                    ] as const
+                  ).map(([path, defaultTab]) => (
+                    <Route
+                      key={path}
+                      path={path}
+                      element={
+                        <Suspense
+                          fallback={
+                            <p role="status">Loading stock management…</p>
+                          }
+                        >
+                          <StockManagementRoutePage defaultTab={defaultTab} />
+                        </Suspense>
+                      }
+                    />
+                  ))}
 
                   {/* Add Product screen (/inventory/new) */}
                   <Route path="/inventory/new" element={<AddProductPage />} />

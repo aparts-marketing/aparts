@@ -58,7 +58,25 @@ function ProductRoute({ sku }: { sku: string }) {
   return (
     <>
       <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-fg-secondary">
-        Sample product · This browser only
+        <span className="flex flex-wrap items-center gap-2">
+          <span>Sample product · This browser only</span>
+          {!product.archived && (
+            <button
+              type="button"
+              data-testid="pd-open-stock-movements"
+              onClick={() => {
+                const params = new URLSearchParams({
+                  sku,
+                  action: "view_movements",
+                });
+                navigate(`/stock-movements?${params.toString()}`);
+              }}
+              className="ds-focus-ring inline-flex min-h-touch items-center rounded-md px-1.5 font-semibold text-fg-brand hover:underline"
+            >
+              Stock movements
+            </button>
+          )}
+        </span>
         <ProductStockBadge
           product={product}
           onClick={(_, el) => openStockInfo(sku, el)}
@@ -78,6 +96,27 @@ function ProductRoute({ sku }: { sku: string }) {
         }
         actions={{
           onEditProduct: () => edit(true),
+          onAdjustStock: (p) => {
+            const params = new URLSearchParams({
+              sku: p.sku,
+              action: "new_adjustment",
+            });
+            navigate(`/stock-adjustments?${params.toString()}`);
+          },
+          onMarkDamaged: (p) => {
+            const params = new URLSearchParams({
+              sku: p.sku,
+              action: "record_damage",
+            });
+            navigate(`/damaged-stock?${params.toString()}`);
+          },
+          onViewStockHistory: (p) => {
+            const params = new URLSearchParams({
+              sku: p.sku,
+              action: "view_movements",
+            });
+            navigate(`/stock-movements?${params.toString()}`);
+          },
           onConfirmArchive: (_, reason) => {
             demoCatalog.archiveProduct({ sku, role, reason });
             changed("Product archived.");

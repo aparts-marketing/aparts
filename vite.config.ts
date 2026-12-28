@@ -14,6 +14,7 @@ export default defineConfig({
         "logo-final": "logo-final.html",
         branding: "branding.html",
         layout: "layout.html",
+        "stock-management-preview": "stock-management-preview.html",
       },
     },
   },

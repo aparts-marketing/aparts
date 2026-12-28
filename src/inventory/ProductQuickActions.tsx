@@ -135,8 +135,9 @@ export function ProductQuickActions({
           break;
         case "adjust_stock":
           if (handlers.onAdjustStock) {
-            onClose(false);
-            handlers.onAdjustStock(product);
+            const replaceSheetEntry = !isDesktop && mode === "sheet";
+            if (!replaceSheetEntry) onClose(false);
+            handlers.onAdjustStock(product, replaceSheetEntry);
           }
           break;
         case "update_price":

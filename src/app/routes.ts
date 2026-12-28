@@ -169,6 +169,30 @@ export const appRoutes: readonly AppRouteMeta[] = [
     allowedRoles: ["owner"],
     backFallback: "/",
   },
+  {
+    id: "stock-movements",
+    path: "/stock-movements",
+    title: "Stock Movements",
+    documentTitle: "Stock Movements | APARTS Marketing",
+    primaryTab: "more",
+    featureItem: secondaryMenuItems.find(
+      (item) => item.id === "stock-adjustments",
+    ),
+    allowedRoles: ["owner", "admin"],
+    backFallback: "/stock-adjustments",
+  },
+  {
+    id: "stock-reconciliation",
+    path: "/stock-reconciliation",
+    title: "Stock Reconciliation",
+    documentTitle: "Stock Reconciliation | APARTS Marketing",
+    primaryTab: "more",
+    featureItem: secondaryMenuItems.find(
+      (item) => item.id === "stock-adjustments",
+    ),
+    allowedRoles: ["owner", "admin"],
+    backFallback: "/stock-adjustments",
+  },
 ];
 
 const routeByPath = new Map<string, AppRouteMeta>(

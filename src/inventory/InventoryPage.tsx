@@ -622,6 +622,32 @@ export function InventoryPage({
     [openActions],
   );
 
+  const handleAdjustStock = useCallback(
+    (product: InventoryProduct, replaceSheetEntry = false) => {
+      saveCurrentScrollPosition(sessionKey);
+      // Keep persisted Dexie items on their real product page until Phase 10 Dexie v6 wiring.
+      if (product.isPersistedLocal) {
+        navigate(`/inventory/${encodeURIComponent(product.sku)}`, {
+          replace: replaceSheetEntry,
+        });
+        return;
+      }
+      const params = new URLSearchParams({
+        sku: product.sku,
+        action: "new_adjustment",
+      });
+      navigate(`/stock-adjustments?${params.toString()}`, {
+        replace: replaceSheetEntry,
+      });
+    },
+    [navigate, sessionKey],
+  );
+
+  const quickActionHandlers = useMemo(
+    () => ({ onAdjustStock: handleAdjustStock }),
+    [handleAdjustStock],
+  );
+
   function handleClearStockAlertFilter() {
     filters.removeChip({
       id: "stockAlerts:on",
@@ -921,6 +947,7 @@ export function InventoryPage({
         product={actionsProduct}
         mode={actionsMode}
         triggerEl={actionsTriggerEl}
+        handlers={quickActionHandlers}
         onOpenArchive={openArchive}
         onClose={closeActions}
         onViewDetails={(product, replaceSheetEntry) =>
