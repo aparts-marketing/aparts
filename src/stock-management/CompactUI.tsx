@@ -22,11 +22,11 @@ export function CompactSummaryBar({
           key={item.label}
           className="flex min-h-[64px] flex-col items-center justify-center px-1.5 py-2 text-center sm:min-h-[70px] sm:px-3"
         >
-          <span className="truncate text-[11px] font-medium leading-tight text-fg-muted sm:text-[12px]">
+          <span className="max-w-full break-words text-[11px] font-medium leading-tight text-fg-muted sm:text-[12px]">
             {item.label}
           </span>
           <span
-            className={`ds-numeric mt-0.5 text-[18px] font-bold leading-tight sm:text-[21px] ${item.toneClass ?? "text-fg-primary"}`}
+            className={`ds-numeric mt-0.5 max-w-full break-all text-[16px] min-[360px]:text-[18px] font-bold leading-tight sm:text-[21px] ${item.toneClass ?? "text-fg-primary"}`}
           >
             {item.value}
           </span>
@@ -76,6 +76,7 @@ export function FilterSheet({
   onClose,
   onReset,
   onApply,
+  applyDisabled = false,
   children,
 }: {
   open: boolean;
@@ -83,6 +84,7 @@ export function FilterSheet({
   onClose: () => void;
   onReset: () => void;
   onApply: () => void;
+  applyDisabled?: boolean;
   children: ReactNode;
 }) {
   useEffect(() => {
@@ -112,7 +114,7 @@ export function FilterSheet({
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-edge-subtle bg-surface shadow-lg md:rounded-xl"
+        className="flex max-h-[96dvh] sm:max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-edge-subtle bg-surface shadow-lg md:rounded-xl"
       >
         <div
           aria-hidden="true"
@@ -138,7 +140,12 @@ export function FilterSheet({
           <Button variant="outline" fullWidth onClick={onReset}>
             Reset
           </Button>
-          <Button variant="primary" fullWidth onClick={onApply}>
+          <Button
+            variant="primary"
+            fullWidth
+            disabled={applyDisabled}
+            onClick={onApply}
+          >
             Apply Filters
           </Button>
         </div>
@@ -149,9 +156,10 @@ export function FilterSheet({
 }
 
 /** Date presets helper returning YYYY-MM-DD bounds in Asia/Kolkata. */
-export function getDatePresetBounds(
-  preset: "today" | "7d" | "30d" | "all",
-): { from: string; to: string } {
+export function getDatePresetBounds(preset: "today" | "7d" | "30d" | "all"): {
+  from: string;
+  to: string;
+} {
   if (preset === "all") return { from: "", to: "" };
   const fmt = (d: Date) => {
     try {
@@ -281,6 +289,44 @@ export function StickyBottomAction({
       <div className="mx-auto flex w-full max-w-5xl items-center gap-2">
         {children}
       </div>
+    </div>
+  );
+}
+
+export function StockDateRange({
+  from,
+  to,
+  setFrom,
+  setTo,
+}: {
+  from: string;
+  to: string;
+  setFrom: (value: string) => void;
+  setTo: (value: string) => void;
+}) {
+  const invalid = Boolean(from && to && from > to);
+  return (
+    <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2">
+      {(["Start Date", "End Date"] as const).map((label, index) => (
+        <label
+          key={label}
+          className="flex min-w-0 flex-col gap-1 text-[12px] font-semibold text-fg-secondary"
+        >
+          {label}
+          <input
+            type="date"
+            value={index ? to : from}
+            aria-invalid={invalid}
+            onChange={(e) => (index ? setTo : setFrom)(e.target.value)}
+            className="ds-focus-ring min-h-touch w-full min-w-0 rounded-md border border-edge-default bg-surface px-2 text-base font-normal text-fg-primary"
+          />
+        </label>
+      ))}
+      {invalid && (
+        <p role="alert" className="col-span-full text-sm text-error-text">
+          End date must be on or after start date.
+        </p>
+      )}
     </div>
   );
 }

@@ -3,7 +3,10 @@ import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button, SearchInput } from "../design-system/components";
 import { ProductThumbnail } from "../home/ProductThumbnail";
-import { MANUAL_STOCK_LEVELS, type ManualStockLevel } from "../home/stockAlerts";
+import {
+  MANUAL_STOCK_LEVELS,
+  type ManualStockLevel,
+} from "../home/stockAlerts";
 import {
   CompactSummaryBar,
   FilterSheet,
@@ -92,7 +95,8 @@ export function StockReconciliationView({
     const q = query.trim().toLowerCase();
     return previews.filter(({ product, preview }) => {
       if (filter === "negative" && !preview.isNegativeRecorded) return false;
-      if (filter === "counted" && product.stock.mode !== "counted") return false;
+      if (filter === "counted" && product.stock.mode !== "counted")
+        return false;
       if (filter === "manual" && product.stock.mode !== "manual") return false;
       if (
         filter === "differences" &&
@@ -190,7 +194,8 @@ export function StockReconciliationView({
         >
           <AlertTriangle size={15} className="mt-0.5 shrink-0" />
           <span>
-            {stats.negative} negative balance{stats.negative === 1 ? "" : "s"} need review.
+            {stats.negative} negative balance{stats.negative === 1 ? "" : "s"}{" "}
+            need review.
           </span>
         </div>
       )}
@@ -302,7 +307,7 @@ export function StockReconciliationView({
                           },
                         }));
                       }}
-                      className="ds-focus-ring ds-numeric min-h-touch w-[72px] rounded-md border border-edge-default bg-surface px-2 text-right text-[15px] font-bold text-fg-primary disabled:opacity-60 sm:w-[88px]"
+                      className="ds-focus-ring ds-numeric min-h-touch w-[72px] scroll-mb-40 scroll-mt-20 rounded-md border border-edge-default bg-surface px-2 text-right text-base font-bold text-fg-primary disabled:opacity-60 sm:w-[88px]"
                     />
                   ) : (
                     <select
@@ -407,9 +412,7 @@ export function StockReconciliationView({
                 ].join(" ")}
               >
                 <span>{opt.label}</span>
-                {active && (
-                  <CheckCircle2 size={16} aria-hidden="true" />
-                )}
+                {active && <CheckCircle2 size={16} aria-hidden="true" />}
               </button>
             );
           })}
@@ -527,7 +530,8 @@ export function StockReconciliationView({
                   </div>
 
                   <p className="rounded-md bg-bg-subtle px-3 py-2 text-[12px] text-fg-secondary">
-                    Corrections are saved as new adjustment and movement records. Historical records are never overwritten.
+                    Corrections are saved as new adjustment and movement
+                    records. Historical records are never overwritten.
                   </p>
                 </div>
               </div>

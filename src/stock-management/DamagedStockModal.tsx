@@ -197,7 +197,7 @@ export function DamagedStockModal({
         aria-modal="true"
         aria-label="Record Damaged Stock"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-edge-subtle bg-surface shadow-lg md:rounded-xl"
+        className="flex max-h-[92dvh] [@media(max-height:480px)]:max-h-dvh w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-edge-subtle bg-surface shadow-lg md:rounded-xl"
       >
         <div
           aria-hidden="true"
@@ -234,7 +234,7 @@ export function DamagedStockModal({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-py-3 px-4 py-4">
           {error && (
             <div
               role="alert"
@@ -435,7 +435,9 @@ export function DamagedStockModal({
                           className="ds-focus-ring inline-flex min-h-touch items-center gap-1.5 rounded-md border border-edge-default bg-surface px-3 text-[13px] font-semibold text-fg-primary hover:bg-surface-subtle"
                         >
                           <Camera size={16} />
-                          <span>{processingPhoto ? "Compressing..." : "Add Photo"}</span>
+                          <span>
+                            {processingPhoto ? "Compressing..." : "Add Photo"}
+                          </span>
                         </button>
                       )}
                       <input
@@ -508,9 +510,7 @@ export function DamagedStockModal({
                     selectedProduct.stock.qty !== null &&
                     parsedQty !== null && (
                       <div className="col-span-2">
-                        <dt className="text-fg-muted">
-                          Sellable Stock Impact
-                        </dt>
+                        <dt className="text-fg-muted">Sellable Stock Impact</dt>
                         <dd className="ds-numeric font-semibold text-fg-primary">
                           {selectedProduct.stock.qty} →{" "}
                           {selectedProduct.stock.qty - parsedQty}{" "}

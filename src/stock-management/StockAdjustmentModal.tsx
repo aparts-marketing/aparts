@@ -198,7 +198,7 @@ export function StockAdjustmentModal({
         aria-modal="true"
         aria-label="New Stock Adjustment"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-edge-subtle bg-surface shadow-lg md:rounded-xl"
+        className="flex max-h-[92dvh] [@media(max-height:480px)]:max-h-dvh w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-edge-subtle bg-surface shadow-lg md:rounded-xl"
       >
         <div
           aria-hidden="true"
@@ -238,7 +238,7 @@ export function StockAdjustmentModal({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-py-3 px-4 py-4">
           {error && (
             <div
               role="alert"
@@ -289,7 +289,8 @@ export function StockAdjustmentModal({
                                 {p.name}
                               </p>
                               <p className="ds-numeric text-[12px] text-fg-muted">
-                                {p.sku} · {formatTrackedStockShort(p.stock, p.unit)}
+                                {p.sku} ·{" "}
+                                {formatTrackedStockShort(p.stock, p.unit)}
                               </p>
                             </div>
                           </button>

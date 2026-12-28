@@ -15,6 +15,7 @@ import { ProductThumbnail } from "../home/ProductThumbnail";
 import { AdjustmentDetailSheet } from "./AdjustmentDetailSheet";
 import {
   CompactSummaryBar,
+  StockDateRange,
   FilterSheet,
   FilterTriggerButton,
   StickyBottomAction,
@@ -635,6 +636,9 @@ export function StockManagementApp({
           )}
 
           <FilterSheet
+            applyDisabled={Boolean(
+              draftAdjFrom && draftAdjTo && draftAdjFrom > draftAdjTo,
+            )}
             open={adjFilterOpen}
             title="Filter Adjustments"
             onClose={() => setAdjFilterOpen(false)}
@@ -698,30 +702,12 @@ export function StockManagementApp({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="flex flex-col gap-1">
-                <label className="text-[12px] font-semibold text-fg-secondary">
-                  Start Date
-                </label>
-                <input
-                  type="date"
-                  value={draftAdjFrom}
-                  onChange={(e) => setDraftAdjFrom(e.target.value)}
-                  className="ds-focus-ring min-h-touch w-full rounded-md border border-edge-default bg-surface px-2.5 text-[13px] text-fg-primary"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-[12px] font-semibold text-fg-secondary">
-                  End Date
-                </label>
-                <input
-                  type="date"
-                  value={draftAdjTo}
-                  onChange={(e) => setDraftAdjTo(e.target.value)}
-                  className="ds-focus-ring min-h-touch w-full rounded-md border border-edge-default bg-surface px-2.5 text-[13px] text-fg-primary"
-                />
-              </div>
-            </div>
+            <StockDateRange
+              from={draftAdjFrom}
+              to={draftAdjTo}
+              setFrom={setDraftAdjFrom}
+              setTo={setDraftAdjTo}
+            />
           </FilterSheet>
         </section>
       ) : activeTab === "damaged" ? (

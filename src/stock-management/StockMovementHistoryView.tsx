@@ -4,6 +4,7 @@ import { SearchInput, StatusBadge } from "../design-system/components";
 import { ProductThumbnail } from "../home/ProductThumbnail";
 import {
   CompactSummaryBar,
+  StockDateRange,
   FilterSheet,
   FilterTriggerButton,
   formatTimeShortIST,
@@ -28,7 +29,10 @@ const MOVEMENT_TYPE_OPTIONS: Array<{
 }> = [
   { value: "all", label: "All Movement Types" },
   { value: "opening_stock", label: STOCK_MOVEMENT_LABELS.opening_stock },
-  { value: "purchase_received", label: STOCK_MOVEMENT_LABELS.purchase_received },
+  {
+    value: "purchase_received",
+    label: STOCK_MOVEMENT_LABELS.purchase_received,
+  },
   { value: "sale", label: STOCK_MOVEMENT_LABELS.sale },
   { value: "sales_return", label: STOCK_MOVEMENT_LABELS.sales_return },
   { value: "purchase_return", label: STOCK_MOVEMENT_LABELS.purchase_return },
@@ -39,7 +43,10 @@ const MOVEMENT_TYPE_OPTIONS: Array<{
     label: STOCK_MOVEMENT_LABELS.physical_count_correction,
   },
   { value: "damaged_stock", label: STOCK_MOVEMENT_LABELS.damaged_stock },
-  { value: "stock_restoration", label: STOCK_MOVEMENT_LABELS.stock_restoration },
+  {
+    value: "stock_restoration",
+    label: STOCK_MOVEMENT_LABELS.stock_restoration,
+  },
   {
     value: "manual_status_change",
     label: STOCK_MOVEMENT_LABELS.manual_status_change,
@@ -58,7 +65,9 @@ export function StockMovementHistoryView({
   onOpenProduct,
 }: StockMovementHistoryViewProps) {
   const [query, setQuery] = useState("");
-  const [typeFilter, setTypeFilter] = useState<StockMovementType | "all">("all");
+  const [typeFilter, setTypeFilter] = useState<StockMovementType | "all">(
+    "all",
+  );
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [skuFilter, setSkuFilter] = useState<string | null>(initialSku);
@@ -350,6 +359,7 @@ export function StockMovementHistoryView({
 
       {/* Filter Bottom Sheet */}
       <FilterSheet
+        applyDisabled={Boolean(draftFrom && draftTo && draftFrom > draftTo)}
         open={filterOpen}
         title="Filter Movement History"
         onClose={() => setFilterOpen(false)}
@@ -416,30 +426,12 @@ export function StockMovementHistoryView({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="flex flex-col gap-1">
-            <label className="text-[12px] font-semibold text-fg-secondary">
-              Start Date
-            </label>
-            <input
-              type="date"
-              value={draftFrom}
-              onChange={(e) => setDraftFrom(e.target.value)}
-              className="ds-focus-ring min-h-touch w-full rounded-md border border-edge-default bg-surface px-2.5 text-[13px] text-fg-primary"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-[12px] font-semibold text-fg-secondary">
-              End Date
-            </label>
-            <input
-              type="date"
-              value={draftTo}
-              onChange={(e) => setDraftTo(e.target.value)}
-              className="ds-focus-ring min-h-touch w-full rounded-md border border-edge-default bg-surface px-2.5 text-[13px] text-fg-primary"
-            />
-          </div>
-        </div>
+        <StockDateRange
+          from={draftFrom}
+          to={draftTo}
+          setFrom={setDraftFrom}
+          setTo={setDraftTo}
+        />
 
         <div className="flex flex-col gap-1">
           <label className="text-[12px] font-semibold text-fg-secondary">
