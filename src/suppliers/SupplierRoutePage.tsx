@@ -1,3 +1,5 @@
+import { useAuth } from "../auth/AuthContext";
+import { CloudPurchasing } from "./CloudPurchasing";
 import { useProductCatalog } from "../data";
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -10,6 +12,14 @@ import { PurchasesPage } from "../purchases/components/PurchasesPage";
 import type { SupplierDetailsTab } from "./types/supplier";
 
 export default function SupplierRoutePage() {
+  const user = useAuth().session!.user;
+  const { pathname, search } = useLocation();
+  if (user.isDemo) return <DemoSuppliers />;
+  if (user.role !== "owner") return <p>Owner access required.</p>;
+  return <CloudPurchasing key={user.id + pathname + search} userId={user.id} />;
+}
+
+function DemoSuppliers() {
   const navigate = useNavigate();
   const { products } = useProductCatalog();
   const { pathname, search } = useLocation();
