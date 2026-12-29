@@ -1,3 +1,5 @@
+import { useAuth } from "../auth/AuthContext";
+import { CloudCustomers } from "../cloud-customers/CloudCustomers";
 import { createCustomerRepository } from "../customers/repository/customerRepository";
 import { createCustomerLedgerRepository } from "../customers/repository/customerLedgerRepository";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
@@ -14,6 +16,20 @@ export default function CustomerRoutePage({
 }: {
   section: CustomerModuleSection;
 }) {
+  const user = useAuth().session!.user;
+  const location = useLocation();
+  if (user.isDemo) return <DemoCustomers section={section} />;
+  if (user.role !== "owner") return <p>Owner access required.</p>;
+  return (
+    <CloudCustomers
+      key={user.id + location.pathname + location.search}
+      userId={user.id}
+      section={section}
+    />
+  );
+}
+
+function DemoCustomers({ section }: { section: CustomerModuleSection }) {
   const [hidden, setHidden] = useFinancialPrivacy();
   const location = useLocation();
   const navigate = useNavigate();

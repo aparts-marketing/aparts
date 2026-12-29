@@ -59,51 +59,68 @@ export function History({
           <button className={primary} onClick={() => window.print()}>
             Print / Save PDF
           </button>
+          {bill.customer_id && (
+            <Link
+              className={button}
+              to={
+                "/customers?account=" +
+                bill.customer_id +
+                (posted && due(data, bill.id) > 0 ? "&invoice=" + bill.id : "")
+              }
+            >
+              {posted && due(data, bill.id) > 0
+                ? "Collect payment"
+                : "Customer ledger"}
+            </Link>
+          )}
           {posted && (
             <Link className={button} to={"/sales-returns?invoice=" + bill.id}>
               Return or exchange
             </Link>
           )}
-          {posted && !related.length && !bill.snapshot.original && (
-            <>
-              <Link className={button} to={"/billing?revise=" + bill.id}>
-                Correct invoice
-              </Link>
-              <button
-                className="text-red-700 min-h-11"
-                onClick={() => show(!cancel)}
-              >
-                {cancel ? "Keep invoice" : "Cancel invoice"}
-              </button>
-              {cancel && (
-                <form
-                  className={card}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    post("cancel", {
-                      sale: bill.id,
-                      reason: new FormData(e.currentTarget).get("reason"),
-                    });
-                  }}
+          {posted &&
+            due(data, bill.id) === bill.net - bill.snapshot.paid &&
+            !related.length &&
+            !bill.snapshot.original && (
+              <>
+                <Link className={button} to={"/billing?revise=" + bill.id}>
+                  Correct invoice
+                </Link>
+                <button
+                  className="text-red-700 min-h-11"
+                  onClick={() => show(!cancel)}
                 >
-                  <label>
-                    Cancellation reason
-                    <input
-                      required
-                      name="reason"
-                      className={input}
-                      maxLength={240}
-                    />
-                  </label>
-                  <p>
-                    Reverse the sale, payment and stock. Handle any actual
-                    refund separately.
-                  </p>
-                  <button className={primary}>Confirm cancellation</button>
-                </form>
-              )}
-            </>
-          )}
+                  {cancel ? "Keep invoice" : "Cancel invoice"}
+                </button>
+                {cancel && (
+                  <form
+                    className={card}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      post("cancel", {
+                        sale: bill.id,
+                        reason: new FormData(e.currentTarget).get("reason"),
+                      });
+                    }}
+                  >
+                    <label>
+                      Cancellation reason
+                      <input
+                        required
+                        name="reason"
+                        className={input}
+                        maxLength={240}
+                      />
+                    </label>
+                    <p>
+                      Reverse the sale, payment and stock. Handle any actual
+                      refund separately.
+                    </p>
+                    <button className={primary}>Confirm cancellation</button>
+                  </form>
+                )}
+              </>
+            )}
           {bill.revises_id && (
             <Link className={button} to={"/sales?invoice=" + bill.revises_id}>
               View original
