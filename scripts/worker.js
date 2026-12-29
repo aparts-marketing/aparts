@@ -46,9 +46,26 @@ self.addEventListener("fetch", (event) => {
     !/^\/(api|auth|_vercel)(\/|$)/.test(url.pathname);
   const key = route ? "/index.html" : url.pathname;
   if (!files.has(key) || (!route && url.search)) return;
-  event.respondWith(
-    caches
-      .open(release)
-      .then(async (cache) => (await cache.match(key)) ?? fetch(request)),
-  );
+  event.respondWith(serve(request, key, route));
 });
+
+async function serve(request, key, route) {
+  let cached;
+  try {
+    cached = await (await caches.open(release)).match(key);
+  } catch {
+    // Storage may be unavailable even when the network works.
+    return fetch(request);
+  }
+  if (!cached) return fetch(request);
+  // Workers can redirect /index.html to /. Navigation requests in manual
+  // redirect mode reject a cached response that has followed a redirect.
+  if (route && cached.redirected) {
+    return new Response(cached.body, {
+      status: cached.status,
+      statusText: cached.statusText,
+      headers: cached.headers,
+    });
+  }
+  return cached;
+}

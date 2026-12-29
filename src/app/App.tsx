@@ -1,3 +1,4 @@
+import { LiveInventory } from "../inventory/LiveInventory";
 import {
   loadSyncState,
   saveSyncState,
@@ -220,7 +221,16 @@ function SignedInApp() {
                 />
                 <Route
                   path="/inventory"
-                  element={<InventoryPage role={role} />}
+                  element={
+                    session!.user.isDemo ? (
+                      <InventoryPage role={role} />
+                    ) : (
+                      <LiveInventory
+                        key={session!.user.id}
+                        user={session!.user}
+                      />
+                    )
+                  }
                 />
                 <Route
                   path="/billing"
