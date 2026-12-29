@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   SlidersHorizontal,
   PackageX,
@@ -71,7 +71,15 @@ export function CloudStock({
   const [state, setState] = useState("loading");
   const [revision, setRevision] = useState(0);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState(damage ? "Open" : "All");
+  const [params] = useSearchParams();
+  const requested = params.get("filter");
+  const [filter, setFilter] = useState(
+    damage
+      ? "Open"
+      : requested === "Low" || requested === "Negative"
+        ? requested
+        : "All",
+  );
   const [selection, setSelection] = useState<Selection | null>(null);
   const [message, setMessage] = useState("");
   useEffect(() => {

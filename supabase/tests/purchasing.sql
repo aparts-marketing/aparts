@@ -83,6 +83,15 @@ begin
   if not exists(select from public.costs where product_id=product and avg_unit=6800.5)
     or (select sum(delta) from public.ledger where account_id=supplier)<>141600 then raise exception 'average or supplier freight';end if;
 end $$;
+do $$
+declare today date:=(now() at time zone 'Asia/Kolkata')::date;
+  report jsonb:=public.cloud_report(today-1,today);
+begin
+  if report#>>'{purchases,goods}'<>'141500' or report#>>'{purchases,freight}'<>'1101'
+    or report#>>'{purchases,received}'<>'21' or report#>>'{payments,carrier}'<>'1001'
+    or report#>>'{payments,supplier}'<>'0' or report#>>'{balances,supplier}'<>'141600'
+    or report#>>'{balances,carrier}'<>'0' then raise exception 'purchase report %',report; end if;
+end $$;
 set constraints all immediate;
 reset role;
 update public.profiles set role='admin' where id=auth.uid();

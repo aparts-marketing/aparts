@@ -82,6 +82,17 @@ begin
   perform public.post_cloud_customer(gen_random_uuid(),d,'edit',args||'{"version":7,"name":"Updated","location":"Kochi","phone":"9876543210"}');
   if public.cloud_customer_book(customer)->>'name'<>'Updated' then raise exception 'edit failed';end if;
 end $$;
+do $$
+declare today date:=(now() at time zone 'Asia/Kolkata')::date;
+  report jsonb:=public.cloud_report(today-1,today);
+begin
+  if report#>>'{sales,net}'<>'210000' or report#>>'{payments,collections}'<>'320000'
+    or report#>>'{payments,checkout}'<>'20000' or report#>>'{payments,refunds}'<>'80000'
+    or report#>>'{balances,customer}'<>'0' or report#>>'{payments,cash}'<>'-60000'
+    or report#>>'{payments,upi}'<>'320000' then raise exception 'receipt report %',report; end if;
+  if jsonb_array_length(public.cloud_events(today,today,false,'customer'))<>2
+    or public.cloud_events(today,today,true)::text like '%9876543210%' then raise exception 'activity disclosure or receipt count'; end if;
+end $$;
 set constraints all immediate;
 reset role;
 update public.profiles set role='admin' where id=auth.uid();

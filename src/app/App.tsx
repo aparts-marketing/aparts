@@ -44,6 +44,7 @@ const SyncCenterPage = lazy(() =>
   })),
 );
 const SettingsRoutePage = lazy(() => import("./SettingsRoutePage"));
+const CloudReports = lazy(() => import("../cloud-reports/CloudReports"));
 const ReportsRoutePage = lazy(() => import("./ReportsRoutePage"));
 const SalesRoutePage = lazy(() => import("./SalesRoutePage"));
 
@@ -114,6 +115,14 @@ function SignedInApp() {
   const { pathname } = useLocation();
   const { session, isOnline } = useAuth();
   const role = session!.user.role;
+  const liveOverview = session!.user.isDemo ? null : (
+    <Suspense fallback={<p role="status">Loading cloud records…</p>}>
+      <CloudReports
+        key={session!.user.id + pathname + role}
+        user={session!.user}
+      />
+    </Suspense>
+  );
   const queue = useState(loadSyncState);
   const [snapshot, setSnapshot] = queue;
   const counts = getQueueCounts(snapshot.operations);
@@ -213,10 +222,12 @@ function SignedInApp() {
                 <Route
                   path="/"
                   element={
-                    <HomePage
-                      role={role}
-                      ownerName={role === "admin" ? "Staff" : "Owner"}
-                    />
+                    liveOverview ?? (
+                      <HomePage
+                        role={role}
+                        ownerName={role === "admin" ? "Staff" : "Owner"}
+                      />
+                    )
                   }
                 />
                 <Route
@@ -285,7 +296,7 @@ function SignedInApp() {
                   path="/reports"
                   element={
                     <Suspense fallback={<p role="status">Loading reports…</p>}>
-                      <ReportsRoutePage />
+                      {liveOverview ?? <ReportsRoutePage />}
                     </Suspense>
                   }
                 />
@@ -315,7 +326,7 @@ function SignedInApp() {
                   path="/activity-history"
                   element={
                     <Suspense fallback={<p role="status">Loading activity…</p>}>
-                      <ActivityHistoryRoutePage />
+                      {liveOverview ?? <ActivityHistoryRoutePage />}
                     </Suspense>
                   }
                 />
@@ -410,7 +421,16 @@ function SignedInApp() {
                 {/* Add Product screen (/inventory/new) */}
                 <Route
                   path="/inventory/new"
-                  element={<AddProductPage userRole={role} />}
+                  element={
+                    session!.user.isDemo ? (
+                      <AddProductPage userRole={role} />
+                    ) : (
+                      <LiveInventory
+                        key={session!.user.id}
+                        user={session!.user}
+                      />
+                    )
+                  }
                 />
 
                 {["/suppliers", "/purchases", "/purchases/new"].map((path) => (
@@ -437,7 +457,7 @@ function SignedInApp() {
                 {/* Transaction history route (/transactions) — separate from /sales */}
                 <Route
                   path="/transactions"
-                  element={<TransactionHistoryPage />}
+                  element={liveOverview ?? <TransactionHistoryPage />}
                 />
 
                 {/* Branded 404 fallback for unknown routes */}

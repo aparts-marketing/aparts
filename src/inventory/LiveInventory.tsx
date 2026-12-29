@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useInventoryViewMode } from "./useInventoryViewMode";
 import { useEffect, useState } from "react";
 import { CreateCloudProduct } from "./CreateCloudProduct";
@@ -58,12 +58,17 @@ function CloudStock({
   const [selected, select] = useState<Product | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [category, setCategory] = useState("");
-  const [filter, setFilter] = useState("active");
+  const { pathname, search: query } = useLocation();
+  const [filter, setFilter] = useState(
+    new URLSearchParams(query).get("filter") === "unknown"
+      ? "unknown"
+      : "active",
+  );
   const [sort, setSort] = useState("sku");
   const { viewMode: view, setViewMode: setView } = useInventoryViewMode(
     user.id,
   );
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(pathname === "/inventory/new");
   const [saved, setSaved] = useState("");
   const [rows, setRows] = useState<Product[] | null>(null);
   const [failed, setFailed] = useState(false);

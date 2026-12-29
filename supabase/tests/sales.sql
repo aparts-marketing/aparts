@@ -59,6 +59,8 @@ begin
     then raise exception 'bad correction';end if;
   perform public.post_cloud_sale(gen_random_uuid(),d,'cancel',jsonb_build_object('sale',revised,'reason','Cancelled'));
   if (select qty from public.inventory)<>8 then raise exception 'bad reversal';end if;
+  if (public.cloud_report(current_date-1,current_date+1)#>>'{sales,profit}')::numeric is distinct from 1000
+    then raise exception 'wrong gross profit after exchange and reversals'; end if;
   perform public.post_cloud_sale(gen_random_uuid(),d,'manual',jsonb_build_object('product',prod,'qty',1,'condition','good','amount',100,
     'method','cash','reason','Missing receipt'));
   if (select qty from public.inventory)<>9 then raise exception 'bad manual return';end if;
@@ -77,6 +79,20 @@ begin
     raise exception 'changed command accepted';
   exception when invalid_parameter_value then null;end;
 end $$;
+do $$
+declare today date:=(now() at time zone 'Asia/Kolkata')::date;
+  report jsonb:=public.cloud_report(today-1,today);
+begin
+  if report#>>'{sales,gross}'<>'149000' or report#>>'{sales,reversals}'<>'20000'
+    or report#>>'{sales,returns}'<>'18100' or report#>>'{sales,net}'<>'110900'
+    or report#>>'{stock,negative}'<>'1' or report#>>'{stock,damaged}'<>'1'
+    or report#>>'{sales,profit}' is not null then raise exception 'sale report %',report; end if;
+  if not exists(select from jsonb_array_elements(public.cloud_events(today,today,false,'sale')) e
+    where e->>'operation'='sale.revise' and jsonb_array_length(e->'payments')=2)
+    then raise exception 'revision payment pair missing'; end if;
+  if jsonb_array_length(public.cloud_events(today,today,false,'sale'))<>8
+    or public.cloud_report(today-2,today-1)#>>'{sales,net}'<>'0' then raise exception 'wrong event window'; end if;
+end $$;
 set constraints all immediate;
 reset role;
 update public.profiles set role='admin' where id=auth.uid();
@@ -85,5 +101,10 @@ do $$ begin
   if exists(select from public.sales) or exists(select from public.sale_lines) then raise exception 'staff read sale';end if;
   perform public.post_cloud_sale(gen_random_uuid(),gen_random_uuid(),'sale','{}');
   raise exception 'staff posted sale';
+exception when insufficient_privilege then null;end $$;
+do $$ begin
+  if public.cloud_report(current_date,current_date)-'stock'<>'{}'::jsonb then raise exception 'staff report exposure';end if;
+  perform public.cloud_events(current_date,current_date,true);
+  raise exception 'staff activity exposure';
 exception when insufficient_privilege then null;end $$;
 rollback;
