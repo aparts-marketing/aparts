@@ -24,3 +24,16 @@ Inventory → Cloud inventory → Add cloud product വഴി സാമ്പി
 ```sh
 VITE_AUTH_MODE=supabase VITE_SUPABASE_URL=https://demo.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummy npm run dev -- --port 5197 --host 127.0.0.1 --strictPort
 ```
+
+## Phase 31.3 — Product details, stock and prices
+
+Phase 31.2 ഉപയോഗിക്കുന്ന പ്രോജക്റ്റിൽ Supabase SQL Editor വഴി [20261230000300_cloud_catalog.sql](../supabase/migrations/20261230000300_cloud_catalog.sql) മാത്രം പ്രവർത്തിപ്പിക്കുക. ഈ ഫയൽ change_cloud_product എന്ന function ചേർക്കുന്നു. നിലവിലെ ഉൽപ്പന്നങ്ങളുടെ എണ്ണമോ വിലയോ മാറില്ല.
+
+- Inventory → Cloud inventory തുറന്ന് ഉൽപ്പന്നം തിരഞ്ഞെടുക്കുക. സ്വകാര്യ ഫോട്ടോ കാണാൻ Supabase സെഷൻ ആവശ്യമാണ്. പട്ടികയിലോ ഗ്രിഡിലോ ഫോട്ടോ സ്ക്രീനിൽ എത്തുമ്പോൾ ലോഡ് ചെയ്യും.
+- Edit product വഴി പേര്, വിഭാഗം, Retail, Wholesale മാറ്റാം. New category വഴി പുതിയ വിഭാഗം ചേർക്കാം. വില രൂപയിൽ നൽകുക. ഡാറ്റാബേസിൽ പൈസയായി സൂക്ഷിക്കും. ഒഴിഞ്ഞ വിലയും പൂജ്യവും വ്യത്യസ്തമാണ്. വിലമാറ്റങ്ങൾ price_history പട്ടികയിൽ രേഖപ്പെടുത്തും.
+- Update stock വഴി ഇപ്പോഴുള്ള ആകെ എണ്ണം അല്ലെങ്കിൽ manual നിലയും കാരണവും നൽകുക. മുമ്പ് എണ്ണം അറിയില്ലെങ്കിൽ ആദ്യ എണ്ണമായി സൂക്ഷിക്കും. മാറ്റം movements, audit_log പട്ടികകളിൽ കാണാം. കുറഞ്ഞ സ്റ്റോക്ക് പരിധി ഉടമയ്ക്ക് മാത്രം മാറ്റാം.
+- Owner-ന് Archive ചെയ്യാനും Archived തിരഞ്ഞെടുത്ത് Restore ചെയ്യാനും കഴിയും. വിലയും സ്റ്റോക്കും ചരിത്രവും നിലനിൽക്കും.
+- മറ്റൊരു ഉപകരണത്തിൽ മാറ്റം വന്നാൽ പഴയ ഫോം സേവ് ചെയ്യാൻ അനുവദിക്കില്ല. ഫോം അടച്ച് Refresh അമർത്തി പുതിയ വിവരം പരിശോധിക്കുക.
+- നിലവിൽ വിലയും വിഭാഗവും ഉൽപ്പന്നം സേവ് ചെയ്തശേഷം Edit product വഴി നൽകണം. ഫോട്ടോ മാറ്റൽ, വാങ്ങൽ ചെലവ്, ഓഫ്ലൈൻ എഴുത്ത് എന്നിവ ഈ ഘട്ടത്തിൽ ലഭ്യമല്ല. Billing, Stock Adjustments എന്നീ പ്രത്യേക പേജുകൾ ഡെമോയാണ്.
+
+ലോക്കൽ പരിശോധനയിൽ PostgreSQL 16.4, മാതൃകാ Storage പട്ടികകൾ, 320px Chromium, അനുകരിച്ച API എന്നിവ ഉപയോഗിച്ചു. ലൈവ് Supabase-ൽ മൈഗ്രേഷനുശേഷം ഒരു ഉൽപ്പന്നം തുറന്ന് ആദ്യ എണ്ണം നൽകി Refresh ചെയ്യുക. മറ്റൊരു ഉപകരണത്തിലും അതേ എണ്ണം കാണുമെന്ന് ഉറപ്പാക്കുക.

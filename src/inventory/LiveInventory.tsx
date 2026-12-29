@@ -1,20 +1,20 @@
+import { useInventoryViewMode } from "./useInventoryViewMode";
 import { useEffect, useState } from "react";
 import { CreateCloudProduct } from "./CreateCloudProduct";
 import type { AuthSessionUser } from "../auth/authTypes";
 import { getSupabaseClient } from "../supabase/client";
 import { InventoryPage } from "./InventoryPage";
 
-type Product = {
-  id: string;
-  sku: string;
-  name: string;
-  inventory: {
-    mode: "manual" | "counted";
-    qty: number | null;
-    low_limit: number | null;
-    level: string | null;
-  } | null;
-};
+import {
+  CloudDetails,
+  Photo,
+  Prices,
+  stockText,
+  type Product,
+  type Category,
+} from "./CloudDetails";
+import { InventoryViewSwitcher } from "./InventoryViewSwitcher";
+import { PriceDisplaySelector } from "./PriceDisplaySelector";
 
 export function LiveInventory({ user }: { user: AuthSessionUser }) {
   const [demo, setDemo] = useState(false);
@@ -50,6 +50,14 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
 }
 
 function CloudStock({ user }: { user: AuthSessionUser }) {
+  const [selected, select] = useState<Product | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [category, setCategory] = useState("");
+  const [filter, setFilter] = useState("active");
+  const [sort, setSort] = useState("sku");
+  const { viewMode: view, setViewMode: setView } = useInventoryViewMode(
+    user.id,
+  );
   const [creating, setCreating] = useState(false);
   const [saved, setSaved] = useState("");
   const [rows, setRows] = useState<Product[] | null>(null);
@@ -63,11 +71,21 @@ function CloudStock({ user }: { user: AuthSessionUser }) {
       const db = getSupabaseClient();
       if (!db) throw Error("Unavailable");
       const items: Product[] = [];
+      const { data: cats, error: catError } = await db
+        .from("categories")
+        .select("id,name,parent_id")
+        .eq("archived", false)
+        .order("name")
+        .abortSignal(signal);
+      if (catError || !cats) throw Error();
+      if (!signal.aborted) setCategories(cats);
       for (;;) {
         const { data, error } = await db
           .from("products")
-          .select("id,sku,name,inventory(mode,qty,low_limit,level)")
-          .eq("archived", false)
+          .select(
+            "id,sku,name,category_id,retail,wholesale,archived,version,photos(object_key,position),inventory(mode,qty,low_limit,level,version)",
+          )
+
           .order("sku")
           .range(items.length, items.length + 199)
           .abortSignal(signal)
@@ -84,11 +102,33 @@ function CloudStock({ user }: { user: AuthSessionUser }) {
     return () => controller.abort();
   }, [refresh]);
   const term = search.trim().toLowerCase();
-  const visible = rows?.filter((p) =>
-    (p.name + " " + p.sku).toLowerCase().includes(term),
-  );
+  const visible = rows
+    ?.filter((p) => {
+      const s = p.inventory;
+      const low =
+        (s?.mode === "counted" &&
+          s.qty != null &&
+          s.qty <= (s.low_limit ?? 0)) ||
+        ["Low", "Very Low", "Out of Stock"].includes(s?.level ?? "");
+      return (
+        Boolean(p.archived) === (filter === "archived") &&
+        (!category || (p.category_id ?? "none") === category) &&
+        (filter !== "low" || low) &&
+        (filter !== "unknown" || (s?.qty == null && !s?.level)) &&
+        (p.name + " " + p.sku).toLowerCase().includes(term)
+      );
+    })
+    .sort((a, b) =>
+      sort === "name"
+        ? a.name.localeCompare(b.name)
+        : sort === "recent"
+          ? b.sku.localeCompare(a.sku, undefined, { numeric: true })
+          : a.sku.localeCompare(b.sku, undefined, { numeric: true }),
+    );
+  const control =
+    "min-h-11 min-w-0 rounded-lg bg-white border border-edge-subtle px-2 text-sm";
   return (
-    <section className="mx-auto max-w-3xl space-y-4">
+    <section className="mx-auto max-w-5xl space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-bold text-lg">Cloud stock</h2>
         <button
@@ -104,9 +144,9 @@ function CloudStock({ user }: { user: AuthSessionUser }) {
         </button>
       </div>
       <p className="text-sm">
-        Billing and stock adjustments still use demo data.
+        Billing and the separate Stock Adjustments page use demo data.
       </p>
-      {saved && <p role="status">Product saved · {saved}</p>}
+      {saved && <p role="status">{saved}</p>}
       {rows &&
         (creating ? (
           <CreateCloudProduct
@@ -115,7 +155,9 @@ function CloudStock({ user }: { user: AuthSessionUser }) {
             onCancel={() => setCreating(false)}
             onSaved={(sku) => {
               setCreating(false);
-              setSaved(sku);
+              setCategory("");
+              setFilter("active");
+              setSaved("Product saved · " + sku);
               setSearch(sku);
               setRows(null);
               setRefresh((r) => r + 1);
@@ -150,36 +192,115 @@ function CloudStock({ user }: { user: AuthSessionUser }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <select
+              aria-label="Category filter"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className={control}
+            >
+              <option value="">All categories</option>
+              <option value="none">Uncategorized</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Stock filter"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className={control}
+            >
+              <option value="active">Active stock</option>
+              <option value="low">Low or out</option>
+              <option value="unknown">Unknown stock</option>
+              <option value="archived">Archived</option>
+            </select>
+            <select
+              aria-label="Sort products"
+              className={control + " col-span-2 sm:col-span-1"}
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              <option value="sku">SKU order</option>
+              <option value="recent">Newest first</option>
+              <option value="name">Name A–Z</option>
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <PriceDisplaySelector />
+            <InventoryViewSwitcher viewMode={view} onChangeViewMode={setView} />
+          </div>
+          <p className="text-sm text-slate-600">{visible?.length} products</p>
           {!visible?.length && <p role="status">No matching products.</p>}
-          <ul className="space-y-2">
-            {visible?.map(({ id, name, sku, inventory: s }) => {
-              const low =
-                s?.mode === "counted" &&
-                s.qty !== null &&
-                s.low_limit !== null &&
-                s.qty <= s.low_limit;
-              return (
-                <li
-                  key={id}
-                  className="rounded-xl border border-edge-subtle p-4 bg-white break-words"
+          <ul
+            className={
+              view === "grid"
+                ? "grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4"
+                : "space-y-2"
+            }
+          >
+            {visible?.map((p) => (
+              <li key={p.id} className="min-w-0">
+                <button
+                  className={
+                    "flex w-full h-full gap-3 rounded-xl border border-edge-subtle bg-white p-3 text-left shadow-sm hover:border-teal-600 " +
+                    (view === "grid" ? "flex-col" : "items-start")
+                  }
+                  onClick={() => select(p)}
                 >
-                  <h3 className="font-semibold">{name}</h3>
-                  <p className="text-sm">{sku}</p>
-                  <p className="mt-2">
-                    {s?.mode === "manual"
-                      ? (s.level ?? "Status unknown")
-                      : s?.qty == null
-                        ? "Stock unknown"
-                        : s.qty < 0
-                          ? "Negative stock · " + s.qty
-                          : s.qty === 0
-                            ? "Out of stock"
-                            : s.qty + " in stock" + (low ? " · Low stock" : "")}
-                  </p>
-                </li>
-              );
-            })}
+                  <Photo p={p} />
+                  <div className="min-w-0 w-full space-y-1 break-words">
+                    <h3 className="font-bold">{p.name}</h3>
+                    <div className="text-xs text-slate-500">
+                      {p.sku} ·{" "}
+                      {categories.find((c) => c.id === p.category_id)?.name ??
+                        "Uncategorized"}
+                    </div>
+                    <div
+                      className={
+                        "text-sm font-medium " +
+                        (/low|negative|out of stock/i.test(stockText(p))
+                          ? "text-amber-800"
+                          : "text-teal-800")
+                      }
+                    >
+                      {stockText(p)}
+                    </div>
+                    <Prices p={p} />
+                  </div>
+                </button>
+              </li>
+            ))}
           </ul>
+          {selected && (
+            <CloudDetails
+              user={user}
+              p={selected}
+              products={rows}
+              categories={categories}
+              close={() => select(null)}
+              saved={(action) => {
+                setSaved(
+                  selected.sku +
+                    " · " +
+                    {
+                      edit: "Product updated",
+                      stock: "Stock updated",
+                      archive: "Product archived",
+                      restore: "Product restored",
+                    }[action],
+                );
+                setFilter(action === "archive" ? "archived" : "active");
+                setCategory("");
+                select(null);
+                setRows(null);
+                setRefresh((r) => r + 1);
+              }}
+            />
+          )}
         </>
       )}
     </section>

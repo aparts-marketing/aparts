@@ -1,6 +1,6 @@
 # APARTS Marketing — പദ്ധതി തുടരാൻ
 
-**Phase 30 Owner ലോഗിൻ സ്ഥിരീകരിച്ചു. Phase 31.2 ഉൽപ്പന്നം ചേർക്കൽ ലോക്കലിൽ തയ്യാറായി.** പുതിയ ജോലി തുടങ്ങും മുൻപ് git log, git status, GitHub main എന്നിവയുമായി ഈ കുറിപ്പ് ഒത്തുനോക്കുക. [README](../README.md), [Requirements](Requirements.md), [Frontend audit](FRONTEND_AUDIT.md), [AGENTS](../AGENTS.md) എന്നിവയും വായിക്കുക.
+**Phase 30 Owner ലോഗിൻ സ്ഥിരീകരിച്ചു. Phase 31.2 ലൈവ് പട്ടികയിൽ AP-1005, AP-1006 കണ്ടു. Phase 31.3 ലോക്കലിൽ തയ്യാറായി.** പുതിയ ജോലി തുടങ്ങും മുൻപ് git log, git status, GitHub main എന്നിവയുമായി ഈ കുറിപ്പ് ഒത്തുനോക്കുക. [README](../README.md), [Requirements](Requirements.md), [Frontend audit](FRONTEND_AUDIT.md), [AGENTS](../AGENTS.md) എന്നിവയും വായിക്കുക.
 
 ## മുൻഗണനകൾ
 
@@ -27,7 +27,7 @@
 
 Phase 29 മൈഗ്രേഷൻ വിജയിച്ചതും 30 പട്ടികകളും സ്ക്രീൻഷോട്ടിൽ കണ്ടു. ഉപയോക്താവ് Supabase അക്കൗണ്ട് സൃഷ്ടിച്ചതായി അറിയിച്ചു. [Phase 30](PHASE_30_AUTH.md) Owner SQL, ലോഗിൻ, റോൾ പരിശോധന, റിക്കവറി എന്നിവ തയ്യാറാക്കി. ലോക്കൽ പരിശോധനയ്ക്ക് അനുകരിച്ച API മറുപടികളാണ് ഉപയോഗിച്ചത്. Cloudflare ബിൽഡ് വിജയിച്ചു. Owner ലോഗിൻ ഉപയോക്താവ് സ്ഥിരീകരിച്ചു. RLS പരിശോധനയും ഇമെയിൽ റിക്കവറിയും ബാക്കി.
 
-[Phase 31.2](PHASE_31_INVENTORY.md) ലോക്കൽ SQL, അനുകരിച്ച API പരിശോധനകൾ പൂർത്തിയായി. ലൈവ് മൈഗ്രേഷനും Storage പരിശോധനയും ബാക്കി.
+[Phase 31.3](PHASE_31_INVENTORY.md) ലോക്കൽ SQL, അനുകരിച്ച API പരിശോധനകൾ പൂർത്തിയായി. ലൈവ് മൈഗ്രേഷനും Storage പരിശോധനയും ബാക്കി.
 
 ## നിർദേശിച്ച ബാക്ക്‌എൻഡ് ക്രമം
 
@@ -48,4 +48,4 @@ Phase 29 മൈഗ്രേഷൻ വിജയിച്ചതും 30 പട്
 
 ജോലി പൂർത്തിയാകുമ്പോൾ ചെയ്ത കാര്യങ്ങൾ, ടെസ്റ്റ് ഫലം, പുഷ് ചെയ്ത പതിപ്പ്, ശേഷിക്കുന്ന പരിശോധനകൾ, അടുത്ത ഘട്ടം എന്നിവ പുതുക്കുക.
 
-Phase 31.2 സേവ് പിശക് PostgreSQL 16.4-ൽ ആവർത്തിച്ചു. മുൻ grants മാറ്റത്തിന് ശേഷവും deferred trigger ആയ first_photo പ്രവർത്തിക്കുമ്പോൾ require_photo()യിലെ SELECT FOR UPDATE 42501 നൽകി. [ഫോട്ടോ പരിശോധനയ്ക്കുള്ള തിരുത്തൽ](../supabase/migrations/20261230000200_deferred_photo_check.sql) നൽകിയപ്പോൾ ലോക്കൽ product-create.sql വിജയിച്ചു. ലൈവ് സ്ഥിരീകരണം ബാക്കി.
+Phase 31.2 സേവ് പിശക് PostgreSQL 16.4-ൽ ആവർത്തിച്ചു. മുൻ grants മാറ്റത്തിന് ശേഷവും deferred trigger ആയ first_photo പ്രവർത്തിക്കുമ്പോൾ require_photo()യിലെ SELECT FOR UPDATE 42501 നൽകി. [ഫോട്ടോ പരിശോധനയ്ക്കുള്ള തിരുത്തൽ](../supabase/migrations/20261230000200_deferred_photo_check.sql) നൽകിയപ്പോൾ ലോക്കൽ product-create.sql വിജയിച്ചു. ഉപയോക്താവിന്റെ സ്ക്രീൻഷോട്ടിൽ ഉൽപ്പന്നങ്ങൾ കണ്ടു.

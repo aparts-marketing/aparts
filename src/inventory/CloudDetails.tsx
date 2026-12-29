@@ -1,0 +1,477 @@
+import { useState, useEffect, useRef, type FormEvent } from "react";
+import { ImageOff, X } from "lucide-react";
+import { getSupabaseClient } from "../supabase/client";
+import { deviceId } from "./CreateCloudProduct";
+import type { AuthSessionUser } from "../auth/authTypes";
+import { ProductPriceDisplay } from "./ProductPriceDisplay";
+import { normalizeProductNameKey } from "../products/DuplicateProductDetector";
+
+export type Category = { id: string; name: string; parent_id: string | null };
+export type Product = {
+  id: string;
+  sku: string;
+  name: string;
+  version: number;
+  archived: boolean;
+  category_id: string | null;
+  retail: number | null;
+  wholesale: number | null;
+  photos: { object_key: string; position: number }[];
+  inventory: {
+    version: number;
+    mode: "counted" | "manual";
+    qty: number | null;
+    low_limit: number | null;
+    level: string | null;
+  } | null;
+};
+export function stockText(p: Product) {
+  const s = p.inventory;
+  if (s?.mode === "manual") return s.level ?? "Status unknown";
+  if (s?.qty == null) return "Stock unknown";
+  if (s.qty < 0) return "Negative stock · " + s.qty;
+  if (!s.qty) return "Out of stock";
+  return (
+    s.qty +
+    " in stock" +
+    (s.low_limit !== null && s.qty <= s.low_limit ? " · Low stock" : "")
+  );
+}
+export function Prices({ p }: { p: Product }) {
+  return (
+    <ProductPriceDisplay
+      layout="rows"
+      retailPricePaise={p.retail}
+      wholesalePricePaise={p.wholesale}
+    />
+  );
+}
+export function Photo({ p, large = false }: { p: Product; large?: boolean }) {
+  const path =
+    p.photos?.find((x) => x.position === 0)?.object_key ??
+    p.photos?.[0]?.object_key;
+  const ref = useRef<HTMLDivElement>(null);
+  const [url, setUrl] = useState("");
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!path) return;
+    let active = true,
+      src = "";
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        observer.disconnect();
+        getSupabaseClient()!
+          .storage.from("aparts-products")
+          .download(path)
+          .then(({ data, error }) => {
+            if (!active) return;
+            if (error || !data) {
+              setFailed(true);
+              return;
+            }
+            src = URL.createObjectURL(data);
+            setUrl(src);
+          })
+          .catch(() => {
+            if (active) setFailed(true);
+          });
+      },
+      { rootMargin: "100px" },
+    );
+    observer.observe(ref.current!);
+    return () => {
+      active = false;
+      observer.disconnect();
+      if (src) URL.revokeObjectURL(src);
+    };
+  }, [path]);
+  return (
+    <div
+      ref={ref}
+      className={
+        "grid shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-50 text-slate-400 " +
+        (large ? "h-48 w-full" : "size-20")
+      }
+    >
+      {url && !failed ? (
+        <img
+          src={url}
+          className="h-full w-full object-contain min-h-0"
+          alt={p.name}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <ImageOff aria-label="Photo unavailable" />
+      )}
+    </div>
+  );
+}
+const field =
+  "block w-full min-h-11 mt-1 rounded-lg border border-edge-default p-2 bg-white text-base";
+const button =
+  "min-h-11 px-3 rounded-lg border border-edge-default font-semibold text-sm";
+type Action = "edit" | "stock" | "archive" | "restore";
+function rupees(value: number | null) {
+  return value == null ? "" : (value / 100).toFixed(2);
+}
+function paise(value: string) {
+  return value === "" ? null : Math.round(Number(value) * 100);
+}
+export function CloudDetails({
+  p,
+  products,
+  user,
+  categories,
+  close,
+  saved,
+}: {
+  p: Product;
+  products: Product[];
+  user: AuthSessionUser;
+  categories: Category[];
+  close: () => void;
+  saved: (action: Action) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [action, setAction] = useState<Action | null>(null);
+  const [category, setCategory] = useState(p.category_id ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pending = useRef<{ key: string; id: string; time: string } | null>(
+    null,
+  );
+  const lock = useRef(false);
+  const stock = p.inventory;
+  const owner = user.role === "owner";
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  function switchTo(next: Action | null) {
+    setAction(next);
+    setError("");
+    dialog.current?.scrollTo(0, 0);
+  }
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!action || lock.current || !stock) return;
+    const form = new FormData(e.currentTarget);
+    const val = (key: string) => String(form.get(key) ?? "").trim();
+    const values: Record<string, string | number | null> = {};
+    if (action === "edit") {
+      const name = val("name");
+      const key = normalizeProductNameKey(name);
+      if (
+        !key ||
+        products.some(
+          (other) =>
+            other.id !== p.id && normalizeProductNameKey(other.name) === key,
+        )
+      ) {
+        setError("Choose a unique product name.");
+        return;
+      }
+      if (category === "new" && !val("newCategory")) {
+        setError("Enter a category name.");
+        return;
+      }
+      Object.assign(values, {
+        name,
+        category: category === "new" ? null : category || null,
+        newCategory: val("newCategory"),
+        retail: paise(val("retail")),
+        wholesale: paise(val("wholesale")),
+      });
+    } else if (action === "stock") {
+      values.reason = val("reason");
+      if (!values.reason) {
+        setError("Enter a reason for the change.");
+        return;
+      }
+      if (stock.mode === "manual") values.level = val("level");
+      else {
+        values.qty = Number(val("qty"));
+        if (owner)
+          values.threshold = val("threshold") ? Number(val("threshold")) : null;
+      }
+    }
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const key = JSON.stringify([action, values]);
+      if (pending.current?.key !== key)
+        pending.current = {
+          key,
+          id: crypto.randomUUID(),
+          time: new Date().toISOString(),
+        };
+      const op = pending.current;
+      const { data, error: issue } = await getSupabaseClient()!.rpc(
+        "change_cloud_product",
+        {
+          p_command: op.id,
+          p_device: deviceId(user.id),
+          p_time: op.time,
+          p_product: p.id,
+          p_version: p.version,
+          p_stock_version: stock.version,
+          p_action: action,
+          p_values: values,
+        },
+      );
+      if (issue || data?.id !== p.id) {
+        setError(
+          (
+            {
+              PT409:
+                "Product changed. Close this window and refresh before trying again.",
+              PGRST202:
+                "Product updates require the Phase 31.3 database update.",
+              "42501": "Your account cannot make this change.",
+              "23505": "Product or category name already exists.",
+              "22023": "Check the fields and make sure the stock has changed.",
+            } as Record<string, string>
+          )[issue?.code ?? ""] ??
+            "Save not confirmed. Check your connection and retry.",
+        );
+        return;
+      }
+      saved(action);
+    } catch {
+      setError("Save not confirmed. Check your connection and retry.");
+    } finally {
+      setBusy(false);
+      lock.current = false;
+    }
+  }
+  return (
+    <dialog
+      ref={dialog}
+      aria-label="Product details"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) close();
+      }}
+      className="m-auto w-[calc(100%-1.5rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-white p-4 text-slate-900 backdrop:bg-slate-900/50"
+    >
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="min-w-0">
+          <div className="text-sm text-slate-500">{p.sku}</div>
+          <h2 className="text-lg font-bold break-words">{p.name}</h2>
+        </div>
+        <button
+          aria-label="Close details"
+          disabled={busy}
+          className="grid size-11 shrink-0 place-items-center"
+          onClick={close}
+        >
+          <X />
+        </button>
+      </div>
+      {!action ? (
+        <div className="space-y-4">
+          <Photo p={p} large />
+          <div className="text-sm text-slate-600">
+            {categories.find((c) => c.id === p.category_id)?.name ??
+              "Uncategorized"}{" "}
+            · {p.archived ? "Archived" : "Active"}
+          </div>
+          <div className="rounded-xl bg-teal-50 p-3 text-teal-900">
+            <strong>{stockText(p)}</strong>
+            <p className="text-sm">
+              {stock?.mode === "manual" ? "Manual status" : "Counted pieces"}
+              {stock?.low_limit != null
+                ? " · Low at " + stock.low_limit + " pcs"
+                : ""}
+            </p>
+          </div>
+          <Prices p={p} />
+          <div className="flex flex-wrap gap-2">
+            {!p.archived && (
+              <>
+                <button className={button} onClick={() => switchTo("edit")}>
+                  Edit product
+                </button>
+                <button className={button} onClick={() => switchTo("stock")}>
+                  Update stock
+                </button>
+              </>
+            )}
+            {owner && (
+              <button
+                className={button + " text-red-700"}
+                onClick={() => switchTo(p.archived ? "restore" : "archive")}
+              >
+                {p.archived ? "Restore" : "Archive"}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={submit}>
+          <fieldset disabled={busy} className="min-w-0 space-y-4 text-sm">
+            {action === "edit" ? (
+              <>
+                <label className="block">
+                  Product name
+                  <input
+                    className={field}
+                    required
+                    maxLength={160}
+                    name="name"
+                    defaultValue={p.name}
+                  />
+                </label>
+                <label className="block">
+                  Category
+                  <select
+                    className={field}
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                  >
+                    <option value="">Uncategorized</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                    <option value="new">+ New category</option>
+                  </select>
+                </label>
+                {category === "new" && (
+                  <label className="block">
+                    New category
+                    <input
+                      className={field}
+                      name="newCategory"
+                      required
+                      maxLength={80}
+                    />
+                  </label>
+                )}
+                {(["retail", "wholesale"] as const).map((k) => (
+                  <label className="block capitalize" key={k}>
+                    {k} price (₹)
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      max="999999999.99"
+                      inputMode="decimal"
+                      className={field}
+                      defaultValue={rupees(p[k])}
+                      name={k}
+                      placeholder="Not set"
+                    />
+                  </label>
+                ))}
+              </>
+            ) : action === "stock" ? (
+              <>
+                <p>Current · {stockText(p)}</p>
+                {stock?.mode === "manual" ? (
+                  <label className="block">
+                    New status
+                    <select
+                      className={field}
+                      name="level"
+                      required
+                      defaultValue={stock.level ?? ""}
+                    >
+                      <option value="" disabled>
+                        Choose status
+                      </option>
+                      {[
+                        "Out of Stock",
+                        "Very Low",
+                        "Low",
+                        "Medium",
+                        "High",
+                      ].map((l) => (
+                        <option key={l}>{l}</option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <>
+                    <label className="block">
+                      New total count (pieces)
+                      <input
+                        className={field}
+                        type="number"
+                        name="qty"
+                        inputMode="numeric"
+                        min="0"
+                        max="2147483647"
+                        required
+                        defaultValue={stock?.qty ?? ""}
+                      />
+                    </label>
+                    {owner && (
+                      <label className="block">
+                        Low stock threshold
+                        <input
+                          className={field}
+                          type="number"
+                          min="0"
+                          max="2147483647"
+                          inputMode="numeric"
+                          name="threshold"
+                          defaultValue={stock?.low_limit ?? ""}
+                        />
+                      </label>
+                    )}
+                  </>
+                )}
+                <label className="block">
+                  Reason
+                  <input
+                    name="reason"
+                    required
+                    maxLength={240}
+                    className={field}
+                  />
+                </label>
+              </>
+            ) : (
+              <p>
+                {action === "archive"
+                  ? "Move this product to Archived? Stock and history will be kept."
+                  : "Return this product to active inventory?"}
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="text-red-700">
+                {error}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button className={button + " bg-teal-700 text-white"}>
+                {busy
+                  ? "Saving…"
+                  : action === "archive"
+                    ? "Confirm archive"
+                    : action === "restore"
+                      ? "Confirm restore"
+                      : "Save changes"}
+              </button>
+              <button
+                type="button"
+                className={button}
+                onClick={() => {
+                  setCategory(p.category_id ?? "");
+                  switchTo(null);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      )}
+    </dialog>
+  );
+}

@@ -6,7 +6,7 @@ import type { AuthSessionUser } from "../auth/authTypes";
 
 const input =
   "mt-1 block w-full min-w-0 rounded-lg border border-edge-subtle p-3 text-base";
-function deviceId(userId: string) {
+export function deviceId(userId: string) {
   const key = "aparts.cloud.device." + userId;
   const id = localStorage.getItem(key) ?? crypto.randomUUID();
   localStorage.setItem(key, id);

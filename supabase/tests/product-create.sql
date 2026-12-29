@@ -37,10 +37,41 @@ begin
     or (select count(*) from public.audit_log)<>3 or (select count(*) from storage.objects)<>3
     then raise exception 'incorrect totals'; end if;
 end $$;
+do $$
+declare
+  prod uuid:=(select id from public.products where name='Motor');
+  op uuid:=gen_random_uuid();
+  device uuid:=gen_random_uuid();
+  args jsonb:='{"qty":5,"threshold":2,"reason":"First count"}';
+begin
+  perform public.change_cloud_product(op,device,now(),prod,1,1,'stock',args);
+  perform public.change_cloud_product(op,device,now(),prod,1,1,'stock',args);
+  if (select count(*) from public.movements where product_id=prod)<>1
+    or (select qty from public.inventory where product_id=prod)<>5 then raise exception 'bad count'; end if;
+  begin
+    perform public.change_cloud_product(gen_random_uuid(),device,now(),prod,1,1,'stock',args);
+    raise exception 'stale count accepted';
+  exception when sqlstate 'PT409' then null; end;
+  perform public.change_cloud_product(gen_random_uuid(),device,now(),prod,1,2,'edit',
+    '{"name":"Motor 2","retail":12345,"wholesale":0,"category":null,"newCategory":"Fans"}');
+  if (select count(*) from public.price_history where product_id=prod)<>2
+    or not exists(select from public.products p join public.categories c on c.id=p.category_id
+      where p.id=prod and c.name='Fans' and p.retail=12345 and p.wholesale=0) then raise exception 'bad edit'; end if;
+  perform public.change_cloud_product(gen_random_uuid(),device,now(),prod,2,2,'archive','{}');
+  if not (select archived from public.products where id=prod) then raise exception 'archive failed'; end if;
+  perform public.change_cloud_product(gen_random_uuid(),device,now(),prod,3,2,'restore','{}');
+  perform public.change_cloud_product(gen_random_uuid(),device,now(),(select id from public.products where name='Filter'),
+    1,1,'stock','{"level":"High","reason":"Checked shelf"}');
+end $$;
 set constraints all immediate;
 reset role;
 update public.profiles set role='admin' where id=auth.uid();
 set local role authenticated;
+do $$ begin
+  perform public.change_cloud_product(gen_random_uuid(),gen_random_uuid(),now(),
+    (select id from public.products where name='Fan'),1,1,'archive','{}');
+  raise exception 'staff archived product';
+exception when insufficient_privilege then null; end $$;
 do $$ begin
   perform public.create_cloud_product(gen_random_uuid(),gen_random_uuid(),now(),'Fan','counted',3,1,null);
   raise exception 'staff set threshold';

@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
   });
   try {
     const p = await browser.newPage({ viewport: { width: 320, height: 740 } });
+    p.setDefaultTimeout(8000);
     await p.addInitScript(() =>
       localStorage.setItem(
         "sb-demo-auth-token",
@@ -19,6 +20,7 @@ import { existsSync } from "node:fs";
         }),
       ),
     );
+    const changes = [];
     let state = "empty",
       uploads = 0,
       calls = [];
@@ -30,6 +32,7 @@ import { existsSync } from "node:fs";
             { id: "abc", display_name: "Owner", role: "owner", active: true },
           ],
         });
+      if (path.endsWith("/categories")) return route.fulfill({ json: [] });
       if (path.endsWith("/products"))
         return route.fulfill({
           status: state === "error" ? 403 : 200,
@@ -40,7 +43,16 @@ import { existsSync } from "node:fs";
                     id: "a",
                     sku: "AP-123",
                     name: "Test fan",
-                    inventory: { mode: "counted", qty: 2, low_limit: 3 },
+                    version: 1,
+                    retail: 999,
+                    wholesale: 0,
+                    photos: [{ position: 0, object_key: "abc/sample" }],
+                    inventory: {
+                      mode: "counted",
+                      version: 1,
+                      qty: 2,
+                      low_limit: 3,
+                    },
                   },
                   {
                     id: "b",
@@ -52,6 +64,11 @@ import { existsSync } from "node:fs";
               : [],
         });
       if (path.includes("/storage/v1/object/")) {
+        if (route.request().method() === "GET")
+          return route.fulfill({
+            path: "public/sample-photos/ap-1001-1-full.jpg",
+            contentType: "image/jpeg",
+          });
         uploads++;
         return route.fulfill({ json: { Key: path } });
       }
@@ -61,6 +78,10 @@ import { existsSync } from "node:fs";
           status: calls.length === 1 ? 400 : 200,
           json: calls.length === 1 ? { message: "retry" } : { sku: "AP-123" },
         });
+      }
+      if (path.endsWith("/change_cloud_product")) {
+        changes.push(route.request().postDataJSON());
+        return route.fulfill({ json: { id: "a", sku: "AP-123" } });
       }
       return route.abort();
     });
@@ -76,6 +97,23 @@ import { existsSync } from "node:fs";
       await p.getByText("Retry", { exact: true }).click();
       await expect(p.getByText("2 in stock · Low stock")).toBeVisible();
       await expect(p.getByText("Medium", { exact: true })).toBeVisible();
+      await p.getByRole("heading", { name: "Test fan" }).click();
+      const dialog = p.getByRole("dialog", { name: "Product details" });
+      await expect(dialog.getByRole("img", { name: "Test fan" })).toBeVisible();
+      await dialog.getByText("Edit product").click();
+      await dialog.getByRole("combobox").selectOption("new");
+      await dialog.getByRole("textbox", { name: "New category" }).fill("Fans");
+      await dialog.getByLabel(/Retail price/i).fill("12.30");
+      await dialog.getByText("Save changes").click();
+      await expect(p.getByText(/Product updated/)).toBeVisible();
+      expect(changes[0].p_values.retail).toBe(1230);
+      await p.getByRole("heading", { name: "Test fan" }).click();
+      await dialog.getByText("Update stock").click();
+      await dialog.getByLabel(/New total/).fill("9");
+      await dialog.getByLabel("Reason").fill("Count");
+      await dialog.getByText("Save changes").click();
+      await expect(p.getByText(/Stock updated/)).toBeVisible();
+      expect(changes[1].p_values.qty).toBe(9);
       await p.getByLabel("Search cloud inventory").fill("456");
       await expect(p.getByText("Test fan")).toHaveCount(0);
       await expect(p.locator("body")).toHaveJSProperty("scrollWidth", 320);
