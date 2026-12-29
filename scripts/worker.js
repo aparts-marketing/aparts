@@ -14,10 +14,11 @@ self.addEventListener("install", (event) => {
               new Request(path, { cache: "reload", credentials: "omit" }),
           ),
         ),
-      ),
+      )
+      .then(() => self.skipWaiting()),
   );
 });
-// Let open tabs finish on their current version before retiring its assets.
+// Keep one previous shell for lazy modules in tabs with unfinished work.
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
@@ -25,6 +26,7 @@ self.addEventListener("activate", (event) => {
       await Promise.all(
         keys
           .filter((key) => key.startsWith(prefix) && key !== release)
+          .slice(0, -1)
           .map((key) => caches.delete(key)),
       );
       await self.clients.claim();
@@ -45,7 +47,16 @@ self.addEventListener("fetch", (event) => {
     !url.pathname.includes(".") &&
     !/^\/(api|auth|_vercel)(\/|$)/.test(url.pathname);
   const key = route ? "/index.html" : url.pathname;
-  if (!files.has(key) || (!route && url.search)) return;
+  if (!route && url.search) return;
+  if (!files.has(key)) {
+    if (
+      !route &&
+      /^\/assets\/[^/]+-[\w-]+\.(js|css|woff2?|png|svg)$/.test(key)
+    ) {
+      event.respondWith(previousAsset(request));
+    }
+    return;
+  }
   event.respondWith(serve(request, key, route));
 });
 
@@ -68,4 +79,19 @@ async function serve(request, key, route) {
     });
   }
   return cached;
+}
+
+async function previousAsset(request) {
+  try {
+    const old = (await caches.keys()).find(
+      (name) => name.startsWith(prefix) && name !== release,
+    );
+    if (old) {
+      const hit = await caches.match(request, { cacheName: old });
+      if (hit) return hit;
+    }
+  } catch {
+    // The network may still be available.
+  }
+  return fetch(request);
 }
