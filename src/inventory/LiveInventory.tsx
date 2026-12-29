@@ -445,7 +445,14 @@ function CloudStock({
             })}
           </ul>
           <footer className="text-xs leading-5 text-slate-500 text-center py-2">
-            <p>Billing uses demo data.</p>
+            {user.role === "owner" && (
+              <Link
+                className="block text-teal-700 font-semibold py-3"
+                to="/billing"
+              >
+                Open cloud billing →
+              </Link>
+            )}
             <button
               onClick={demo}
               className="min-h-11 text-teal-700 font-semibold"

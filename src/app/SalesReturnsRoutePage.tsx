@@ -1,3 +1,5 @@
+import { useAuth } from "../auth/AuthContext";
+import { CloudSales } from "../cloud-sales/CloudSales";
 import { useSearchParams } from "react-router-dom";
 import { returnInvoices } from "../integration/records";
 import { useProductCatalog } from "../data";
@@ -7,6 +9,12 @@ import "../sales-returns/returnReceiptPrint.css";
 import { hasInternalHistory } from "./routes";
 
 export default function SalesReturnsRoutePage() {
+  const user = useAuth().session!.user;
+  if (user.isDemo) return <DemoPage />;
+  if (user.role !== "owner") return <p>Owner access required.</p>;
+  return <CloudSales key={user.id} userId={user.id} />;
+}
+function DemoPage() {
   const navigate = useNavigate();
   const { products } = useProductCatalog();
   const [params] = useSearchParams();

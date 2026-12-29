@@ -1,3 +1,5 @@
+import { useAuth } from "../auth/AuthContext";
+import { CloudSales } from "../cloud-sales/CloudSales";
 import { useProductCatalog } from "../data";
 import { useNavigate } from "react-router-dom";
 import "../billing/invoicePrint.css";
@@ -12,6 +14,12 @@ import { hasInternalHistory } from "./routes";
  * `billing-preview.html`.
  */
 export default function BillingRoutePage() {
+  const user = useAuth().session!.user;
+  if (user.isDemo) return <DemoPage />;
+  if (user.role !== "owner") return <p>Owner access required.</p>;
+  return <CloudSales key={user.id} userId={user.id} />;
+}
+function DemoPage() {
   const { products } = useProductCatalog();
   const navigate = useNavigate();
 

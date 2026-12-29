@@ -1,3 +1,5 @@
+import { useAuth } from "../auth/AuthContext";
+import { CloudSales } from "../cloud-sales/CloudSales";
 import { salesInvoices } from "../integration/records";
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
@@ -11,6 +13,12 @@ import { SalesApp } from "../sales";
  * inside `sales-preview.html`.
  */
 export default function SalesRoutePage() {
+  const user = useAuth().session!.user;
+  if (user.isDemo) return <DemoPage />;
+  if (user.role !== "owner") return <p>Owner access required.</p>;
+  return <CloudSales key={user.id} userId={user.id} />;
+}
+function DemoPage() {
   const navigate = useNavigate();
   const adapter = useMemo(() => {
     const invoices = salesInvoices();
