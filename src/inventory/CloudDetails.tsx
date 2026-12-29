@@ -3,7 +3,8 @@ import { ImageOff, X } from "lucide-react";
 import { getSupabaseClient } from "../supabase/client";
 import { deviceId } from "./CreateCloudProduct";
 import type { AuthSessionUser } from "../auth/authTypes";
-import { ProductPriceDisplay } from "./ProductPriceDisplay";
+import { usePriceVisibility } from "./PriceVisibilityProvider";
+import { formatOptionalINRPaise } from "./productDisplay";
 import { normalizeProductNameKey } from "../products/DuplicateProductDetector";
 
 export type Category = { id: string; name: string; parent_id: string | null };
@@ -38,15 +39,34 @@ export function stockText(p: Product) {
   );
 }
 export function Prices({ p }: { p: Product }) {
+  const { mode } = usePriceVisibility();
+  if (mode === "hidden") return null;
   return (
-    <ProductPriceDisplay
-      layout="rows"
-      retailPricePaise={p.retail}
-      wholesalePricePaise={p.wholesale}
-    />
+    <div className="flex flex-wrap gap-x-5 gap-y-1 pt-1 mt-auto">
+      {(["retail", "wholesale"] as const).map((kind) =>
+        mode === "both" || mode === kind ? (
+          <div key={kind} className="min-w-0">
+            <div className="text-[11px] font-medium text-slate-500 capitalize">
+              {kind}
+            </div>
+            <div className="font-bold text-sm tabular-nums [overflow-wrap:anywhere]">
+              {formatOptionalINRPaise(p[kind])}
+            </div>
+          </div>
+        ) : null,
+      )}
+    </div>
   );
 }
-export function Photo({ p, large = false }: { p: Product; large?: boolean }) {
+export function Photo({
+  p,
+  large = false,
+  grid = false,
+}: {
+  p: Product;
+  large?: boolean;
+  grid?: boolean;
+}) {
   const path =
     p.photos?.find((x) => x.position === 0)?.object_key ??
     p.photos?.[0]?.object_key;
@@ -91,7 +111,11 @@ export function Photo({ p, large = false }: { p: Product; large?: boolean }) {
       ref={ref}
       className={
         "grid shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-50 text-slate-400 " +
-        (large ? "h-48 w-full" : "size-20")
+        (large
+          ? "h-48 w-full"
+          : grid
+            ? "h-28 w-full"
+            : "w-[27%] max-w-28 aspect-square")
       }
     >
       {url && !failed ? (
@@ -255,7 +279,7 @@ export function CloudDetails({
         e.preventDefault();
         if (!busy) close();
       }}
-      className="m-auto w-[calc(100%-1.5rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-white p-4 text-slate-900 backdrop:bg-slate-900/50"
+      className="mx-auto mt-auto mb-0 sm:my-auto w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-b-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-slate-900 backdrop:bg-slate-900/50"
     >
       <div className="flex items-center justify-between gap-3 mb-3">
         <div className="min-w-0">
@@ -295,14 +319,17 @@ export function CloudDetails({
                 <button className={button} onClick={() => switchTo("edit")}>
                   Edit product
                 </button>
-                <button className={button} onClick={() => switchTo("stock")}>
+                <button
+                  className={button + " bg-teal-700 text-white"}
+                  onClick={() => switchTo("stock")}
+                >
                   Update stock
                 </button>
               </>
             )}
             {owner && (
               <button
-                className={button + " text-red-700"}
+                className={button + " text-red-700 border-transparent"}
                 onClick={() => switchTo(p.archived ? "restore" : "archive")}
               >
                 {p.archived ? "Restore" : "Archive"}

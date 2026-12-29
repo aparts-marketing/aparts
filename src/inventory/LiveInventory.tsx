@@ -13,43 +13,47 @@ import {
   type Product,
   type Category,
 } from "./CloudDetails";
-import { InventoryViewSwitcher } from "./InventoryViewSwitcher";
-import { PriceDisplaySelector } from "./PriceDisplaySelector";
+import {
+  Cloud,
+  Plus,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  LayoutGrid,
+  List,
+  ChevronRight,
+  PackageSearch,
+  X,
+} from "lucide-react";
+import { usePriceVisibility } from "./PriceVisibilityProvider";
+import { PRICE_DISPLAY_OPTIONS } from "./priceVisibility";
 
 export function LiveInventory({ user }: { user: AuthSessionUser }) {
   const [demo, setDemo] = useState(false);
-  return (
+  return demo ? (
     <>
-      <div
-        className="flex gap-2 mb-4"
-        aria-label="Inventory source"
-        role="group"
+      <button
+        className="min-h-11 text-sm font-semibold text-teal-700"
+        onClick={() => setDemo(false)}
       >
-        {["Cloud inventory", "Demo inventory"].map((label, i) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={demo === Boolean(i)}
-            onClick={() => setDemo(Boolean(i))}
-            className="min-h-11 flex-1 rounded-lg border border-edge-subtle text-sm font-semibold aria-pressed:bg-teal-700 aria-pressed:text-white"
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {demo ? (
-        <>
-          <p>Sample data only. Changes stay in this browser.</p>
-          <InventoryPage role={user.role} />
-        </>
-      ) : (
-        <CloudStock user={user} />
-      )}
+        ← Back to cloud inventory
+      </button>
+      <p>Sample data only. Changes stay in this browser.</p>
+      <InventoryPage role={user.role} />
     </>
+  ) : (
+    <CloudStock user={user} demo={() => setDemo(true)} />
   );
 }
-
-function CloudStock({ user }: { user: AuthSessionUser }) {
+function CloudStock({
+  user,
+  demo,
+}: {
+  user: AuthSessionUser;
+  demo: () => void;
+}) {
+  const [filters, showFilters] = useState(false);
+  const { mode, setMode } = usePriceVisibility();
   const [selected, select] = useState<Product | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [category, setCategory] = useState("");
@@ -115,7 +119,10 @@ function CloudStock({ user }: { user: AuthSessionUser }) {
         (!category || (p.category_id ?? "none") === category) &&
         (filter !== "low" || low) &&
         (filter !== "unknown" || (s?.qty == null && !s?.level)) &&
-        (p.name + " " + p.sku).toLowerCase().includes(term)
+        [p.name, p.sku, categories.find((c) => c.id === p.category_id)?.name]
+          .join(" ")
+          .toLowerCase()
+          .includes(term)
       );
     })
     .sort((a, b) =>
@@ -126,155 +133,316 @@ function CloudStock({ user }: { user: AuthSessionUser }) {
           : a.sku.localeCompare(b.sku, undefined, { numeric: true }),
     );
   const control =
-    "min-h-11 min-w-0 rounded-lg bg-white border border-edge-subtle px-2 text-sm";
+    "min-h-11 w-full min-w-0 rounded-xl bg-white border border-edge-default px-3 text-base";
+  const grid = view === "grid";
+  const custom = category !== "" || sort !== "sku" || mode !== "both";
+  const reset = () => {
+    setCategory("");
+    setSort("sku");
+    setSearch("");
+    setFilter("active");
+  };
   return (
-    <section className="mx-auto max-w-5xl space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-bold text-lg">Cloud stock</h2>
+    <section className="mx-auto max-w-5xl space-y-3">
+      <header className="flex items-center gap-1">
+        <div className="mr-auto shrink-0">
+          <h2 className="text-[22px] leading-tight tracking-tight font-bold">
+            Inventory
+          </h2>
+          <p className="mt-1 flex items-center gap-1 text-xs font-medium text-teal-700">
+            <Cloud size={14} />
+            Cloud inventory
+          </p>
+        </div>
         <button
-          className="min-h-11 px-3 font-semibold text-fg-brand"
+          className="grid size-11 place-items-center text-slate-600 disabled:opacity-50"
           disabled={creating || (!failed && !rows)}
           onClick={() => {
+            setSaved("");
             setFailed(false);
             setRows(null);
             setRefresh((r) => r + 1);
           }}
         >
-          {failed ? "Retry" : "Refresh"}
-        </button>
-      </div>
-      <p className="text-sm">
-        Billing and the separate Stock Adjustments page use demo data.
-      </p>
-      {saved && <p role="status">{saved}</p>}
-      {rows &&
-        (creating ? (
-          <CreateCloudProduct
-            user={user}
-            products={rows}
-            onCancel={() => setCreating(false)}
-            onSaved={(sku) => {
-              setCreating(false);
-              setCategory("");
-              setFilter("active");
-              setSaved("Product saved · " + sku);
-              setSearch(sku);
-              setRows(null);
-              setRefresh((r) => r + 1);
-            }}
+          <RefreshCw
+            size={18}
+            className={!rows && !failed ? "animate-spin" : ""}
           />
-        ) : (
+          <span className="sr-only">Refresh</span>
+        </button>
+        {rows && !creating && (
           <button
-            className="rounded-lg bg-teal-700 text-white min-h-11 px-4"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-xl bg-teal-700 text-white min-h-11 px-2 min-[360px]:px-3 font-semibold text-[13px] min-[360px]:text-sm hover:bg-teal-800"
             onClick={() => {
               setCreating(true);
               setSaved("");
             }}
           >
-            Add cloud product
+            <Plus size={17} />
+            Add product
           </button>
-        ))}
-      {failed ? (
-        <p role="alert">
-          Could not load cloud inventory. Check your connection and access.
+        )}
+      </header>
+      {saved && (
+        <p
+          className="text-sm text-teal-800 bg-teal-50 rounded-xl p-3"
+          role="status"
+        >
+          {saved}
         </p>
+      )}
+      {failed ? (
+        <div role="alert" className="p-4 rounded-xl bg-white text-sm">
+          Could not load cloud inventory. Check your connection and access.{" "}
+          <button
+            className="min-h-11 font-bold text-teal-700"
+            onClick={() => {
+              setFailed(false);
+              setRefresh((r) => r + 1);
+            }}
+          >
+            Retry
+          </button>
+        </div>
       ) : !rows ? (
         <p role="status">Loading cloud inventory…</p>
-      ) : !rows.length ? (
-        <p role="status">No active products in cloud inventory.</p>
+      ) : creating ? (
+        <CreateCloudProduct
+          user={user}
+          products={rows}
+          onCancel={() => setCreating(false)}
+          onSaved={(sku) => {
+            setCreating(false);
+            setCategory("");
+            setFilter("active");
+            setSaved("Product saved · " + sku);
+            setSearch(sku);
+            showFilters(false);
+            setRows(null);
+            setRefresh((r) => r + 1);
+          }}
+        />
       ) : (
         <>
-          <input
-            className="w-full rounded-lg border border-edge-subtle p-3"
-            type="search"
-            placeholder="Search by product or SKU"
-            aria-label="Search cloud inventory"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            <select
-              aria-label="Category filter"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className={control}
+          <div className="flex items-center gap-2">
+            <label className="relative flex-1 min-w-0">
+              <Search
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+                size={18}
+              />
+              <input
+                type="search"
+                placeholder="Search product or SKU"
+                aria-label="Search cloud inventory"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className={control + " pl-10 focus:ring-2 focus:ring-teal-600"}
+              />
+            </label>
+            <button
+              aria-label="Filters and display"
+              aria-expanded={filters}
+              onClick={() => showFilters(!filters)}
+              className={
+                "relative grid size-11 place-items-center rounded-xl border " +
+                (filters
+                  ? "bg-teal-50 text-teal-800 border-teal-600"
+                  : "border-edge-default bg-white")
+              }
             >
-              <option value="">All categories</option>
-              <option value="none">Uncategorized</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Stock filter"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              className={control}
-            >
-              <option value="active">Active stock</option>
-              <option value="low">Low or out</option>
-              <option value="unknown">Unknown stock</option>
-              <option value="archived">Archived</option>
-            </select>
-            <select
-              aria-label="Sort products"
-              className={control + " col-span-2 sm:col-span-1"}
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-            >
-              <option value="sku">SKU order</option>
-              <option value="recent">Newest first</option>
-              <option value="name">Name A–Z</option>
-            </select>
+              {filters ? <X size={19} /> : <SlidersHorizontal size={18} />}
+              {custom && (
+                <span className="absolute size-2 bg-teal-600 rounded-full right-1 top-1" />
+              )}
+            </button>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <PriceDisplaySelector />
-            <InventoryViewSwitcher viewMode={view} onChangeViewMode={setView} />
+          {filters && (
+            <div className="rounded-xl border border-edge-subtle bg-white p-3 grid gap-3 sm:grid-cols-3 text-xs font-medium text-slate-600">
+              <label className="grid gap-1 min-w-0">
+                Category
+                <select
+                  aria-label="Category filter"
+                  className={control}
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                >
+                  <option value="">All categories</option>
+                  <option value="none">Uncategorized</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 min-w-0">
+                Sort by
+                <select
+                  aria-label="Sort products"
+                  className={control}
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value)}
+                >
+                  <option value="sku">SKU order</option>
+                  <option value="recent">Newest first</option>
+                  <option value="name">Name A–Z</option>
+                </select>
+              </label>
+              <label className="grid gap-1 min-w-0">
+                Show prices
+                <select
+                  className={control}
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value as typeof mode)}
+                >
+                  {PRICE_DISPLAY_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="sm:col-span-3 flex justify-between text-sm">
+                <button className="min-h-11" onClick={reset}>
+                  Reset filters
+                </button>
+                <button
+                  className="min-h-11 px-4 rounded-lg bg-teal-700 text-white"
+                  onClick={() => showFilters(false)}
+                >
+                  Show results ({visible?.length})
+                </button>
+              </div>
+            </div>
+          )}
+          <div
+            className="flex border-b border-edge-default gap-1 sm:gap-4"
+            role="group"
+            aria-label="Stock filter"
+          >
+            {[
+              ["active", "All"],
+              ["low", "Low stock"],
+              ["unknown", "Unknown"],
+              ["archived", "Archived"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                onClick={() => setFilter(id)}
+                aria-pressed={filter === id}
+                className="flex-auto sm:flex-none sm:px-3 min-h-11 text-[13px] font-medium text-slate-600 border-b-2 border-transparent aria-pressed:text-teal-700 aria-pressed:border-teal-700 aria-pressed:font-bold"
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          <p className="text-sm text-slate-600">{visible?.length} products</p>
-          {!visible?.length && <p role="status">No matching products.</p>}
+          <div className="flex items-center justify-between text-sm text-slate-600 -my-1">
+            <span>
+              {visible?.length} {visible?.length === 1 ? "product" : "products"}
+            </span>
+            {category && (
+              <button
+                className="mx-2 min-h-11 flex items-center gap-1 text-teal-700 min-w-0"
+                onClick={() => setCategory("")}
+              >
+                <span className="truncate">
+                  {categories.find((c) => c.id === category)?.name ??
+                    "Uncategorized"}
+                </span>
+                <X size={14} />
+              </button>
+            )}
+            <button
+              aria-label={grid ? "List view" : "Grid view"}
+              className="flex gap-1.5 items-center min-h-11 font-medium text-slate-600"
+              onClick={() => setView(grid ? "list" : "grid")}
+            >
+              {grid ? <List size={16} /> : <LayoutGrid size={16} />}
+              {grid ? "List" : "Grid"}
+            </button>
+          </div>
+          {!visible?.length && (
+            <div className="rounded-xl bg-white text-center p-6">
+              <PackageSearch className="mx-auto mb-2 text-teal-700" />
+              <p role="status">
+                {!rows.length
+                  ? "No active products in cloud inventory."
+                  : "No matching products."}
+              </p>
+              {rows.length > 0 && (
+                <button className="text-teal-700 min-h-11" onClick={reset}>
+                  Clear filters
+                </button>
+              )}
+            </div>
+          )}
           <ul
             className={
-              view === "grid"
-                ? "grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4"
-                : "space-y-2"
+              grid
+                ? "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4"
+                : "grid gap-3 xl:grid-cols-2"
             }
           >
-            {visible?.map((p) => (
-              <li key={p.id} className="min-w-0">
-                <button
-                  className={
-                    "flex w-full h-full gap-3 rounded-xl border border-edge-subtle bg-white p-3 text-left shadow-sm hover:border-teal-600 " +
-                    (view === "grid" ? "flex-col" : "items-start")
-                  }
-                  onClick={() => select(p)}
-                >
-                  <Photo p={p} />
-                  <div className="min-w-0 w-full space-y-1 break-words">
-                    <h3 className="font-bold">{p.name}</h3>
-                    <div className="text-xs text-slate-500">
-                      {p.sku} ·{" "}
-                      {categories.find((c) => c.id === p.category_id)?.name ??
-                        "Uncategorized"}
+            {visible?.map((p) => {
+              const cat = categories.find((c) => c.id === p.category_id)?.name;
+              const stock = stockText(p);
+              const tone = /unknown/i.test(stock)
+                ? "bg-slate-100 text-slate-600"
+                : /out of stock|negative/i.test(stock)
+                  ? "bg-red-50 text-red-800"
+                  : /low/i.test(stock)
+                    ? "bg-amber-50 text-amber-800"
+                    : "bg-teal-50 text-teal-800";
+              return (
+                <li key={p.id} className="min-w-0">
+                  <button
+                    className={
+                      "w-full h-full flex rounded-2xl bg-white border border-edge-subtle shadow-sm hover:border-teal-500 text-left " +
+                      (grid ? "flex-col gap-2 p-2.5" : "gap-3 items-center p-3")
+                    }
+                    onClick={() => select(p)}
+                  >
+                    <Photo p={p} grid={grid} />
+                    <div className="min-w-0 w-full flex flex-1 flex-col gap-1.5 break-words">
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="text-xs text-slate-500 truncate">
+                          {p.sku}
+                          {cat ? " · " + cat : ""}
+                        </p>
+                        {!grid && (
+                          <ChevronRight
+                            size={16}
+                            className="shrink-0 text-slate-400"
+                          />
+                        )}
+                      </div>
+                      <h3 className="font-bold text-[15px] leading-5 tracking-tight [overflow-wrap:anywhere]">
+                        {p.name}
+                      </h3>
+                      <span
+                        className={
+                          "self-start rounded-md px-2 py-1 text-xs font-semibold " +
+                          tone
+                        }
+                      >
+                        {p.archived ? "Archived" : stock}
+                      </span>
+                      <Prices p={p} />
                     </div>
-                    <div
-                      className={
-                        "text-sm font-medium " +
-                        (/low|negative|out of stock/i.test(stockText(p))
-                          ? "text-amber-800"
-                          : "text-teal-800")
-                      }
-                    >
-                      {stockText(p)}
-                    </div>
-                    <Prices p={p} />
-                  </div>
-                </button>
-              </li>
-            ))}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
+          <footer className="text-xs leading-5 text-slate-500 text-center py-2">
+            <p>Billing and Stock Adjustments use demo data.</p>
+            <button
+              onClick={demo}
+              className="min-h-11 text-teal-700 font-semibold"
+            >
+              Demo inventory
+            </button>
+          </footer>
           {selected && (
             <CloudDetails
               user={user}

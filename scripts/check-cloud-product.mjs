@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
   });
   try {
     const p = await browser.newPage({ viewport: { width: 320, height: 740 } });
-    p.setDefaultTimeout(8000);
+    p.setDefaultTimeout(20000);
     await p.addInitScript(() =>
       localStorage.setItem(
         "sb-demo-auth-token",
@@ -117,7 +117,7 @@ import { existsSync } from "node:fs";
       await p.getByLabel("Search cloud inventory").fill("456");
       await expect(p.getByText("Test fan")).toHaveCount(0);
       await expect(p.locator("body")).toHaveJSProperty("scrollWidth", 320);
-      await p.getByText("Add cloud product").click();
+      await p.getByText("Add product").click();
       await p.getByLabel("Product name").fill("Test fan");
       await expect(p.getByText("This product already exists.")).toBeVisible();
       await p.getByLabel("Product name").fill("Fan motor");

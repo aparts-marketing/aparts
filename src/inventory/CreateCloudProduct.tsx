@@ -208,7 +208,7 @@ export function CreateCloudProduct({
             )}
           </>
         )}
-        <p>Online only. This saves to Supabase. SKU is assigned on save.</p>
+        <p>Your SKU will be assigned when you save online.</p>
         {error && (
           <p role="alert" className="text-red-700">
             {error}
