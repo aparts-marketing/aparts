@@ -1,3 +1,4 @@
+import { CloudStock } from "../stock-management/CloudStock";
 import { useProductCatalog } from "../data";
 import { useAuth } from "../auth/AuthContext";
 import { ArrowLeft } from "lucide-react";
@@ -25,6 +26,15 @@ export interface StockManagementRoutePageProps {
 export default function StockManagementRoutePage({
   defaultTab,
 }: StockManagementRoutePageProps) {
+  const user = useAuth().session!.user;
+  if (!user.isDemo)
+    return (
+      <CloudStock key={user.id + defaultTab} user={user} tab={defaultTab} />
+    );
+  return <DemoStock defaultTab={defaultTab} />;
+}
+
+function DemoStock({ defaultTab }: StockManagementRoutePageProps) {
   const location = useLocation();
   const role = useAuth().session!.user.role;
   const navigate = useNavigate();

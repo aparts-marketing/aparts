@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useInventoryViewMode } from "./useInventoryViewMode";
 import { useEffect, useState } from "react";
 import { CreateCloudProduct } from "./CreateCloudProduct";
@@ -183,6 +184,14 @@ function CloudStock({
           </button>
         )}
       </header>
+      {rows && !creating && (
+        <Link
+          to="/stock-adjustments"
+          className="flex min-h-11 items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-3 text-sm font-semibold text-teal-800"
+        >
+          Manage cloud stock <ChevronRight size={16} />
+        </Link>
+      )}
       {saved && (
         <p
           className="text-sm text-teal-800 bg-teal-50 rounded-xl p-3"
@@ -436,7 +445,7 @@ function CloudStock({
             })}
           </ul>
           <footer className="text-xs leading-5 text-slate-500 text-center py-2">
-            <p>Billing and Stock Adjustments use demo data.</p>
+            <p>Billing uses demo data.</p>
             <button
               onClick={demo}
               className="min-h-11 text-teal-700 font-semibold"

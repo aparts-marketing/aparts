@@ -102,10 +102,73 @@ begin
     raise exception 'duplicate accepted';
   exception when unique_violation then null;end;
 end $$;
+do $$
+declare
+  device uuid:=gen_random_uuid();
+  cmd uuid:=gen_random_uuid();
+  prod uuid:=(select id from public.products where name='Fan');
+  args jsonb:='{"qty":3,"reason":"Water"}';
+  damage uuid;
+begin
+  damage:=(public.post_cloud_stock(cmd,device,now(),prod,1,'damage',args)->>'case_id')::uuid;
+  perform public.post_cloud_stock(cmd,device,now(),prod,1,'damage',args);
+  if not exists(select from public.cloud_stock_feed(true) where id=damage and remaining=3)
+    or not exists(select from public.inventory where product_id=prod and qty=0 and version=2)
+    then raise exception 'bad quarantine'; end if;
+  args:=jsonb_build_object('qty',1,'case_id',damage,'reason','Checked');
+  begin
+    perform public.post_cloud_stock(gen_random_uuid(),device,now(),prod,2,'repair',args);
+    raise exception 'missing inspection accepted';
+  exception when invalid_parameter_value then null; end;
+  perform public.post_cloud_stock(gen_random_uuid(),device,now(),prod,2,'repair',args||'{"inspected":true}');
+  begin
+    perform public.post_cloud_stock(gen_random_uuid(),device,now(),prod,2,'scrap',args);
+    raise exception 'stale version accepted';
+  exception when sqlstate 'PT409' then null; end;
+  perform public.post_cloud_stock(gen_random_uuid(),device,now(),prod,3,'scrap',args);
+  perform public.post_cloud_stock(gen_random_uuid(),device,now(),prod,4,'send_back',args);
+  begin
+    perform public.post_cloud_stock(gen_random_uuid(),device,now(),prod,5,'scrap',args);
+    raise exception 'excess scrap accepted';
+  exception when invalid_parameter_value then null; end;
+  if not exists(select from public.inventory where product_id=prod and qty=1 and version=5)
+    or not exists(select from public.cloud_stock_feed(true) where id=damage and remaining=0)
+    or not exists(select from public.cloud_stock_feed(false) where product_id=prod and kind='send_back' and delta=0)
+    then raise exception 'incorrect damage resolution'; end if;
+  perform public.post_cloud_stock(gen_random_uuid(),device,now(),prod,5,'reconcile','{"qty":0,"reason":"Count"}');
+  begin
+    perform public.post_cloud_stock(gen_random_uuid(),device,now(),prod,6,'remove','{"qty":1,"reason":"Missing"}');
+    raise exception 'overdraw accepted';
+  exception when invalid_parameter_value then null; end;
+  perform public.post_cloud_stock(gen_random_uuid(),device,now(),prod,6,'add','{"qty":3,"reason":"Found"}');
+  perform public.post_cloud_stock(gen_random_uuid(),device,now(),prod,7,'remove','{"qty":2,"reason":"Missing"}');
+  if not exists(select from public.inventory where product_id=prod and qty=1 and version=8)
+    then raise exception 'incorrect adjustment'; end if;
+  prod:=(select id from public.products where name='Filter');
+  perform public.post_cloud_stock(gen_random_uuid(),device,now(),prod,2,'damage','{"qty":2,"level":"Low","reason":"Wet"}');
+  if not exists(select from public.inventory where product_id=prod and qty is null and level='Low')
+    then raise exception 'manual quantity inferred'; end if;
+end $$;
 set constraints all immediate;
 reset role;
+update public.inventory set qty=-2 where product_id=(select id from public.products where name='Fan');
 update public.profiles set role='admin' where id=auth.uid();
 set local role authenticated;
+do $$
+declare prod uuid:=(select id from public.products where name='Fan');
+begin
+  perform public.post_cloud_stock(gen_random_uuid(),gen_random_uuid(),now(),prod,8,'reconcile',
+    '{"qty":0,"reason":"Count verified"}');
+  if not exists(select from public.cloud_stock_feed(false) where product_id=prod and kind='reconcile' and delta=2)
+    then raise exception 'negative correction mismatch'; end if;
+end $$;
+set local role authenticated;
+do $$ begin
+  perform public.post_cloud_stock(gen_random_uuid(),gen_random_uuid(),now(),
+    (select id from public.products where name='Filter'),3,'send_back',
+    jsonb_build_object('qty',1,'reason','Dispatch','case_id',(select id from public.cloud_stock_feed(true) where remaining=2)));
+  raise exception 'staff dispatched goods';
+exception when insufficient_privilege then null; end $$;
 do $$ begin
   if exists(select from public.costs) then raise exception 'staff read purchase price';end if;
   perform public.save_cloud_catalog(gen_random_uuid(),gen_random_uuid(),now(),null,null,null,'{"purchase":1}');
@@ -124,6 +187,7 @@ reset role;
 update public.profiles set active=false where id=auth.uid();
 set local role authenticated;
 do $$ begin
+  if exists(select from public.cloud_stock_feed(false)) then raise exception 'inactive movement access'; end if;
   perform public.create_cloud_product(gen_random_uuid(),gen_random_uuid(),now(),'Fan','counted',3,null,null);
   raise exception 'inactive account accepted';
 exception when insufficient_privilege then null; end $$;

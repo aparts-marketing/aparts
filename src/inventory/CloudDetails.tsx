@@ -41,7 +41,7 @@ export type Product = {
     level: string | null;
   } | null;
 };
-export function stockText(p: Product) {
+export function stockText(p: Pick<Product, "inventory">) {
   const s = p.inventory;
   if (s?.mode === "manual") return s.level ?? "Status unknown";
   if (s?.qty == null) return "Stock unknown";

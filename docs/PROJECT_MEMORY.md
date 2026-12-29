@@ -1,6 +1,6 @@
 # APARTS Marketing — പദ്ധതി തുടരാൻ
 
-**Phase 30 Owner ലോഗിൻ സ്ഥിരീകരിച്ചു. Phase 31.2 ലൈവ് പട്ടികയിൽ AP-1005, AP-1006 കണ്ടു. Phase 31.3 ലൈവ് UI ലഭിച്ചു. Phase 31.4 ലോക്കലിൽ തയ്യാറായി.** പുതിയ ജോലി തുടങ്ങും മുൻപ് git log, git status, GitHub main എന്നിവയുമായി ഈ കുറിപ്പ് ഒത്തുനോക്കുക. [README](../README.md), [Requirements](Requirements.md), [Frontend audit](FRONTEND_AUDIT.md), [AGENTS](../AGENTS.md) എന്നിവയും വായിക്കുക.
+**Phase 30 Owner ലോഗിൻ സ്ഥിരീകരിച്ചു. Phase 31.2 ലൈവ് പട്ടികയിൽ AP-1005, AP-1006 കണ്ടു. Phase 31.3 ലൈവ് UI ലഭിച്ചു. Phase 31.4 ലൈവ് പരിശോധന പൂർത്തിയായി.** പുതിയ ജോലി തുടങ്ങും മുൻപ് git log, git status, GitHub main എന്നിവയുമായി ഈ കുറിപ്പ് ഒത്തുനോക്കുക. [README](../README.md), [Requirements](Requirements.md), [Frontend audit](FRONTEND_AUDIT.md), [AGENTS](../AGENTS.md) എന്നിവയും വായിക്കുക.
 
 ## മുൻഗണനകൾ
 
@@ -27,7 +27,7 @@
 
 Phase 29 മൈഗ്രേഷൻ വിജയിച്ചതും 30 പട്ടികകളും സ്ക്രീൻഷോട്ടിൽ കണ്ടു. ഉപയോക്താവ് Supabase അക്കൗണ്ട് സൃഷ്ടിച്ചതായി അറിയിച്ചു. [Phase 30](PHASE_30_AUTH.md) Owner SQL, ലോഗിൻ, റോൾ പരിശോധന, റിക്കവറി എന്നിവ തയ്യാറാക്കി. ലോക്കൽ പരിശോധനയ്ക്ക് അനുകരിച്ച API മറുപടികളാണ് ഉപയോഗിച്ചത്. Cloudflare ബിൽഡ് വിജയിച്ചു. Owner ലോഗിൻ ഉപയോക്താവ് സ്ഥിരീകരിച്ചു. RLS പരിശോധനയും ഇമെയിൽ റിക്കവറിയും ബാക്കി.
 
-[Phase 31.4](PHASE_31_INVENTORY.md) ലോക്കൽ SQL, അനുകരിച്ച API പരിശോധനകൾ പൂർത്തിയായി. ലൈവ് മൈഗ്രേഷനും Storage പരിശോധനയും ബാക്കി.
+[Phase 31.4](PHASE_31_INVENTORY.md) ഉടമയുടെ ലൈവ് പരിശോധന പൂർത്തിയായി. [Phase 31.5](PHASE_31_STOCK.md) ലോക്കൽ SQL, അനുകരിച്ച API പരിശോധനകൾ പാസായി. Supabase മൈഗ്രേഷനും ലൈവ് പരിശോധനയും ബാക്കി.
 
 ## നിർദേശിച്ച ബാക്ക്‌എൻഡ് ക്രമം
 
