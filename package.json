@@ -7,10 +7,12 @@
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:ui": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:supabase": "node --env-file-if-exists=.env.local scripts/check-supabase.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.0",
+    "@supabase/supabase-js": "^2.121.0",
     "@tanstack/react-virtual": "^3.15.4",
     "dexie": "^4.4.7",
     "lucide-react": "^1.96.0",

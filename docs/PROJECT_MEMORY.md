@@ -1,6 +1,6 @@
 # APARTS Marketing — പദ്ധതി തുടരാൻ
 
-**അടുത്തത് Phase 28 — Supabase Free സജ്ജീകരണം.** പുതിയ ജോലി തുടങ്ങും മുൻപ് git log, git status, GitHub main എന്നിവയുമായി ഈ കുറിപ്പ് ഒത്തുനോക്കുക. [README](../README.md), [Requirements](Requirements.md), [Frontend audit](FRONTEND_AUDIT.md), [AGENTS](../AGENTS.md) എന്നിവയും വായിക്കുക.
+**Phase 29 SQL ലോക്കലായി തയ്യാറായി.** പുതിയ ജോലി തുടങ്ങും മുൻപ് git log, git status, GitHub main എന്നിവയുമായി ഈ കുറിപ്പ് ഒത്തുനോക്കുക. [README](../README.md), [Requirements](Requirements.md), [Frontend audit](FRONTEND_AUDIT.md), [AGENTS](../AGENTS.md) എന്നിവയും വായിക്കുക.
 
 ## മുൻഗണനകൾ
 
@@ -22,7 +22,9 @@
 
 ## അടുത്ത ജോലി
 
-Phase 28 ആരംഭിക്കുമ്പോൾ സൗജന്യ പരിധികൾ, നിലവിലെ Supabase പ്രോജക്റ്റ് ലഭ്യത, അക്കൗണ്ട് ആക്സസ് എന്നിവ പരിശോധിക്കുക. രഹസ്യ കീകൾ ചാറ്റിലോ ക്ലയന്റ് ബിൽഡിലോ ഉൾപ്പെടുത്തരുത്.
+[Phase 29](PHASE_29_DATABASE.md) മൈഗ്രേഷനും RLS പരിശോധനകളും ലോക്കലിൽ വിജയിച്ചു. ലൈവ് Supabase-ൽ മൈഗ്രേഷൻ പ്രയോഗിച്ച് പരിശോധിക്കണം. തുടർന്ന് Phase 30-ൽ ഉടമയുടെ ലോഗിനും ജീവനക്കാരുടെ പ്രൊഫൈലുകളും ബന്ധിപ്പിക്കുക.
+
+Phase 28-ലെ [Supabase ക്ലയന്റും ലോക്കൽ കോൺഫിഗറേഷനും](PHASE_28_SUPABASE.md) തയ്യാറായി. Production build വിജയിച്ചു. Workspace പ്രോക്സി Supabase HTTPS കണക്ഷൻ തടഞ്ഞതിനാൽ ലൈവ് പരിശോധന ബാക്കിയുണ്ട്. ഉപയോക്താവ് Cloudflare Pages deploy ചെയ്തതും aparts-marketing/aparts റിപ്പോയിലേക്ക് push ചെയ്തതും സ്ഥിരീകരിച്ചിട്ടുണ്ട്.
 
 ## നിർദേശിച്ച ബാക്ക്‌എൻഡ് ക്രമം
 
