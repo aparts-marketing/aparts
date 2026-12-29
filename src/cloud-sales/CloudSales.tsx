@@ -1,3 +1,4 @@
+import { useOffline } from "../offline/Offline";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { deviceId } from "../inventory/CreateCloudProduct";
@@ -27,6 +28,8 @@ function Workspace({
   path: string;
   params: URLSearchParams;
 }) {
+  const live = useOffline();
+  const cached = live?.cached;
   const billing = path === "/billing";
   const invoice = params.get(billing ? "revise" : "invoice");
   const navigate = useNavigate();
@@ -37,6 +40,17 @@ function Workspace({
   const attempt = useRef({ payload: "", id: "" });
   const notice = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
+    if (cached && billing && !invoice) {
+      setData({
+        products: cached.products.filter((p) => !p.archived),
+        customers: cached.customers,
+        invoices: [],
+        returns: [],
+        debts: [],
+      });
+      setError("");
+      return;
+    }
     const c = new AbortController();
     loadData(c.signal, billing, invoice)
       .then((d) => {
@@ -49,7 +63,7 @@ function Workspace({
           );
       });
     return () => c.abort();
-  }, [revision, billing, invoice]);
+  }, [revision, billing, invoice, cached]);
   function reload() {
     setData(undefined);
     setError("");
@@ -72,6 +86,35 @@ function Workspace({
           command = sessionStorage.getItem(key) ?? command;
           sessionStorage.setItem(key, command);
         } catch {}
+      }
+      if (cached && action === "sale") {
+        if (
+          values.name != null ||
+          (!values.customer && values.net !== values.paid)
+        ) {
+          setError("Choose an existing customer or take full payment.");
+          return;
+        }
+        try {
+          await live!.enqueue({
+            kind: "sale",
+            id: command,
+            title: "Bill · ₹" + (Number(values.net) / 100).toFixed(2),
+            input: { values, offline: true },
+          });
+        } catch {
+          setError(
+            "Offline save not confirmed. Check Sync Center and device storage before retrying.",
+          );
+          return;
+        }
+        if (draftKey)
+          try {
+            sessionStorage.removeItem(draftKey);
+            sessionStorage.removeItem(draftKey + ".command");
+          } catch {}
+        navigate("/sync", { replace: true });
+        return;
       }
       const { data: id, error } = await getSupabaseClient()!.rpc(
         "post_cloud_sale",
@@ -99,6 +142,7 @@ function Workspace({
           sessionStorage.removeItem(draftKey);
           sessionStorage.removeItem(draftKey + ".command");
         } catch {}
+      void live?.sync();
       if (action === "manual" || action === "return")
         navigate("/sales-returns?saved=" + id, { replace: true });
       else if (action === "cancel") reload();

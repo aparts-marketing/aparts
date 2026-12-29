@@ -5,6 +5,7 @@ import {
   forwardRef,
   useImperativeHandle,
 } from "react";
+import { useOffline } from "../offline/Offline";
 import { Camera, ZoomIn, ZoomOut } from "lucide-react";
 import { getSupabaseClient } from "../supabase/client";
 import { PhotoCropEditor } from "../products/PhotoCropEditor";
@@ -42,10 +43,16 @@ function Preview({
   name: string;
   zoom?: boolean;
 }) {
+  const local = useOffline()?.cached?.queue.find((q) => q.files?.[item.id])
+    ?.files?.[item.id];
   const [url, setUrl] = useState("");
   useEffect(() => {
     let active = true,
       src = "";
+    if (local) {
+      setUrl(local);
+      return;
+    }
     readImage(item)
       .then((blob) => {
         if (active) {
@@ -60,7 +67,7 @@ function Preview({
       active = false;
       if (src) URL.revokeObjectURL(src);
     };
-  }, [item.id]);
+  }, [item.id, local]);
   if (url === "failed") return <span className="text-xs">Unavailable</span>;
   return url ? (
     <img
@@ -118,7 +125,9 @@ export function GalleryView({ p }: { p: Product }) {
     </div>
   );
 }
-export type GalleryRef = { upload: () => Promise<string[]> };
+export type GalleryRef = {
+  upload: (files?: Record<string, string>) => Promise<string[]>;
+};
 export const GalleryEditor = forwardRef<
   GalleryRef,
   {
@@ -149,7 +158,7 @@ export const GalleryEditor = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
-      async upload() {
+      async upload(files) {
         if (!items.length) throw Error("Choose a product photo.");
         const keys: string[] = [];
         for (const item of items) {
@@ -157,6 +166,17 @@ export const GalleryEditor = forwardRef<
           if (!item.uploaded && item.blob) {
             if (item.blob.size > 2097152)
               throw Error("Photo too large. Crop or replace it.");
+            if (files) {
+              const blob = item.blob;
+              files[path] = await new Promise<string>((resolve, reject) => {
+                const r = new FileReader();
+                r.onload = () => resolve(String(r.result));
+                r.onerror = () => reject(Error("Unable to read photo."));
+                r.readAsDataURL(blob);
+              });
+              keys.push(path);
+              continue;
+            }
             const { error } = await getSupabaseClient()!
               .storage.from("aparts-products")
               .upload(path, item.blob, {

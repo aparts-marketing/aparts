@@ -1,3 +1,4 @@
+import { useOffline } from "../offline/Offline";
 import { useState, useEffect } from "react";
 import { getSupabaseClient } from "../supabase/client";
 import type { Category, Product } from "./CloudDetails";
@@ -272,9 +273,16 @@ export function Attributes({
   );
 }
 export function usePurchasePrice(id: string, owner: boolean) {
+  const cached = useOffline()?.cached;
   const [cost, setCost] = useState<number | null>();
   useEffect(() => {
     if (!owner) return;
+    if (cached) {
+      setCost(
+        cached.products.find((p) => p.id === id)?.costs?.last_unit ?? null,
+      );
+      return;
+    }
     const controller = new AbortController();
     void getSupabaseClient()!
       .from("costs")
@@ -287,7 +295,7 @@ export function usePurchasePrice(id: string, owner: boolean) {
           setCost(data?.last_unit ?? null);
       });
     return () => controller.abort();
-  }, [id, owner]);
+  }, [id, owner, cached]);
   return cost;
 }
 type Movement = {

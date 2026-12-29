@@ -1,3 +1,4 @@
+import { OfflineCenter, OfflineProvider, useOffline } from "../offline/Offline";
 import { LiveInventory } from "../inventory/LiveInventory";
 import {
   loadSyncState,
@@ -112,6 +113,17 @@ export function App() {
   );
 }
 function SignedInApp() {
+  const user = useAuth().session!.user;
+  return user.isDemo ? (
+    <RoutesApp />
+  ) : (
+    <OfflineProvider>
+      <RoutesApp />
+    </OfflineProvider>
+  );
+}
+function RoutesApp() {
+  const live = useOffline();
   const { pathname } = useLocation();
   const { session, isOnline } = useAuth();
   const role = session!.user.role;
@@ -126,8 +138,15 @@ function SignedInApp() {
   const queue = useState(loadSyncState);
   const [snapshot, setSnapshot] = queue;
   const counts = getQueueCounts(snapshot.operations);
-  const syncState: SyncState =
-    snapshot.simulatedNetwork === "offline" || !isOnline
+  const syncState: SyncState = live
+    ? !isOnline
+      ? "offline"
+      : live.error || live.data?.queue[0]?.blocked
+        ? "failed"
+        : live.data?.queue.length
+          ? "pending"
+          : "synced"
+    : snapshot.simulatedNetwork === "offline" || !isOnline
       ? "offline"
       : counts.failed ||
           counts.conflicts ||
@@ -200,14 +219,24 @@ function SignedInApp() {
                   <AppShell
                     syncState={syncState}
                     queueInfo={{
-                      pendingCount: counts.pending,
-                      lastSynced: snapshot.lastSuccessfulSyncAt
-                        ? new Date(
-                            snapshot.lastSuccessfulSyncAt,
-                          ).toLocaleString("en-IN")
-                        : "Never",
+                      pendingCount: live
+                        ? (live.data?.queue.length ?? 0)
+                        : counts.pending,
+                      lastSynced: live
+                        ? live.data
+                          ? new Date(live.data.synced).toLocaleString("en-IN")
+                          : "Not prepared"
+                        : snapshot.lastSuccessfulSyncAt
+                          ? new Date(
+                              snapshot.lastSuccessfulSyncAt,
+                            ).toLocaleString("en-IN")
+                          : "Never",
                     }}
                     onSyncNow={() => {
+                      if (live) {
+                        void live.sync(true);
+                        return;
+                      }
                       if (!navigator.onLine) return;
                       const result = runSimulatedSyncPass({
                         state: snapshot,
@@ -336,7 +365,11 @@ function SignedInApp() {
                     <Suspense
                       fallback={<p role="status">Loading sync center…</p>}
                     >
-                      <SyncCenterPage queue={queue} role={role} />
+                      {live ? (
+                        <OfflineCenter />
+                      ) : (
+                        <SyncCenterPage queue={queue} role={role} />
+                      )}
                     </Suspense>
                   }
                 />

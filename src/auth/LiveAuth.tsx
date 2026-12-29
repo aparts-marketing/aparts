@@ -1,3 +1,4 @@
+import { read, scope } from "../offline/store";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseClient } from "../supabase/client";
@@ -24,6 +25,52 @@ export default function LiveAuth({ children }: { children: ReactNode }) {
   return <SessionGate client={client}>{children}</SessionGate>;
 }
 
+const marker = "aparts.validated." + import.meta.env.VITE_SUPABASE_URL;
+async function profile(client: SupabaseClient, session: Session) {
+  const online = navigator.onLine;
+  const fingerprint = Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(session.access_token),
+      ),
+    ),
+  ).join(".");
+  const id = session.user.id;
+  if (!online) {
+    const saved = JSON.parse(localStorage.getItem(marker) ?? "null");
+    if (
+      saved?.id === id &&
+      saved.fingerprint === fingerprint &&
+      (await read(scope(saved)))
+    )
+      return {
+        data: {
+          id,
+          role: saved.role,
+          display_name: "Offline user",
+          active: true,
+        },
+        error: null,
+      };
+    throw Error();
+  }
+  const result = await client
+    .from("profiles")
+    .select("id,display_name,role,active")
+    .eq("id", id)
+    .eq("active", true)
+    .maybeSingle();
+  try {
+    if (result.data?.active)
+      localStorage.setItem(
+        marker,
+        JSON.stringify({ id, role: result.data.role, fingerprint }),
+      );
+    else localStorage.removeItem(marker);
+  } catch {}
+  return result;
+}
 function SessionGate({
   client,
   children,
@@ -43,6 +90,17 @@ function SessionGate({
   const signingOut = useRef(false);
 
   async function logout() {
+    if (
+      account &&
+      (await read(scope(account.user)).catch(() => ({ count: 1 })))?.count &&
+      !confirm(
+        "Pending changes may still be on this device. Sign out and keep them encrypted?",
+      )
+    )
+      return;
+    try {
+      localStorage.removeItem(marker);
+    } catch {}
     signingOut.current = true;
     ++generation.current;
     setAccount(null);
@@ -72,12 +130,7 @@ function SessionGate({
     }
     async function validate(session: Session, version: number) {
       try {
-        const { data, error } = await client
-          .from("profiles")
-          .select("id,display_name,role,active")
-          .eq("id", session.user.id)
-          .eq("active", true)
-          .maybeSingle();
+        const { data, error } = await profile(client, session);
         if (version !== generation.current) return;
         if (error || !data?.active || !["owner", "admin"].includes(data.role))
           return block();
@@ -163,7 +216,7 @@ function SessionGate({
   if (state === "ready" && account)
     return (
       <AuthProvider
-        key={account.user.id}
+        key={account.user.id + account.user.role}
         live={{ session: account, signOut: logout }}
       >
         {children}

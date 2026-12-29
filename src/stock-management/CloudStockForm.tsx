@@ -1,3 +1,4 @@
+import { useOffline } from "../offline/Offline";
 import { useEffect, useRef, useState } from "react";
 import type { AuthSessionUser } from "../auth/authTypes";
 import { MANUAL_STOCK_LEVELS } from "../home/stockAlerts";
@@ -38,6 +39,7 @@ export function CloudStockForm({
   close: () => void;
   saved: (message: string) => void;
 }) {
+  const live = useOffline();
   const { item, damage } = selection;
   const stock = item.inventory!;
   const manual = stock.mode === "manual";
@@ -104,6 +106,29 @@ export function CloudStockForm({
           setBusy(true);
           setError("");
           try {
+            if (live?.cached) {
+              if (tab === "damaged") {
+                setError("Reconnect and sync before recording damage.");
+                return;
+              }
+              await live.enqueue({
+                id: command.current,
+                kind: "stock",
+                title: item.sku + " · " + actions[action],
+                input: {
+                  product: item.id,
+                  stockVersion: stock.version,
+                  action,
+                  values: {
+                    reason,
+                    qty: needQty ? Number(qty) : null,
+                    level: manual && !keep ? level : null,
+                  },
+                },
+              });
+              saved(item.sku + " · Pending sync");
+              return;
+            }
             const { error } = await getSupabaseClient()!.rpc(
               "post_cloud_stock",
               {
@@ -134,6 +159,7 @@ export function CloudStockForm({
               );
               return;
             }
+            void live?.sync();
             saved(item.sku + " · Stock saved");
           } catch {
             setError("Save not confirmed. Refresh and check movements.");

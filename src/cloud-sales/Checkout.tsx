@@ -1,3 +1,4 @@
+import { useOffline } from "../offline/Offline";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { MANUAL_STOCK_LEVELS } from "../home/stockAlerts";
@@ -65,6 +66,7 @@ export function Checkout({
   draftKey: string;
 }) {
   const original = data.invoices[0];
+  const cached = useOffline()?.cached;
   const [draft, set] = useState(() => initial(data, draftKey));
   const [search, find] = useState("");
   const [review, confirm] = useState(false);
@@ -203,9 +205,11 @@ export function Checkout({
           {original ? "Correct " + original.number : "New bill"}
         </h1>
         <p className="text-xs text-slate-500">
-          {saved
-            ? "Cart saved in this tab · Re-enter new customer details after refresh"
-            : "Cart not saved on this device"}
+          {cached
+            ? "Saved bills wait on this device for sync. Use an existing customer or take full payment."
+            : saved
+              ? "Cart saved in this tab · Re-enter new customer details after refresh"
+              : "Cart not saved on this device"}
         </p>
       </div>
       <div className={card}>
@@ -397,7 +401,7 @@ export function Checkout({
                 <option value="">
                   {wholesale || paid < net ? "Select customer" : "Walk-in"}
                 </option>
-                <option value="new">+ New customer</option>
+                {!cached && <option value="new">+ New customer</option>}
                 {data.customers.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.parties.name} · {c.parties.phone}

@@ -1,3 +1,4 @@
+import { useOffline } from "../offline/Offline";
 import { Link, useLocation } from "react-router-dom";
 import { useInventoryViewMode } from "./useInventoryViewMode";
 import { useEffect, useState } from "react";
@@ -53,6 +54,7 @@ function CloudStock({
   user: AuthSessionUser;
   demo: () => void;
 }) {
+  const cached = useOffline()?.cached;
   const [filters, showFilters] = useState(false);
   const { mode, setMode } = usePriceVisibility();
   const [selected, select] = useState<Product | null>(null);
@@ -75,6 +77,12 @@ function CloudStock({
   const [refresh, setRefresh] = useState(0);
   const [search, setSearch] = useState("");
   useEffect(() => {
+    if (cached) {
+      setFailed(false);
+      setRows(cached.products);
+      setCategories(cached.categories);
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
     async function read() {
@@ -110,7 +118,7 @@ function CloudStock({
       if (!signal.aborted) setFailed(true);
     });
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh, cached]);
   const term = search.trim().toLowerCase();
   const visible = rows
     ?.filter((p) => {
@@ -197,6 +205,11 @@ function CloudStock({
           Manage cloud stock <ChevronRight size={16} />
         </Link>
       )}
+      {cached && (
+        <Link className="block text-sm text-teal-700" to="/sync">
+          Device inventory · Changes pending sync →
+        </Link>
+      )}
       {saved && (
         <p
           className="text-sm text-teal-800 bg-teal-50 rounded-xl p-3"
@@ -231,7 +244,7 @@ function CloudStock({
             setCategory("");
             setFilter("active");
             setSaved("Product saved · " + sku);
-            setSearch(sku);
+            setSearch(cached ? "" : sku);
             showFilters(false);
             setRows(null);
             setRefresh((r) => r + 1);

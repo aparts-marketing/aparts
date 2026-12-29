@@ -1,3 +1,5 @@
+import { deviceId } from "../offline/device";
+import { useOffline } from "../offline/Offline";
 import { useRef, useState, type FormEvent } from "react";
 import { Attributes, detailsPayload } from "./CloudAttributes";
 import type { Category } from "./CloudDetails";
@@ -8,12 +10,7 @@ import type { AuthSessionUser } from "../auth/authTypes";
 
 const input =
   "mt-1 block w-full min-w-0 rounded-lg border border-edge-subtle p-3 text-base";
-export function deviceId(userId: string) {
-  const key = "aparts.cloud.device." + userId;
-  const id = localStorage.getItem(key) ?? crypto.randomUUID();
-  localStorage.setItem(key, id);
-  return id;
-}
+export { deviceId };
 
 export function CreateCloudProduct({
   user,
@@ -28,6 +25,7 @@ export function CreateCloudProduct({
   onSaved: (sku: string) => void;
   onCancel: () => void;
 }) {
+  const live = useOffline();
   const [name, setName] = useState("");
   const [manual, setManual] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -62,9 +60,10 @@ export function CreateCloudProduct({
     let failure = "Could not save. Check your connection and retry.";
     try {
       const db = getSupabaseClient()!;
+      const files = live?.cached ? {} : undefined;
       let photos: string[];
       try {
-        photos = await gallery.current!.upload();
+        photos = await gallery.current!.upload(files);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Photo upload failed.");
         return;
@@ -78,6 +77,18 @@ export function CreateCloudProduct({
         level: fields.get("level"),
       };
       const command = photos[0].split("/")[1];
+      if (files) {
+        failure = "Device save failed. Check storage and retry.";
+        await live!.enqueue({
+          id: command,
+          kind: "catalog",
+          title: name,
+          files,
+          input: { values },
+        });
+        onSaved("TEMP-" + command.slice(0, 8));
+        return;
+      }
       const fingerprint = JSON.stringify(values);
       if (pending.current?.key !== fingerprint)
         pending.current = { key: fingerprint, time: new Date().toISOString() };
@@ -102,6 +113,7 @@ export function CreateCloudProduct({
           failure = "Cloud product setup is incomplete. Contact the owner.";
         throw Error();
       }
+      void live?.sync();
       onSaved(data.sku);
     } catch {
       setError(failure);
@@ -198,7 +210,11 @@ export function CreateCloudProduct({
             )}
           </>
         )}
-        <p>Your SKU will be assigned when you save online.</p>
+        <p>
+          {live?.cached
+            ? "A temporary SKU will be replaced after sync."
+            : "Your SKU will be assigned when you save online."}
+        </p>
         {error && (
           <p role="alert" className="text-red-700">
             {error}

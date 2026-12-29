@@ -1,3 +1,5 @@
+import { useOffline } from "../offline/Offline";
+import { Link } from "react-router-dom";
 import { useSyncExternalStore } from "react";
 import {
   CloudAlert,
@@ -249,6 +251,7 @@ export function SyncStatusSheet({
 }: SyncStatusSheetProps) {
   const sync = syncStateConfig[syncState];
   const SyncIcon = sync.icon;
+  const live = useOffline();
 
   return (
     <BottomSheet open={open} title="Sync status" onClose={onClose}>
@@ -268,11 +271,17 @@ export function SyncStatusSheet({
               <div className="text-[12px] text-fg-secondary">
                 {syncState === "offline" && !navigator.onLine
                   ? "Device offline. Changes stay in this browser."
-                  : sync.connectionText}
+                  : live
+                    ? live.enabled
+                      ? "Cloud inventory"
+                      : "Online only"
+                    : sync.connectionText}
               </div>
             </div>
           </div>
-          <StatusBadge variant={sync.badgeVariant}>Demo</StatusBadge>
+          <StatusBadge variant={sync.badgeVariant}>
+            {live ? "Cloud" : "Demo"}
+          </StatusBadge>
         </div>
 
         <dl className="flex flex-col divide-y divide-edge-subtle rounded-lg border border-edge-subtle bg-surface">
@@ -294,14 +303,20 @@ export function SyncStatusSheet({
         <Button
           variant="primary"
           fullWidth
-          disabled={syncState === "offline"}
+          disabled={syncState === "offline" || (!!live && !live.enabled)}
           onClick={onSyncNow}
         >
           Sync now
         </Button>
 
         <p className="text-center text-[12px] leading-4 text-fg-muted">
-          Simulated demo state only. No data is synchronized with a server.
+          {live ? (
+            <Link onClick={onClose} to="/sync" className="underline">
+              Open Sync Center
+            </Link>
+          ) : (
+            "Simulated demo state only. No data is synchronized with a server."
+          )}
         </p>
       </div>
     </BottomSheet>

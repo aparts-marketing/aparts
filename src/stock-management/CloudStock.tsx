@@ -1,3 +1,4 @@
+import { useOffline } from "../offline/Offline";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -62,6 +63,7 @@ export function CloudStock({
   user: AuthSessionUser;
   tab: StockManagementTab;
 }) {
+  const cached = useOffline()?.cached;
   const damage = tab === "damaged",
     history = tab === "movements";
   const [items, setItems] = useState<Item[]>([]);
@@ -83,6 +85,12 @@ export function CloudStock({
   const [selection, setSelection] = useState<Selection | null>(null);
   const [message, setMessage] = useState("");
   useEffect(() => {
+    if (cached && !history && !damage) {
+      setItems(cached.products.filter((p) => !p.archived && p.inventory));
+      setState("ready");
+      setEntries([]);
+      return;
+    }
     const c = new AbortController();
     const signal = c.signal;
     setState("loading");
@@ -128,7 +136,7 @@ export function CloudStock({
       if (!signal.aborted) setState("failed");
     });
     return () => c.abort();
-  }, [history, damage, revision, limit]);
+  }, [history, damage, revision, limit, cached]);
   const matches = (...values: (string | null)[]) =>
     values.join(" ").toLowerCase().includes(search.trim().toLowerCase());
   const products = items.filter(

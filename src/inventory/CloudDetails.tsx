@@ -1,3 +1,4 @@
+import { useOffline } from "../offline/Offline";
 import {
   Attributes,
   detailsPayload,
@@ -85,10 +86,17 @@ export function Photo({
   const path =
     p.photos?.find((x) => x.position === 0)?.object_key ??
     p.photos?.[0]?.object_key;
+  const local = useOffline()?.cached?.queue.find((q) => q.files?.[path])
+    ?.files?.[path];
   const ref = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    if (local) {
+      setFailed(false);
+      setUrl(local);
+      return;
+    }
     if (!path) return;
     let active = true,
       src = "";
@@ -120,7 +128,7 @@ export function Photo({
       observer.disconnect();
       if (src) URL.revokeObjectURL(src);
     };
-  }, [path]);
+  }, [path, local]);
   return (
     <div
       ref={ref}
@@ -177,6 +185,7 @@ export function CloudDetails({
   const lock = useRef(false);
   const stock = p.inventory;
   const owner = user.role === "owner";
+  const live = useOffline();
   const cost = usePurchasePrice(p.id, owner);
   useEffect(() => {
     const el = dialog.current!;
@@ -221,13 +230,18 @@ export function CloudDetails({
           values.threshold = val("threshold") ? Number(val("threshold")) : null;
       }
     }
+    const files = live?.cached ? {} : undefined;
+    if (files && action !== "stock" && action !== "edit") {
+      setError("Reconnect and sync before changing archive status.");
+      return;
+    }
     lock.current = true;
     setBusy(true);
     setError("");
     try {
       if (action === "edit") {
         try {
-          values.photos = await gallery.current!.upload();
+          values.photos = await gallery.current!.upload(files);
         } catch (e) {
           setError(e instanceof Error ? e.message : "Photo upload failed.");
           return;
@@ -241,6 +255,26 @@ export function CloudDetails({
           time: new Date().toISOString(),
         };
       const op = pending.current;
+      if (files) {
+        try {
+          await live!.enqueue({
+            id: op.id,
+            kind: action === "edit" ? "catalog" : "count",
+            files,
+            title: p.sku + " · " + action,
+            input: {
+              product: p.id,
+              version: p.version,
+              stockVersion: stock.version,
+              values,
+            },
+          });
+          saved(action);
+        } catch {
+          setError("Device save failed. Check storage and reload the product.");
+        }
+        return;
+      }
       const { data, error: issue } = await getSupabaseClient()!.rpc(
         action === "edit" ? "save_cloud_catalog" : "change_cloud_product",
         {
@@ -270,6 +304,7 @@ export function CloudDetails({
         );
         return;
       }
+      void live?.sync();
       saved(action);
     } catch {
       setError("Save not confirmed. Check your connection and retry.");
