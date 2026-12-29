@@ -15,7 +15,16 @@ self.addEventListener("install", (event) => {
           ),
         ),
       )
-      .then(() => self.skipWaiting()),
+      .then(async () => {
+        // A deployment can change while the browser is downloading this shell.
+        const cache = await caches.open(release);
+        const html = await cache.match("/index.html");
+        if (!html || !(await html.text()).includes("__ENTRY__")) {
+          await caches.delete(release);
+          throw Error("Incomplete APARTS release");
+        }
+        return self.skipWaiting();
+      }),
   );
 });
 // Keep one previous shell for lazy modules in tabs with unfinished work.
@@ -44,7 +53,7 @@ self.addEventListener("fetch", (event) => {
     return;
   const route =
     request.mode === "navigate" &&
-    !url.pathname.includes(".") &&
+    (url.pathname === "/index.html" || !url.pathname.includes(".")) &&
     !/^\/(api|auth|_vercel)(\/|$)/.test(url.pathname);
   const key = route ? "/index.html" : url.pathname;
   if (!route && url.search) return;
@@ -57,28 +66,71 @@ self.addEventListener("fetch", (event) => {
     }
     return;
   }
-  event.respondWith(serve(request, key, route));
+  event.respondWith(route ? navigate() : serve(request, key));
 });
 
-async function serve(request, key, route) {
-  let cached;
+// Only use an installed HTML file when the network cannot serve the app.
+// Never write a new document into an older release's cache.
+async function navigate() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  let response;
   try {
-    cached = await (await caches.open(release)).match(key);
-  } catch {
-    // Storage may be unavailable even when the network works.
-    return fetch(request);
-  }
-  if (!cached) return fetch(request);
-  // Workers can redirect /index.html to /. Navigation requests in manual
-  // redirect mode reject a cached response that has followed a redirect.
-  if (route && cached.redirected) {
-    return new Response(cached.body, {
-      status: cached.status,
-      statusText: cached.statusText,
-      headers: cached.headers,
+    // Passing fetch options changes a navigation into a same-origin subrequest.
+    // Workers only applies SPA fallback to navigations, so fetch the static root.
+    // React Router still sees the original path, query and fragment.
+    response = await fetch("/", {
+      mode: "same-origin",
+      redirect: "error",
+      cache: "no-store",
+      signal: controller.signal,
     });
+    if (response.ok || (response.status < 500 && response.status !== 408))
+      return response;
+  } catch {
+    // Offline or timed out.
+  } finally {
+    clearTimeout(timeout);
   }
-  return cached;
+  try {
+    const cached = await (await caches.open(release)).match("/index.html");
+    if (cached) {
+      // Cloudflare redirects /index.html to /. Manual navigation cannot
+      // consume a cached response with a redirect chain.
+      return cached.redirected
+        ? new Response(cached.body, {
+            status: cached.status,
+            statusText: cached.statusText,
+            headers: cached.headers,
+          })
+        : cached;
+    }
+  } catch {
+    // Storage may be disabled or evicted.
+  }
+  return (
+    response ??
+    new Response(
+      '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>APARTS</title><main style="font:16px system-ui;padding:2rem"><h1>APARTS</h1><p>Check your connection and try again.</p><button onclick="location.reload()" style="font:inherit;padding:12px 24px">Retry</button></main></html>',
+      {
+        status: 503,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      },
+    )
+  );
+}
+
+async function serve(request, key) {
+  try {
+    const cached = await (await caches.open(release)).match(key);
+    if (cached) return cached;
+  } catch {
+    // Online assets can still load if storage is unavailable.
+  }
+  return fetch(request);
 }
 
 async function previousAsset(request) {

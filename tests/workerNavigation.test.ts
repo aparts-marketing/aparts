@@ -11,8 +11,12 @@ test("navigation handles redirected HTML and unavailable cache storage", async (
   });
   Object.defineProperty(cached, "redirected", { value: true });
   let blocked = false;
+  let status = 200;
   runInNewContext(readFileSync("scripts/worker.js", "utf8"), {
     URL,
+    AbortController,
+    setTimeout,
+    clearTimeout,
     Response,
     __FILES__: ["/index.html"],
     self: {
@@ -22,10 +26,21 @@ test("navigation handles redirected HTML and unavailable cache storage", async (
     caches: {
       open: async () => {
         if (blocked) throw Error();
-        return { match: () => cached };
+        return {
+          match: () => {
+            const copy = cached.clone();
+            Object.defineProperty(copy, "redirected", { value: true });
+            return copy;
+          },
+        };
       },
     },
-    fetch: () => new Response("online"),
+    fetch: (path: string, options: RequestInit) => {
+      assert.equal(path, "/");
+      assert.equal(options.cache, "no-store");
+      if (!status) throw Error("Offline");
+      return new Response("online", { status });
+    },
   });
   function navigate() {
     return new Promise<Response>((resolve) =>
@@ -40,10 +55,16 @@ test("navigation handles redirected HTML and unavailable cache storage", async (
       }),
     );
   }
+  assert.equal(await (await navigate()).text(), "online");
+  status = 503;
+  assert.equal(await (await navigate()).text(), "offline");
+  status = 0;
   const page = await navigate();
   assert.equal(page.redirected, false);
   assert.equal(page.headers.get("content-type"), "text/html");
   assert.equal(await page.text(), "offline");
   blocked = true;
+  assert.match(await (await navigate()).text(), /Retry/);
+  status = 200;
   assert.equal(await (await navigate()).text(), "online");
 });

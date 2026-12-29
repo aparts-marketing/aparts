@@ -20,6 +20,34 @@
       sizes="192x192"
       href="/branding/aparts-icon-192.png"
     />
+    <script>
+      // Runs before the module graph loads. Retry once only before React mounts.
+      window.addEventListener(
+        "error",
+        (event) => {
+          const script = event.target;
+          if (
+            !(script instanceof HTMLScriptElement) ||
+            script.type !== "module"
+          )
+            return;
+          const root = document.getElementById("root");
+          if (!root || root.hasChildNodes()) return;
+          try {
+            const key = "aparts.startupRetry";
+            if (navigator.onLine && !sessionStorage.getItem(key)) {
+              sessionStorage.setItem(key, "1");
+              location.reload();
+              return;
+            }
+          } catch {}
+          root.innerHTML =
+            '<main style="font:16px system-ui;padding:2rem"><h1>APARTS</h1><p>The app could not load. Check your connection.</p><button style="font:inherit;padding:12px 24px">Retry</button></main>';
+          root.querySelector("button").onclick = () => location.reload();
+        },
+        true,
+      );
+    </script>
     <title>Home | APARTS Marketing</title>
   </head>
   <body>

@@ -1,12 +1,45 @@
-import { StrictMode, useEffect, useState } from "react";
+import {
+  Component,
+  type ReactNode,
+  StrictMode,
+  useEffect,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
 import "../design-system/tokens.css";
 import { App } from "./App";
 
+class LoadBoundary extends Component<{ children: ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <main className="mx-auto max-w-md p-6">
+        <h1 className="text-xl font-bold">This page couldn't load</h1>
+        <p className="my-4">
+          Check your connection and reload to get the latest version.
+        </p>
+        <button
+          className="min-h-11 rounded-xl bg-teal-700 px-4 text-white"
+          onClick={() => location.reload()}
+        >
+          Reload app
+        </button>
+      </main>
+    );
+  }
+}
+
 function UpdateNotice() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    try {
+      sessionStorage.removeItem("aparts.startupRetry");
+    } catch {}
     if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
     const workers = navigator.serviceWorker;
     let controlled = Boolean(workers.controller);
@@ -67,7 +100,9 @@ function UpdateNotice() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <LoadBoundary>
+      <App />
+    </LoadBoundary>
     <UpdateNotice />
   </StrictMode>,
 );
