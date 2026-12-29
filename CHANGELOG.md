@@ -1,5 +1,10 @@
 # മാറ്റങ്ങൾ
 
+## Cloudflare Workers deployment fix
+
+- Worker `aparts`-ന് explicit Wrangler static-assets config, SPA fallback; Pages rewrite source സംരക്ഷിച്ച് Workers output-ൽ മാത്രം നീക്കം ചെയ്യുന്നു (error 100324).
+- Node 24-ൽ പുതിയ `workersAssets.test.ts` വിജയിച്ചു (1/1). പൂർണ്ണ build/UI suite ഈ മാറ്റത്തിനുശേഷം ഇവിടെ നടത്തിയിട്ടില്ല; Cloudflare deployment സ്ഥിരീകരിക്കണം.
+
 ## Phase 13 · സെയിൽസ് മാനേജ്മെന്റും ഇൻവോയ്സ് ചരിത്രവും (Sales History & Invoice Management)
 
 - **ZIP ഇന്റഗ്രേഷൻ (`src/sales/`, `sales-preview.html`, `docs/SALES.md`, `docs/PHASE_13_INTEGRATION.md`, `tests/sales.rules.test.ts`):**
