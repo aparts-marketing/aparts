@@ -81,6 +81,13 @@ begin
       'qty',p_qty,'low_limit',p_limit,'level',p_level),'Product created');
   return response;
 end $$;
+-- SECURITY DEFINER bypasses RLS, not ordinary PostgreSQL table privileges.
+grant select on public.profiles, public.devices, public.products,
+  public.photos, public.commands, storage.objects to postgres;
+grant insert, update on public.devices to postgres;
+grant insert on public.products, public.photos, public.commands,
+  public.inventory, public.movements, public.audit_log to postgres;
+grant usage, select on sequence aparts_private.product_sku to postgres;
 revoke all on function public.create_cloud_product(uuid,uuid,timestamptz,text,text,integer,integer,text)
   from public,anon,authenticated;
 grant execute on function public.create_cloud_product(uuid,uuid,timestamptz,text,text,integer,integer,text)

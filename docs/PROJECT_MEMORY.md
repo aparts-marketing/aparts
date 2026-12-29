@@ -47,3 +47,6 @@ Phase 29 മൈഗ്രേഷൻ വിജയിച്ചതും 30 പട്
 | 39 | സാമ്പിൾ ഡാറ്റ ഒഴിവാക്കൽ, കടയുടെ സജ്ജീകരണം, അന്തിമ വിന്യാസം |
 
 ജോലി പൂർത്തിയാകുമ്പോൾ ചെയ്ത കാര്യങ്ങൾ, ടെസ്റ്റ് ഫലം, പുഷ് ചെയ്ത പതിപ്പ്, ശേഷിക്കുന്ന പരിശോധനകൾ, അടുത്ത ഘട്ടം എന്നിവ പുതുക്കുക.
+
+
+Phase 31.2 live save issue: Postgres log showed `permission denied for table products` (42501). Profile, RPC execute, function SECURITY DEFINER and postgres RLS bypass were confirmed. SECURITY DEFINER still needs table grants. Added narrow grants in [20261230000100](../supabase/migrations/20261230000100_cloud_product_function_grants.sql). Owner must run this after the previous migrations, then retry saving.
