@@ -11,7 +11,7 @@ Supabase ലോഗിൻ കഴിഞ്ഞ് Inventory തുറക്കു�
 
 ## Phase 31.2 — Add cloud product
 
-Phase 29, 31.2 migrations കഴിഞ്ഞ Supabase പ്രോജക്റ്റിൽ SQL Editor വഴി [function grants migration](../supabase/migrations/20261230000100_cloud_product_function_grants.sql) പ്രവർത്തിപ്പിക്കുക. പഴയ migrations വീണ്ടും പ്രവർത്തിപ്പിക്കേണ്ടതില്ല. പുതിയ API കീ വേണ്ട. സ്വകാര്യ aparts-products bucket, upload/read policies, SKU sequence, create_cloud_product എന്നിവ സൃഷ്ടിക്കും. നിലവിലെ Storage policies അധിക അനുമതി നൽകുന്നില്ലെന്ന് പരിശോധിക്കുക. tests ഫയലുകൾ ലൈവ് ഡാറ്റാബേസിൽ പ്രവർത്തിപ്പിക്കരുത്.
+Phase 29, 31.2 മൈഗ്രേഷനുകൾ പൂർത്തിയായാൽ Supabase SQL Editor വഴി [ഫോട്ടോ പരിശോധനയ്ക്കുള്ള തിരുത്തൽ](../supabase/migrations/20261230000200_deferred_photo_check.sql) പ്രവർത്തിപ്പിക്കുക. പഴയ SQL വീണ്ടും പ്രവർത്തിപ്പിക്കേണ്ടതില്ല. tests ഫയലുകൾ ലൈവ് ഡാറ്റാബേസിൽ പ്രവർത്തിപ്പിക്കരുത്. ഫോം തുറന്നിട്ടുണ്ടെങ്കിൽ മാറ്റങ്ങൾ വരുത്താതെ Save product വീണ്ടും അമർത്തുക.
 
 Inventory → Cloud inventory → Add cloud product വഴി സാമ്പിൾ പേരും ഫോട്ടോയും നൽകുക. ആദ്യ എണ്ണം ശൂന്യമായാൽ unknown, 0 ആണെങ്കിൽ Out of stock. Manual തിരഞ്ഞെടുത്താൽ status നിർബന്ധമാണ്. Low stock threshold ഉടമയ്ക്ക് മാത്രം. Save product അമർത്തിയ ശേഷം ലഭിച്ച SKU ഉപയോഗിച്ച് വീണ്ടും തുറന്ന് തിരയുക. പഴയ Home → Add Product, ബില്ലിങ്, stock adjustments എന്നിവ ഇപ്പോഴും ഡെമോയാണ്.
 

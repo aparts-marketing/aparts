@@ -48,5 +48,4 @@ Phase 29 മൈഗ്രേഷൻ വിജയിച്ചതും 30 പട്
 
 ജോലി പൂർത്തിയാകുമ്പോൾ ചെയ്ത കാര്യങ്ങൾ, ടെസ്റ്റ് ഫലം, പുഷ് ചെയ്ത പതിപ്പ്, ശേഷിക്കുന്ന പരിശോധനകൾ, അടുത്ത ഘട്ടം എന്നിവ പുതുക്കുക.
 
-
-Phase 31.2 live save issue: Postgres log showed `permission denied for table products` (42501). Profile, RPC execute, function SECURITY DEFINER and postgres RLS bypass were confirmed. SECURITY DEFINER still needs table grants. Added narrow grants in [20261230000100](../supabase/migrations/20261230000100_cloud_product_function_grants.sql). Owner must run this after the previous migrations, then retry saving.
+Phase 31.2 സേവ് പിശക് PostgreSQL 16.4-ൽ ആവർത്തിച്ചു. മുൻ grants മാറ്റത്തിന് ശേഷവും deferred trigger ആയ first_photo പ്രവർത്തിക്കുമ്പോൾ require_photo()യിലെ SELECT FOR UPDATE 42501 നൽകി. [ഫോട്ടോ പരിശോധനയ്ക്കുള്ള തിരുത്തൽ](../supabase/migrations/20261230000200_deferred_photo_check.sql) നൽകിയപ്പോൾ ലോക്കൽ product-create.sql വിജയിച്ചു. ലൈവ് സ്ഥിരീകരണം ബാക്കി.
