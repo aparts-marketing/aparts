@@ -1,0 +1,62 @@
+name: Sync APARTS to customer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Source and destination are public; this job never needs the source GITHUB_TOKEN.
+permissions: {}
+
+concurrency:
+  group: aparts-customer-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # This file will also be present in the customer repo after the first sync.
+    # Only the original source main is permitted to execute the sync.
+    if: github.repository == 'champspprt/aparts' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch current source main without executing repository code
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --bare --single-branch --branch main \
+            https://github.com/champspprt/aparts.git "$RUNNER_TEMP/aparts-sync.git"
+
+      - name: Push main to customer (fast-forward only)
+        shell: bash
+        env:
+          CUSTOMER_SYNC_TOKEN: ${{ secrets.CUSTOMER_SYNC_TOKEN }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          set -euo pipefail
+          if [[ -z "$CUSTOMER_SYNC_TOKEN" ]]; then
+            echo "::error::Add the CUSTOMER_SYNC_TOKEN Actions secret to champspprt/aparts."
+            exit 1
+          fi
+
+          askpass="$(mktemp "$RUNNER_TEMP/aparts-askpass.XXXXXX")"
+          trap 'rm -f "$askpass"' EXIT
+          cat > "$askpass" <<'EOF'
+          #!/usr/bin/env bash
+          case "$1" in
+            *Username*) printf '%s\n' 'aparts-marketing' ;;
+            *Password*) printf '%s\n' "$CUSTOMER_SYNC_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          EOF
+          chmod 700 "$askpass"
+          export GIT_ASKPASS="$askpass"
+
+          # A normal push creates an absent branch or fast-forwards an existing one.
+          # It rejects divergent customer commits, never rewriting customer history.
+          if ! git -C "$RUNNER_TEMP/aparts-sync.git" -c credential.helper= \
+            -c core.hooksPath=/dev/null push \
+            https://github.com/aparts-marketing/aparts.git refs/heads/main:refs/heads/main; then
+            echo "::error::Sync failed. Check token permissions, branch rules, or divergent customer commits. No force push was attempted."
+            exit 1
+          fi
