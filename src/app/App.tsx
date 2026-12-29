@@ -93,14 +93,19 @@ function DevFallback() {
 
 import { AuthProvider, useAuth } from "../auth/AuthContext";
 import { AuthGate } from "./AuthGate";
+const LiveAuth = lazy(() => import("../auth/LiveAuth"));
+const authMode = import.meta.env.VITE_AUTH_MODE ?? "demo";
 export function App() {
+  const Provider = authMode === "demo" ? AuthProvider : LiveAuth;
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <AuthGate>
-          <SignedInApp />
-        </AuthGate>
-      </AuthProvider>
+      <Suspense fallback={<p role="status">Loading sign-in…</p>}>
+        <Provider>
+          <AuthGate>
+            <SignedInApp />
+          </AuthGate>
+        </Provider>
+      </Suspense>
     </BrowserRouter>
   );
 }

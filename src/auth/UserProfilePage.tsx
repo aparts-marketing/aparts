@@ -48,9 +48,7 @@ export function UserProfilePage({
           className="flex items-start gap-2 rounded-xl border border-warning-border bg-warning-soft px-3 py-2.5 text-[12px] text-warning-text"
         >
           <WifiOff size={15} className="mt-0.5 shrink-0" />
-          <span>
-            Offline mode: your active demo session can continue until expiry.
-          </span>
+          <span>Offline. Your current session can continue until expiry.</span>
         </div>
       )}
 
@@ -70,7 +68,9 @@ export function UserProfilePage({
             {session.user.role === "owner" ? "Owner" : "Staff (Admin)"}
           </StatusBadge>
           <StatusBadge variant="success">Active</StatusBadge>
-          <StatusBadge variant="warning">DEMO</StatusBadge>
+          {session.user.isDemo && (
+            <StatusBadge variant="warning">DEMO</StatusBadge>
+          )}
         </div>
       </section>
 
@@ -83,7 +83,9 @@ export function UserProfilePage({
         <dl className="divide-y divide-edge-subtle text-[12px]">
           <div className="flex justify-between gap-2 py-2">
             <dt className="text-fg-muted">Account Status</dt>
-            <dd className="font-semibold text-success-text">Active (Demo)</dd>
+            <dd className="font-semibold text-success-text">
+              {session.user.isDemo ? "Active (Demo)" : "Active"}
+            </dd>
           </div>
           <div className="flex justify-between gap-2 py-2">
             <dt className="text-fg-muted">Last Login</dt>
@@ -100,9 +102,11 @@ export function UserProfilePage({
           <div className="flex justify-between gap-2 py-2">
             <dt className="text-fg-muted">Storage Mode</dt>
             <dd className="font-medium text-fg-primary">
-              {session.rememberMe
-                ? "Remember Me (localStorage)"
-                : "Current Tab (sessionStorage)"}
+              {!session.user.isDemo
+                ? "This browser"
+                : session.rememberMe
+                  ? "Remember Me (localStorage)"
+                  : "Current Tab (sessionStorage)"}
             </dd>
           </div>
         </dl>

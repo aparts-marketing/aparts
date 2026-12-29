@@ -128,3 +128,5 @@ Production build-ൽ ആദ്യമായി ഓൺലൈനിൽ ആപ്പ
 Supabase കോൺഫിഗറേഷനും കണക്ഷൻ പരിശോധനയ്ക്കും [Phase 28 നിർദേശങ്ങൾ](docs/PHASE_28_SUPABASE.md) കാണുക.
 
 [Phase 29 ഡാറ്റാബേസ് പട്ടികകൾ, അനുമതികൾ, മൈഗ്രേഷൻ](docs/PHASE_29_DATABASE.md)
+
+[Phase 30 — Supabase ലോഗിനും ആദ്യ Owner അക്കൗണ്ടും](docs/PHASE_30_AUTH.md)

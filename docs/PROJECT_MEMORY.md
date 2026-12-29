@@ -1,6 +1,6 @@
 # APARTS Marketing — പദ്ധതി തുടരാൻ
 
-**Phase 29 SQL ലോക്കലായി തയ്യാറായി.** പുതിയ ജോലി തുടങ്ങും മുൻപ് git log, git status, GitHub main എന്നിവയുമായി ഈ കുറിപ്പ് ഒത്തുനോക്കുക. [README](../README.md), [Requirements](Requirements.md), [Frontend audit](FRONTEND_AUDIT.md), [AGENTS](../AGENTS.md) എന്നിവയും വായിക്കുക.
+**Phase 30 ലോഗിൻ ലോക്കലിൽ തയ്യാറായി.** പുതിയ ജോലി തുടങ്ങും മുൻപ് git log, git status, GitHub main എന്നിവയുമായി ഈ കുറിപ്പ് ഒത്തുനോക്കുക. [README](../README.md), [Requirements](Requirements.md), [Frontend audit](FRONTEND_AUDIT.md), [AGENTS](../AGENTS.md) എന്നിവയും വായിക്കുക.
 
 ## മുൻഗണനകൾ
 
@@ -22,9 +22,7 @@
 
 ## അടുത്ത ജോലി
 
-[Phase 29](PHASE_29_DATABASE.md) മൈഗ്രേഷനും RLS പരിശോധനകളും ലോക്കലിൽ വിജയിച്ചു. ലൈവ് Supabase-ൽ മൈഗ്രേഷൻ പ്രയോഗിച്ച് പരിശോധിക്കണം. തുടർന്ന് Phase 30-ൽ ഉടമയുടെ ലോഗിനും ജീവനക്കാരുടെ പ്രൊഫൈലുകളും ബന്ധിപ്പിക്കുക.
-
-Phase 28-ലെ [Supabase ക്ലയന്റും ലോക്കൽ കോൺഫിഗറേഷനും](PHASE_28_SUPABASE.md) തയ്യാറായി. Production build വിജയിച്ചു. Workspace പ്രോക്സി Supabase HTTPS കണക്ഷൻ തടഞ്ഞതിനാൽ ലൈവ് പരിശോധന ബാക്കിയുണ്ട്. ഉപയോക്താവ് Cloudflare Pages deploy ചെയ്തതും aparts-marketing/aparts റിപ്പോയിലേക്ക് push ചെയ്തതും സ്ഥിരീകരിച്ചിട്ടുണ്ട്.
+Phase 29 മൈഗ്രേഷൻ വിജയിച്ചതും 30 പട്ടികകളും സ്ക്രീൻഷോട്ടിൽ കണ്ടു. ഉപയോക്താവ് Supabase അക്കൗണ്ട് സൃഷ്ടിച്ചതായി അറിയിച്ചു. [Phase 30](PHASE_30_AUTH.md) Owner SQL, ലോഗിൻ, റോൾ പരിശോധന, റിക്കവറി എന്നിവ തയ്യാറാക്കി. ലോക്കൽ പരിശോധനയ്ക്ക് അനുകരിച്ച API മറുപടികളാണ് ഉപയോഗിച്ചത്. ലൈവ് Owner പ്രൊഫൈൽ, RLS, ക്ലൗഡ് ബിൽഡ്, ഇമെയിൽ റിക്കവറി എന്നിവ സ്ഥിരീകരിക്കണം. തുടർന്ന് Phase 31.
 
 ## നിർദേശിച്ച ബാക്ക്‌എൻഡ് ക്രമം
 

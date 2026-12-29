@@ -7,7 +7,7 @@ export interface AuthSessionUser {
   readonly identifier: string;
   readonly displayName: string;
   readonly role: UserRole;
-  readonly isDemo: true;
+  readonly isDemo: boolean;
   readonly signedInAt: string;
 }
 

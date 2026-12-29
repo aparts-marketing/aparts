@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { lazy, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { LoginPage } from "../auth/LoginPage";
@@ -41,7 +41,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   if (pathname === "/login") return <Navigate to="/" replace />;
   const meta = getRouteMeta(decodeURIPath(pathname));
-  if (meta && !meta.allowedRoles.includes(session.user.role))
+  if (
+    (meta && !meta.allowedRoles.includes(session.user.role)) ||
+    (!meta && !session.user.isDemo && session.user.role === "admin")
+  )
     return <AccessDeniedPage onBack={() => navigate("/", { replace: true })} />;
   return children;
 }
@@ -54,6 +57,7 @@ function decodeURIPath(path: string) {
   }
 }
 
+const PasswordForm = lazy(() => import("../auth/PasswordForm"));
 export function SessionProfile() {
   const { session, isOnline, signOut } = useAuth();
   const [change, setChange] = useState(false);
@@ -63,6 +67,8 @@ export function SessionProfile() {
     navigate("/login", { replace: true });
   };
   if (!session) return null;
+  if (change && !session.user.isDemo)
+    return <PasswordForm onDone={() => setChange(false)} />;
   if (change)
     return (
       <ForgotPasswordFlow

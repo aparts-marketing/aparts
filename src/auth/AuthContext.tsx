@@ -36,6 +36,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export interface AuthProviderProps {
   children: ReactNode;
+  live?: { session: DemoSessionRecord; signOut: () => void };
   /** Optional custom session TTL (ms) for testing or configuration. */
   defaultTtlMs?: number;
   /** Optional online override for testing. */
@@ -48,10 +49,13 @@ export interface AuthProviderProps {
  */
 export function AuthProvider({
   children,
+  live,
   defaultTtlMs,
   isOnlineOverride,
 }: AuthProviderProps) {
-  const [initial] = useState(() => loadDemoSession());
+  const [initial] = useState(() =>
+    live ? { session: null, expired: false } : loadDemoSession(),
+  );
   const [session, setSession] = useState<DemoSessionRecord | null>(
     initial.session,
   );
@@ -166,7 +170,13 @@ export function AuthProvider({
     ],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider
+      value={live ? { ...value, ...live, isAuthenticated: true } : value}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthContextValue {
