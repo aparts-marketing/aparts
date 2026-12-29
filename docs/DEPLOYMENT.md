@@ -9,3 +9,7 @@
 നിലവിലുള്ള ഫയലുകൾ Vercel നേരിട്ട് നൽകും. മറ്റ് പാതകൾക്ക് [vercel.json](../vercel.json) വഴി `/index.html` ലഭിക്കും. ബ്രൗസറിലെ വിലാസം മാറാതെ React Router അതത് പേജ് തുറക്കും. Cloudflare Pages-ൽ ഇതേ ആവശ്യത്തിന് `public/_redirects` ഉപയോഗിക്കുന്നു.
 
 വിന്യാസത്തിനു ശേഷം പുതിയ ടാബിൽ `/inventory/new` നേരിട്ട് തുറന്ന് റിഫ്രഷ് ചെയ്യുക. രണ്ടു തവണയും അതേ വിലാസത്തിൽ **Add Product** ഫോമിലെ **Product Name** കാണണം. `/prototype.html` തുറക്കുമ്പോൾ പഴയ പ്രോട്ടോടൈപ്പ് ലഭിക്കണം. പ്രാദേശിക Vite പ്രിവ്യൂവിൽ മാത്രം പരീക്ഷിച്ചാൽ Vercel ക്രമീകരണം ഉറപ്പാക്കാനാവില്ല.
+
+## Cloudflare Workers (Static Assets)
+
+Git repository-യുടെ root, production branch `main`, build command `npm run build`, deploy command `npx wrangler deploy` ഉപയോഗിക്കുക. Worker പേര് `aparts`. `wrangler.jsonc`-ൽ `dist` static assets directory-യും SPA fallback-ഉം സജ്ജീകരിച്ചിട്ടുണ്ട്. Wrangler custom build വീണ്ടും build ചെയ്ത് `scripts/prepareWorkersAssets.mjs` വഴി `dist/_redirects` മാത്രം നീക്കം ചെയ്യുന്നു; Pages-ന് `public/_redirects` മാറ്റമില്ല. Cloudflare error 100324 (redirect loop) ഒഴിവാക്കാനാണ് ഇത്. Node 24-ൽ `tests/workersAssets.test.ts` വിജയിച്ചു; പൂർണ്ണ suite-ഉം live deployment-ഉം വീണ്ടും പരിശോധിക്കണം.
