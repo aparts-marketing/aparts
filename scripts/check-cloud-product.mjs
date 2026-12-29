@@ -21,6 +21,8 @@ import { existsSync } from "node:fs";
       ),
     );
     const changes = [];
+    let role = "owner",
+      costRequests = 0;
     let state = "empty",
       uploads = 0,
       calls = [];
@@ -28,9 +30,7 @@ import { existsSync } from "node:fs";
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith("/profiles"))
         return route.fulfill({
-          json: [
-            { id: "abc", display_name: "Owner", role: "owner", active: true },
-          ],
+          json: [{ id: "abc", display_name: "Owner", role, active: true }],
         });
       if (path.endsWith("/categories")) return route.fulfill({ json: [] });
       if (path.endsWith("/products"))
@@ -72,14 +72,34 @@ import { existsSync } from "node:fs";
         uploads++;
         return route.fulfill({ json: { Key: path } });
       }
-      if (path.endsWith("/create_cloud_product")) {
+      if (path.endsWith("/costs")) costRequests++;
+      if (path.endsWith("/costs"))
+        return route.fulfill({ json: [{ last_unit: 123 }] });
+      if (path.endsWith("/cloud_stock_history"))
+        return route.fulfill({
+          json: [
+            {
+              id: "m",
+              kind: "opening",
+              created_at: new Date().toISOString(),
+              delta: 2,
+            },
+          ],
+        });
+      if (
+        path.endsWith("/save_cloud_catalog") &&
+        !route.request().postDataJSON().p_product
+      ) {
         calls.push(route.request().postDataJSON());
         return route.fulfill({
           status: calls.length === 1 ? 400 : 200,
           json: calls.length === 1 ? { message: "retry" } : { sku: "AP-123" },
         });
       }
-      if (path.endsWith("/change_cloud_product")) {
+      if (
+        path.endsWith("/change_cloud_product") ||
+        path.endsWith("/save_cloud_catalog")
+      ) {
         changes.push(route.request().postDataJSON());
         return route.fulfill({ json: { id: "a", sku: "AP-123" } });
       }
@@ -100,12 +120,22 @@ import { existsSync } from "node:fs";
       await p.getByRole("heading", { name: "Test fan" }).click();
       const dialog = p.getByRole("dialog", { name: "Product details" });
       await expect(dialog.getByRole("img", { name: "Test fan" })).toBeVisible();
+      await dialog.getByText("Stock movement history").click();
+      await expect(dialog.getByText("+2 pcs")).toBeVisible();
+      await dialog.getByLabel("Zoom in").click();
+      await dialog.getByLabel("Zoom out").click();
       await dialog.getByText("Edit product").click();
       await dialog.getByRole("combobox").selectOption("new");
       await dialog.getByRole("textbox", { name: "New category" }).fill("Fans");
       await dialog.getByLabel(/Retail price/i).fill("12.30");
+      await dialog.getByLabel(/Purchase price/i).fill("5.50");
+      await dialog.getByText("+ Add category field").click();
+      await dialog.getByLabel("Field name").fill("Brand");
+      await dialog.getByLabel("Value", { exact: true }).fill("Example");
       await dialog.getByText("Save changes").click();
       await expect(p.getByText(/Product updated/)).toBeVisible();
+      expect(changes[0].p_values.purchase).toBe(550);
+      expect(changes[0].p_values.addFields[0].value).toBe("Example");
       expect(changes[0].p_values.retail).toBe(1230);
       await p.getByRole("heading", { name: "Test fan" }).click();
       await dialog.getByText("Update stock").click();
@@ -123,19 +153,43 @@ import { existsSync } from "node:fs";
       await p.getByLabel("Product name").fill("Fan motor");
       await p
         .getByLabel("Product photo")
-        .setInputFiles("public/sample-photos/ap-1001-1-full.jpg");
+        .setInputFiles([
+          "public/sample-photos/ap-1001-1-full.jpg",
+          "public/sample-photos/ap-1002-1-full.jpg",
+        ]);
+      await p.getByText("Set as main").click();
+      await p.getByText("Crop", { exact: true }).click();
+      await p.getByTestId("photo-crop-editor").getByText(/Apply/).click();
+      await expect(p.getByTestId("photo-crop-editor")).toHaveCount(0);
       await p.getByLabel("Opening stock").fill("0");
       await expect(p.locator("body")).toHaveJSProperty("scrollWidth", 320);
       await p.getByText("Save product").click();
       await expect(p.getByText(/Save not confirmed/)).toBeVisible();
       await p.getByText("Save product").click();
       await expect(p.getByText(/Product saved/)).toBeVisible();
-      expect(uploads).toBe(1);
+      expect(uploads).toBe(2);
       expect(calls.length).toBe(2);
       expect(calls[0]).toEqual(calls[1]);
-      expect(calls[0].p_qty).toBe(0);
+      expect(calls[0].p_values.qty).toBe(0);
+      expect(calls[0].p_values.photos).toHaveLength(2);
+      expect(calls[0].p_values.name).toBe("Fan motor");
+      expect(calls[0].p_values.photos[0]).toBe("abc/" + calls[0].p_command);
       await p.getByText("Demo inventory", { exact: true }).click();
       await expect(p.getByText(/Sample data only. Changes/)).toBeVisible();
+      const ownerRequests = costRequests;
+      expect(ownerRequests).toBeGreaterThan(0);
+      role = "admin";
+      await p.reload();
+      await p.getByRole("heading", { name: "Test fan" }).click();
+      await dialog.getByText("Edit product").click();
+      await expect(dialog.getByLabel(/Purchase price/i)).toHaveCount(0);
+      await dialog.getByText("Crop", { exact: true }).click();
+      await p.getByTestId("crop-cancel").click();
+      await expect(dialog.getByLabel("Product name")).toBeVisible();
+      await dialog.getByText("Save changes").click();
+      await expect(p.getByText(/Product updated/)).toBeVisible();
+      expect(changes.at(-1).p_values).not.toHaveProperty("purchase");
+      expect(costRequests).toBe(ownerRequests);
       console.log("Passed");
     }
   } finally {

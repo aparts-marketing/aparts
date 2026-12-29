@@ -63,10 +63,54 @@ begin
   perform public.change_cloud_product(gen_random_uuid(),device,now(),(select id from public.products where name='Filter'),
     1,1,'stock','{"level":"High","reason":"Checked shelf"}');
 end $$;
+do $$
+declare
+  device uuid:=gen_random_uuid();
+  cmd uuid:=gen_random_uuid();
+  second_photo uuid:=gen_random_uuid();
+  item uuid;
+  cat uuid;
+  fid uuid;
+  data jsonb;
+begin
+  insert into storage.objects(bucket_id,name,owner_id,metadata)
+    select 'aparts-products',auth.uid()::text||'/'||i::text,auth.uid()::text,'{"size":250,"mimetype":"image/jpeg"}'
+    from unnest(array[cmd,second_photo]) i;
+  data:=jsonb_build_object('name','Seal 5 L','mode','counted','qty',4,'retail',2000,'wholesale',0,'purchase',1250,
+    'photos',jsonb_build_array(auth.uid()::text||'/'||cmd::text,auth.uid()::text||'/'||second_photo::text),
+    'newCategory','Gaskets','fields','{}'::jsonb,'addFields','[{"label":"Brand","kind":"text","value":"Example"}]'::jsonb);
+  item:=(public.save_cloud_catalog(cmd,device,now(),null,null,null,data)->>'id')::uuid;
+  perform public.save_cloud_catalog(cmd,device,now(),null,null,null,data);
+  select category_id into cat from public.products where id=item;
+  select id into fid from public.field_defs where category_id=cat;
+  if cat is null or fid is null or (select count(*) from public.photos where product_id=item)<>2
+    or not exists(select from public.costs where product_id=item and last_unit=1250)
+    or (select count(*) from public.cloud_stock_history(item))<>1 then raise exception 'incomplete product'; end if;
+  data:=data||jsonb_build_object('addFields','[]'::jsonb,'fields',jsonb_build_object(fid,'Updated'),
+    'category',cat,'newCategory','','purchase',0,'photos',jsonb_build_array(auth.uid()::text||'/'||second_photo::text));
+  perform public.save_cloud_catalog(gen_random_uuid(),device,now(),item,1,1,data);
+  if not exists(select from public.field_values where product_id=item and value='"Updated"')
+    or not exists(select from public.photos where product_id=item and position=0 and object_key=auth.uid()::text||'/'||second_photo::text)
+    or not exists(select from public.costs where product_id=item and last_unit=0) then raise exception 'bad edit';end if;
+  begin
+    perform public.save_cloud_catalog(gen_random_uuid(),device,now(),item,2,1,data||'{"photos":["bad"]}'::jsonb);
+    raise exception 'bad photo accepted';
+  exception when check_violation then null;end;
+  begin
+    perform public.change_cloud_product(gen_random_uuid(),device,now(),(select id from public.products where name='Fan'),1,1,
+      'edit','{"name":"seal-5L","category":null,"retail":1,"wholesale":0}');
+    raise exception 'duplicate accepted';
+  exception when unique_violation then null;end;
+end $$;
 set constraints all immediate;
 reset role;
 update public.profiles set role='admin' where id=auth.uid();
 set local role authenticated;
+do $$ begin
+  if exists(select from public.costs) then raise exception 'staff read purchase price';end if;
+  perform public.save_cloud_catalog(gen_random_uuid(),gen_random_uuid(),now(),null,null,null,'{"purchase":1}');
+  raise exception 'staff updated cost';
+exception when insufficient_privilege then null;end $$;
 do $$ begin
   perform public.change_cloud_product(gen_random_uuid(),gen_random_uuid(),now(),
     (select id from public.products where name='Fan'),1,1,'archive','{}');

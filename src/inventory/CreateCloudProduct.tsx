@@ -1,5 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
-import { processProductPhotoFile } from "../products/ImageCompressionService";
+import { Attributes, detailsPayload } from "./CloudAttributes";
+import type { Category } from "./CloudDetails";
+import { GalleryEditor, type GalleryRef } from "./CloudGallery";
 import { normalizeProductNameKey } from "../products/DuplicateProductDetector";
 import { getSupabaseClient } from "../supabase/client";
 import type { AuthSessionUser } from "../auth/authTypes";
@@ -16,10 +18,12 @@ export function deviceId(userId: string) {
 export function CreateCloudProduct({
   user,
   products,
+  categories,
   onSaved,
   onCancel,
 }: {
   user: AuthSessionUser;
+  categories: Category[];
   products: { name: string; sku: string }[];
   onSaved: (sku: string) => void;
   onCancel: () => void;
@@ -29,11 +33,8 @@ export function CreateCloudProduct({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const running = useRef(false);
-  const pending = useRef<{
-    id: string;
-    time: string;
-    uploaded: boolean;
-  } | null>(null);
+  const gallery = useRef<GalleryRef>(null);
+  const pending = useRef<{ key: string; time: string } | null>(null);
   const key = normalizeProductNameKey(name);
   const duplicate = products.some(
     (p) => normalizeProductNameKey(p.name) === key,
@@ -41,7 +42,13 @@ export function CreateCloudProduct({
   const similar =
     key.length >= 3
       ? products
-          .filter((p) => normalizeProductNameKey(p.name).includes(key))
+          .filter(
+            (p) =>
+              key
+                .split(" ")
+                .every((t) => normalizeProductNameKey(p.name).includes(t)) ||
+              key.includes(normalizeProductNameKey(p.name)),
+          )
           .slice(0, 3)
       : [];
 
@@ -49,56 +56,46 @@ export function CreateCloudProduct({
     event.preventDefault();
     if (running.current || duplicate || !key) return;
     const fields = new FormData(event.currentTarget);
-    const file = fields.get("photo");
-    if (!(file instanceof File) || !file.size) {
-      setError("Choose a product photo.");
-      return;
-    }
     running.current = true;
     setBusy(true);
     setError("");
-    let failure = "Could not access browser storage. Enable it and retry.";
+    let failure = "Could not save. Check your connection and retry.";
     try {
       const db = getSupabaseClient()!;
-      const device = deviceId(user.id);
-      const op = (pending.current ??= {
-        id: crypto.randomUUID(),
-        time: new Date().toISOString(),
-        uploaded: false,
-      });
-      if (!op.uploaded) {
-        failure =
-          "Choose a valid JPEG, PNG or WebP photo under 2 MB after compression.";
-        const { processedBlob } = await processProductPhotoFile(file);
-        if (processedBlob.size > 2097152) throw Error();
-        failure =
-          "Photo upload failed. Check your connection and storage setup, then retry.";
-        const upload = await db.storage
-          .from("aparts-products")
-          .upload(user.id + "/" + op.id, processedBlob, {
-            contentType: processedBlob.type,
-            upsert: false,
-          });
-        if (upload.error && upload.error.statusCode !== "409")
-          throw upload.error;
-        op.uploaded = true;
+      let photos: string[];
+      try {
+        photos = await gallery.current!.upload();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Photo upload failed.");
+        return;
       }
+      const values = {
+        ...detailsPayload(fields, categories),
+        photos,
+        mode: manual ? "manual" : "counted",
+        qty: fields.get("qty") ? Number(fields.get("qty")) : null,
+        threshold: fields.get("limit") ? Number(fields.get("limit")) : null,
+        level: fields.get("level"),
+      };
+      const command = photos[0].split("/")[1];
+      const fingerprint = JSON.stringify(values);
+      if (pending.current?.key !== fingerprint)
+        pending.current = { key: fingerprint, time: new Date().toISOString() };
       failure =
         "Save not confirmed. Retry with the same details or refresh inventory to check.";
-      const { data, error: issue } = await db.rpc("create_cloud_product", {
-        p_command: op.id,
-        p_device: device,
-        p_time: op.time,
-        p_name: name.trim(),
-        p_mode: manual ? "manual" : "counted",
-        p_qty: fields.get("qty") ? Number(fields.get("qty")) : null,
-        p_limit: fields.get("limit") ? Number(fields.get("limit")) : null,
-        p_level: fields.get("level"),
+      const { data, error: issue } = await db.rpc("save_cloud_catalog", {
+        p_command: command,
+        p_device: deviceId(user.id),
+        p_time: pending.current.time,
+        p_product: null,
+        p_version: null,
+        p_stock_version: null,
+        p_values: values,
       });
       if (issue || !data?.sku) {
         if (issue?.code === "23505")
           failure =
-            "A product with this name already exists, possibly archived.";
+            "Product, category or field already exists. Check archived products too.";
         if (issue?.code === "42501")
           failure = "Access denied. Check your account permissions.";
         if (issue?.code === "PGRST202")
@@ -130,6 +127,7 @@ export function CreateCloudProduct({
             className={input}
             required
             maxLength={160}
+            name="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -144,16 +142,8 @@ export function CreateCloudProduct({
             </p>
           )
         )}
-        <label className="block">
-          Product photo
-          <input
-            type="file"
-            required
-            name="photo"
-            accept="image/jpeg,image/png,image/webp"
-            className={input}
-          />
-        </label>
+        <GalleryEditor ref={gallery} actor={user.id} onBusy={setBusy} />
+        <Attributes categories={categories} owner={user.role === "owner"} />
         <label className="block">
           Stock tracking
           <select

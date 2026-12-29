@@ -1,3 +1,12 @@
+import {
+  Attributes,
+  detailsPayload,
+  MoreDetails,
+  usePurchasePrice,
+  type Definition,
+  type FieldValue,
+} from "./CloudAttributes";
+import { GalleryView, GalleryEditor, type GalleryRef } from "./CloudGallery";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { ImageOff, X } from "lucide-react";
 import { getSupabaseClient } from "../supabase/client";
@@ -7,8 +16,14 @@ import { usePriceVisibility } from "./PriceVisibilityProvider";
 import { formatOptionalINRPaise } from "./productDisplay";
 import { normalizeProductNameKey } from "../products/DuplicateProductDetector";
 
-export type Category = { id: string; name: string; parent_id: string | null };
+export type Category = {
+  field_defs?: Definition[];
+  id: string;
+  name: string;
+  parent_id: string | null;
+};
 export type Product = {
+  field_values?: FieldValue[];
   id: string;
   sku: string;
   name: string;
@@ -136,12 +151,6 @@ const field =
 const button =
   "min-h-11 px-3 rounded-lg border border-edge-default font-semibold text-sm";
 type Action = "edit" | "stock" | "archive" | "restore";
-function rupees(value: number | null) {
-  return value == null ? "" : (value / 100).toFixed(2);
-}
-function paise(value: string) {
-  return value === "" ? null : Math.round(Number(value) * 100);
-}
 export function CloudDetails({
   p,
   products,
@@ -159,7 +168,7 @@ export function CloudDetails({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [action, setAction] = useState<Action | null>(null);
-  const [category, setCategory] = useState(p.category_id ?? "");
+  const gallery = useRef<GalleryRef>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef<{ key: string; id: string; time: string } | null>(
@@ -168,6 +177,7 @@ export function CloudDetails({
   const lock = useRef(false);
   const stock = p.inventory;
   const owner = user.role === "owner";
+  const cost = usePurchasePrice(p.id, owner);
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -183,7 +193,7 @@ export function CloudDetails({
     if (!action || lock.current || !stock) return;
     const form = new FormData(e.currentTarget);
     const val = (key: string) => String(form.get(key) ?? "").trim();
-    const values: Record<string, string | number | null> = {};
+    const values: Record<string, unknown> = {};
     if (action === "edit") {
       const name = val("name");
       const key = normalizeProductNameKey(name);
@@ -197,17 +207,7 @@ export function CloudDetails({
         setError("Choose a unique product name.");
         return;
       }
-      if (category === "new" && !val("newCategory")) {
-        setError("Enter a category name.");
-        return;
-      }
-      Object.assign(values, {
-        name,
-        category: category === "new" ? null : category || null,
-        newCategory: val("newCategory"),
-        retail: paise(val("retail")),
-        wholesale: paise(val("wholesale")),
-      });
+      Object.assign(values, detailsPayload(form, categories));
     } else if (action === "stock") {
       values.reason = val("reason");
       if (!values.reason) {
@@ -225,6 +225,14 @@ export function CloudDetails({
     setBusy(true);
     setError("");
     try {
+      if (action === "edit") {
+        try {
+          values.photos = await gallery.current!.upload();
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "Photo upload failed.");
+          return;
+        }
+      }
       const key = JSON.stringify([action, values]);
       if (pending.current?.key !== key)
         pending.current = {
@@ -234,7 +242,7 @@ export function CloudDetails({
         };
       const op = pending.current;
       const { data, error: issue } = await getSupabaseClient()!.rpc(
-        "change_cloud_product",
+        action === "edit" ? "save_cloud_catalog" : "change_cloud_product",
         {
           p_command: op.id,
           p_device: deviceId(user.id),
@@ -242,7 +250,7 @@ export function CloudDetails({
           p_product: p.id,
           p_version: p.version,
           p_stock_version: stock.version,
-          p_action: action,
+          ...(action === "edit" ? {} : { p_action: action }),
           p_values: values,
         },
       );
@@ -252,10 +260,9 @@ export function CloudDetails({
             {
               PT409:
                 "Product changed. Close this window and refresh before trying again.",
-              PGRST202:
-                "Product updates require the Phase 31.3 database update.",
+              PGRST202: "Product updates require the latest database update.",
               "42501": "Your account cannot make this change.",
-              "23505": "Product or category name already exists.",
+              "23505": "Product, category or field already exists.",
               "22023": "Check the fields and make sure the stock has changed.",
             } as Record<string, string>
           )[issue?.code ?? ""] ??
@@ -297,7 +304,7 @@ export function CloudDetails({
       </div>
       {!action ? (
         <div className="space-y-4">
-          <Photo p={p} large />
+          <GalleryView p={p} />
           <div className="text-sm text-slate-600">
             {categories.find((c) => c.id === p.category_id)?.name ??
               "Uncategorized"}{" "}
@@ -313,6 +320,11 @@ export function CloudDetails({
             </p>
           </div>
           <Prices p={p} />
+          <MoreDetails
+            p={p}
+            categories={categories}
+            cost={owner ? cost : undefined}
+          />
           <div className="flex flex-wrap gap-2">
             {!p.archived && (
               <>
@@ -352,49 +364,19 @@ export function CloudDetails({
                     defaultValue={p.name}
                   />
                 </label>
-                <label className="block">
-                  Category
-                  <select
-                    className={field}
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                  >
-                    <option value="">Uncategorized</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                    <option value="new">+ New category</option>
-                  </select>
-                </label>
-                {category === "new" && (
-                  <label className="block">
-                    New category
-                    <input
-                      className={field}
-                      name="newCategory"
-                      required
-                      maxLength={80}
-                    />
-                  </label>
-                )}
-                {(["retail", "wholesale"] as const).map((k) => (
-                  <label className="block capitalize" key={k}>
-                    {k} price (₹)
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      max="999999999.99"
-                      inputMode="decimal"
-                      className={field}
-                      defaultValue={rupees(p[k])}
-                      name={k}
-                      placeholder="Not set"
-                    />
-                  </label>
-                ))}
+                <GalleryEditor
+                  ref={gallery}
+                  actor={user.id}
+                  product={p}
+                  container={dialog.current}
+                  onBusy={setBusy}
+                />
+                <Attributes
+                  product={p}
+                  categories={categories}
+                  owner={owner}
+                  cost={cost}
+                />
               </>
             ) : action === "stock" ? (
               <>
@@ -489,7 +471,6 @@ export function CloudDetails({
                 type="button"
                 className={button}
                 onClick={() => {
-                  setCategory(p.category_id ?? "");
                   switchTo(null);
                 }}
               >

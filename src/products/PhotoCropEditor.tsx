@@ -14,7 +14,11 @@ import type {
 
 export interface PhotoCropEditorProps {
   open: boolean;
-  photo: ProductPhotoRecord | null;
+  photo: Pick<
+    ProductPhotoRecord,
+    "id" | "processedUrl" | "processedWidth" | "processedHeight"
+  > | null;
+  container?: HTMLElement | null;
   onCancel: () => void;
   onApply: (photoId: string, rect: NormalizedCropRect) => Promise<void> | void;
 }
@@ -47,6 +51,7 @@ export function PhotoCropEditor({
   photo,
   onCancel,
   onApply,
+  container,
 }: PhotoCropEditorProps) {
   const imageAspect =
     photo && photo.processedWidth > 0 && photo.processedHeight > 0
@@ -378,6 +383,6 @@ export function PhotoCropEditor({
         </div>
       </div>
     </div>,
-    document.body,
+    container ?? document.body,
   );
 }

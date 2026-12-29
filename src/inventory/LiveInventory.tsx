@@ -77,7 +77,7 @@ function CloudStock({
       const items: Product[] = [];
       const { data: cats, error: catError } = await db
         .from("categories")
-        .select("id,name,parent_id")
+        .select("id,name,parent_id,field_defs(id,label,kind,options,archived)")
         .eq("archived", false)
         .order("name")
         .abortSignal(signal);
@@ -87,7 +87,7 @@ function CloudStock({
         const { data, error } = await db
           .from("products")
           .select(
-            "id,sku,name,category_id,retail,wholesale,archived,version,photos(object_key,position),inventory(mode,qty,low_limit,level,version)",
+            "id,sku,name,category_id,retail,wholesale,archived,version,field_values(field_id,value),photos(object_key,position),inventory(mode,qty,low_limit,level,version)",
           )
 
           .order("sku")
@@ -208,6 +208,7 @@ function CloudStock({
         <p role="status">Loading cloud inventory…</p>
       ) : creating ? (
         <CreateCloudProduct
+          categories={categories}
           user={user}
           products={rows}
           onCancel={() => setCreating(false)}
