@@ -37,12 +37,21 @@ function useController() {
     undefined,
   );
   const locked = useRef(false);
+  // Cancel in-flight cache reads on logout, session expiry and role changes.
+  const lifetime = useRef(new AbortController());
+  useEffect(() => {
+    const controller = new AbortController();
+    lifetime.current = controller;
+    return () => controller.abort();
+  }, []);
+
   const prepared = useRef(false);
   const failures = useRef(0);
   const [delay, retry] = useState(0);
   const [blocked, deny] = useState(false);
   const [stale, reload] = useState(false);
   const persist = useCallback(async (v: Vault) => {
+    lifetime.current.signal.throwIfAborted();
     try {
       await handle.current!.write(v);
     } catch (e) {
@@ -89,9 +98,11 @@ function useController() {
         args,
       );
       if (error?.code === "42501") {
-        localStorage.removeItem(
-          "aparts.validated." + import.meta.env.VITE_SUPABASE_URL,
-        );
+        try {
+          localStorage.removeItem(
+            "aparts.validated." + import.meta.env.VITE_SUPABASE_URL,
+          );
+        } catch {}
         deny(true);
       }
       if (data !== true || error)
@@ -116,7 +127,10 @@ function useController() {
       } else {
         if (enabled || !navigator.onLine) throw Error();
         await verify(deviceId(id));
-        const snapshot = await download(role === "owner");
+        const snapshot = await download(
+          role === "owner",
+          lifetime.current.signal,
+        );
         await persist({
           ...snapshot,
           synced: new Date().toISOString(),
@@ -160,6 +174,7 @@ function useController() {
         const identity = await verify(device);
         if (v.queue[0]?.blocked && !manual) return;
         while (v.queue.length) {
+          lifetime.current.signal.throwIfAborted();
           const job = v.queue[0];
           if (job.device !== device) {
             if (!job.recovered || role !== "owner")
@@ -300,6 +315,7 @@ function useController() {
             )
               throw Error("Photo upload interrupted.");
           }
+          lifetime.current.signal.throwIfAborted();
           const { data, error, status } = await db.rpc("sync_cloud_command", {
             ...identity,
             p_device: job.device,
@@ -342,7 +358,10 @@ function useController() {
           await persist(structuredClone(v));
         }
         if (!v.queue.length) {
-          const snapshot = await download(role === "owner");
+          const snapshot = await download(
+            role === "owner",
+            lifetime.current.signal,
+          );
           await persist({
             ...v,
             ...snapshot,
@@ -364,7 +383,13 @@ function useController() {
   useEffect(() => {
     if (!ready || !isOnline) return;
     const run = () => {
-      if (!failures.current) void sync();
+      const v = current.current;
+      if (
+        !failures.current &&
+        v &&
+        (v.queue.length || Date.now() - Date.parse(v.synced) > 60000)
+      )
+        void sync();
     };
     if (prepared.current) prepared.current = false;
     else void sync();

@@ -1,5 +1,5 @@
 import { OfflineCenter, OfflineProvider, useOffline } from "../offline/Offline";
-import { LiveInventory } from "../inventory/LiveInventory";
+
 import {
   loadSyncState,
   saveSyncState,
@@ -8,20 +8,42 @@ import {
 import { runSimulatedSyncPass } from "../sync/SyncService";
 import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
-import { CategoriesPage, CategoryDetailsPage } from "../categories";
+
 import {
   CategoryCatalogProvider,
   CustomFieldCatalogProvider,
   ProductCatalogProvider,
 } from "../data";
-import { HomePage } from "../home";
-import { InventoryPage, PriceVisibilityProvider } from "../inventory";
-import { AddProductPage } from "../products";
+
+import { PriceVisibilityProvider } from "../inventory";
+
 import type { SyncState } from "../layout/HeaderActions";
 import { AppShell } from "./AppShell";
 import { MoreRoutePage } from "./MoreRoutePage";
 import { NotFoundPage } from "./NotFoundPage";
 import { PrimaryPlaceholderPage } from "./PrimaryPlaceholderPage";
+const LiveInventory = lazy(() =>
+  import("../inventory/LiveInventory").then((m) => ({
+    default: m.LiveInventory,
+  })),
+);
+import { InventoryPage } from "../inventory/InventoryPage";
+import { HomePage } from "../home/HomePage";
+const CategoriesPage = lazy(() =>
+  import("../categories/CategoriesPage").then((m) => ({
+    default: m.CategoriesPage,
+  })),
+);
+const CategoryDetailsPage = lazy(() =>
+  import("../categories/CategoryDetailsPage").then((m) => ({
+    default: m.CategoryDetailsPage,
+  })),
+);
+const AddProductPage = lazy(() =>
+  import("../products/AddProductPage").then((m) => ({
+    default: m.AddProductPage,
+  })),
+);
 const ProductRoutePage = lazy(() => import("./ProductRoutePage"));
 import { customerPaths, secondaryMenuItems } from "./routes";
 import { SecondaryFeaturePage } from "./SecondaryFeaturePage";

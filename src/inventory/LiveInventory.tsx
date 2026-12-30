@@ -1,7 +1,7 @@
 import { useOffline } from "../offline/Offline";
 import { Link, useLocation } from "react-router-dom";
 import { useInventoryViewMode } from "./useInventoryViewMode";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CreateCloudProduct } from "./CreateCloudProduct";
 import type { AuthSessionUser } from "../auth/authTypes";
 import { getSupabaseClient } from "../supabase/client";
@@ -30,6 +30,8 @@ import {
 import { usePriceVisibility } from "./PriceVisibilityProvider";
 import { PRICE_DISPLAY_OPTIONS } from "./priceVisibility";
 
+const batchSize = 48;
+const skuOrder = new Intl.Collator(undefined, { numeric: true });
 export function LiveInventory({ user }: { user: AuthSessionUser }) {
   const [demo, setDemo] = useState(false);
   return demo ? (
@@ -120,32 +122,44 @@ function CloudStock({
     return () => controller.abort();
   }, [refresh, cached]);
   const term = search.trim().toLowerCase();
-  const visible = rows
-    ?.filter((p) => {
-      const s = p.inventory;
-      const low =
-        (s?.mode === "counted" &&
-          s.qty != null &&
-          s.qty <= (s.low_limit ?? 0)) ||
-        ["Low", "Very Low", "Out of Stock"].includes(s?.level ?? "");
-      return (
-        Boolean(p.archived) === (filter === "archived") &&
-        (!category || (p.category_id ?? "none") === category) &&
-        (filter !== "low" || low) &&
-        (filter !== "unknown" || (s?.qty == null && !s?.level)) &&
-        [p.name, p.sku, categories.find((c) => c.id === p.category_id)?.name]
-          .join(" ")
-          .toLowerCase()
-          .includes(term)
-      );
-    })
-    .sort((a, b) =>
-      sort === "name"
-        ? a.name.localeCompare(b.name)
-        : sort === "recent"
-          ? b.sku.localeCompare(a.sku, undefined, { numeric: true })
-          : a.sku.localeCompare(b.sku, undefined, { numeric: true }),
-    );
+  const names = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories],
+  );
+  const [limit, expand] = useState(batchSize);
+  useEffect(() => expand(batchSize), [term, filter, category, sort, rows]);
+  const visible = useMemo(
+    () =>
+      rows
+        ?.filter((p) => {
+          const s = p.inventory;
+          const low =
+            (s?.mode === "counted" &&
+              s.qty != null &&
+              s.qty >= 0 &&
+              s.qty <= (s.low_limit ?? 0)) ||
+            ["Low", "Very Low", "Out of Stock"].includes(s?.level ?? "");
+          return (
+            Boolean(p.archived) === (filter === "archived") &&
+            (!category || (p.category_id ?? "none") === category) &&
+            (filter !== "low" || low) &&
+            (filter !== "negative" || (s?.qty ?? 0) < 0) &&
+            (filter !== "unknown" || (s?.qty == null && !s?.level)) &&
+            [p.name, p.sku, names.get(p.category_id ?? "")]
+              .join(" ")
+              .toLowerCase()
+              .includes(term)
+          );
+        })
+        .sort((a, b) =>
+          sort === "name"
+            ? a.name.localeCompare(b.name)
+            : sort === "recent"
+              ? skuOrder.compare(b.sku, a.sku)
+              : skuOrder.compare(a.sku, b.sku),
+        ),
+    [rows, term, names, category, filter, sort],
+  );
   const control =
     "min-h-11 w-full min-w-0 rounded-xl bg-white border border-edge-default px-3 text-base";
   const grid = view === "grid";
@@ -344,13 +358,14 @@ function CloudStock({
             </div>
           )}
           <div
-            className="flex border-b border-edge-default gap-1 sm:gap-4"
+            className="flex flex-wrap border-b border-edge-default gap-1 sm:gap-4"
             role="group"
             aria-label="Stock filter"
           >
             {[
               ["active", "All"],
               ["low", "Low stock"],
+              ["negative", "Negative"],
               ["unknown", "Unknown"],
               ["archived", "Archived"],
             ].map(([id, label]) => (
@@ -411,8 +426,8 @@ function CloudStock({
                 : "grid gap-3 xl:grid-cols-2"
             }
           >
-            {visible?.map((p) => {
-              const cat = categories.find((c) => c.id === p.category_id)?.name;
+            {visible?.slice(0, limit).map((p) => {
+              const cat = names.get(p.category_id ?? "");
               const stock = stockText(p);
               const tone = /unknown/i.test(stock)
                 ? "bg-slate-100 text-slate-600"
@@ -462,6 +477,14 @@ function CloudStock({
               );
             })}
           </ul>
+          {visible && visible.length > limit && (
+            <button
+              className="min-h-11 w-full rounded-xl border border-teal-200 bg-white text-sm font-semibold text-teal-800"
+              onClick={() => expand((n) => n + batchSize)}
+            >
+              Show more products ({limit} of {visible.length})
+            </button>
+          )}
           <footer className="text-xs leading-5 text-slate-500 text-center py-2">
             {user.role === "owner" && (
               <Link

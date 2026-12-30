@@ -26,7 +26,16 @@ export default function LiveAuth({ children }: { children: ReactNode }) {
 }
 
 const marker = "aparts.validated." + import.meta.env.VITE_SUPABASE_URL;
-async function profile(client: SupabaseClient, session: Session) {
+function clearMarker() {
+  try {
+    localStorage.removeItem(marker);
+  } catch {}
+}
+async function profile(
+  client: SupabaseClient,
+  session: Session,
+  signal: AbortSignal,
+) {
   const online = navigator.onLine;
   const fingerprint = Array.from(
     new Uint8Array(
@@ -52,6 +61,8 @@ async function profile(client: SupabaseClient, session: Session) {
           active: true,
         },
         error: null,
+        fingerprint,
+        online,
       };
     throw Error();
   }
@@ -60,16 +71,9 @@ async function profile(client: SupabaseClient, session: Session) {
     .select("id,display_name,role,active")
     .eq("id", id)
     .eq("active", true)
+    .abortSignal(signal)
     .maybeSingle();
-  try {
-    if (result.data?.active)
-      localStorage.setItem(
-        marker,
-        JSON.stringify({ id, role: result.data.role, fingerprint }),
-      );
-    else localStorage.removeItem(marker);
-  } catch {}
-  return result;
+  return { ...result, fingerprint, online };
 }
 function SessionGate({
   client,
@@ -98,9 +102,7 @@ function SessionGate({
       )
     )
       return;
-    try {
-      localStorage.removeItem(marker);
-    } catch {}
+    clearMarker();
     signingOut.current = true;
     ++generation.current;
     setAccount(null);
@@ -121,6 +123,7 @@ function SessionGate({
     let active = true;
     let timer: number | undefined;
     let current: Session | null = null;
+    let pending: AbortController | undefined;
     function block() {
       setAccount(null);
       setState("blocked");
@@ -130,10 +133,32 @@ function SessionGate({
     }
     async function validate(session: Session, version: number) {
       try {
-        const { data, error } = await profile(client, session);
+        pending = new AbortController();
+        const { data, error, fingerprint, online } = await profile(
+          client,
+          session,
+          pending.signal,
+        );
         if (version !== generation.current) return;
-        if (error || !data?.active || !["owner", "admin"].includes(data.role))
+        if (
+          error ||
+          !data?.active ||
+          data.id !== session.user.id ||
+          !["owner", "admin"].includes(data.role) ||
+          (session.expires_at ?? 0) * 1000 <= Date.now()
+        ) {
+          if (online && !error) clearMarker();
           return block();
+        }
+        // Only the most recent validated session may authorize an offline restart.
+        if (online && !recovery.current)
+          try {
+            localStorage.setItem(
+              marker,
+              JSON.stringify({ id: data.id, role: data.role, fingerprint }),
+            );
+          } catch {}
+
         const signedInAt =
           session.user.last_sign_in_at ?? session.user.created_at;
         setAccount({
@@ -158,6 +183,7 @@ function SessionGate({
     function update(session: Session | null) {
       if (!active || signingOut.current) return;
       const version = ++generation.current;
+      pending?.abort();
       window.clearTimeout(timer);
       if (current?.user.id !== session?.user.id) {
         setAccount(null);
@@ -186,17 +212,25 @@ function SessionGate({
     }
     const { data } = client.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") recovery.current = true;
-      if (event === "SIGNED_OUT") recovery.current = false;
+      if (event === "SIGNED_OUT") {
+        clearMarker();
+        recovery.current = false;
+      }
       update(session);
     });
     const refresh = () => {
-      if (current && navigator.onLine) update(current);
+      if (
+        current &&
+        (navigator.onLine || (current.expires_at ?? 0) * 1000 <= Date.now())
+      )
+        update(current);
     };
     const interval = window.setInterval(refresh, 60000);
     window.addEventListener("online", refresh);
     window.addEventListener("focus", refresh);
     return () => {
       active = false;
+      pending?.abort();
       ++generation.current;
       data.subscription.unsubscribe();
       window.clearInterval(interval);

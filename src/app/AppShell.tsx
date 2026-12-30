@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { BottomSheet } from "../layout/Overlay";
 import { SessionProfile } from "./AuthGate";
@@ -268,13 +268,15 @@ function AppShellInner({ syncState, onSyncNow, queueInfo }: AppShellProps) {
           />
         }
       >
-        {isAddProductRoute ? (
-          <Outlet />
-        ) : (
-          <PageContainer maxWidth="xl">
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          {isAddProductRoute ? (
             <Outlet />
-          </PageContainer>
-        )}
+          ) : (
+            <PageContainer maxWidth="xl">
+              <Outlet />
+            </PageContainer>
+          )}
+        </Suspense>
       </AppLayout>
 
       {/* History-backed mutually-exclusive overlays (underlying route stays mounted!) */}

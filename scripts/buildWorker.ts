@@ -9,13 +9,34 @@ export function offlineShell(): Plugin {
     apply: "build",
     writeBundle({ dir }, bundle) {
       if (!dir || !bundle["index.html"]) return;
+      // Include every dynamic route of the app, without installing standalone preview entry points.
+      const scripts = new Set<string>();
+      function include(file: string) {
+        const chunk = bundle[file];
+        if (!chunk || chunk.type !== "chunk" || scripts.has(file)) return;
+        scripts.add(file);
+        for (const dependency of [...chunk.imports, ...chunk.dynamicImports])
+          include(dependency);
+      }
+      for (const chunk of Object.values(bundle)) {
+        if (
+          chunk.type === "chunk" &&
+          chunk.isEntry &&
+          chunk.facadeModuleId?.endsWith("/index.html")
+        )
+          include(chunk.fileName);
+      }
+      if (!scripts.size)
+        throw Error("Cannot determine offline app dependencies");
       const urls = [
         "index.html",
         "manifest.webmanifest",
         "parts.png",
         "logo.svg",
-        ...Object.keys(bundle).filter((file) =>
-          /^assets\/.+\.(js|css|woff2?|png|svg)$/.test(file),
+        ...Object.keys(bundle).filter(
+          (file) =>
+            scripts.has(file) ||
+            /^assets\/.+\.(css|woff2?|png|svg)$/.test(file),
         ),
         ...["branding", "sample-photos"].flatMap((folder) =>
           readdirSync(join("public", folder))

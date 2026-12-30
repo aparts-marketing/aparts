@@ -115,17 +115,22 @@ export async function open(id: string, password: string) {
     },
   };
 }
-export async function download(owner: boolean): Promise<Snapshot> {
+export async function download(
+  owner: boolean,
+  signal: AbortSignal,
+): Promise<Snapshot> {
   const db = getSupabaseClient()!;
   async function page<T>(table: string, columns: string, order: string) {
     const out: T[] = [];
     for (;;) {
+      signal.throwIfAborted();
       let query = db.from(table).select(columns);
       if (table === "accounts") query = query.eq("kind", "customer");
       if (table === "categories") query = query.eq("archived", false);
       const { data, error } = await query
         .order(order)
         .range(out.length, out.length + 199)
+        .abortSignal(signal)
         .returns<T[]>();
       if (error || !data) throw Error("Could not refresh offline data.");
       out.push(...data);
