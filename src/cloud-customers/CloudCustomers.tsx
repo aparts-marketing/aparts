@@ -1,3 +1,12 @@
+import {
+  DirectoryHeader,
+  DirectorySearch,
+  DirectoryTotal,
+  ContactInfo,
+  addPanel,
+  addSummary,
+  matchesContact,
+} from "../accounts/Directory";
 import { Dates } from "./Dates";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -136,15 +145,14 @@ export function CloudCustomers({
       status.current?.scrollIntoView({ block: "center" });
     }
   };
-  const matches = (...v: string[]) =>
-    v.join(" ").toLowerCase().includes(term.trim().toLowerCase());
   const rows =
     data?.rows
       .filter(
         (r) =>
           (section === "outstanding"
             ? r.balance > 0
-            : r.archived === archived) && matches(r.name, r.phone, r.location),
+            : r.archived === archived) &&
+          matchesContact(term, r.phone, r.name, r.location),
       )
       .sort((a, b) =>
         section === "outstanding"
@@ -154,18 +162,19 @@ export function CloudCustomers({
   const receipts =
     data?.receipts.filter(
       (r) =>
-        matches(r.name, r.phone, r.method, r.upi_ref ?? "") &&
+        matchesContact(term, r.phone, r.name, r.method, r.upi_ref ?? "") &&
         (!start || r.effective_date >= start) &&
         (!end || r.effective_date <= end),
     ) ?? [];
   return (
-    <section className="mx-auto max-w-2xl space-y-3 pb-24 text-sm text-slate-900">
+    <section className="mx-auto max-w-2xl space-y-3 pb-6 text-sm text-slate-900">
       <nav className="grid grid-cols-3 gap-1">
         {(Object.keys(customerPaths) as (keyof typeof customerPaths)[]).map(
           (k) => (
             <Link
               className={(section === k ? primary : button) + " !px-1 !text-xs"}
               key={k}
+              aria-current={section === k ? "page" : undefined}
               to={customerPaths[k]}
             >
               {k === "customers"
@@ -177,22 +186,25 @@ export function CloudCustomers({
           ),
         )}
       </nav>
-      <div className="flex items-center justify-between text-xs font-semibold text-teal-800">
-        <button className="min-h-11" onClick={() => hide((v) => !v)}>
-          {hidden ? "Show amounts" : "Hide amounts"}
-        </button>
-        <button
-          disabled={busy}
-          className="min-h-11"
-          onClick={() => {
-            setNotice("");
-            reload();
-          }}
-        >
-          Refresh
-        </button>
-      </div>
-      <div ref={status}>
+      <DirectoryHeader
+        title={
+          account
+            ? "Customer account"
+            : collections
+              ? "Collections"
+              : section === "outstanding"
+                ? "Outstanding"
+                : "Customers"
+        }
+        hidden={hidden}
+        toggle={() => hide((v) => !v)}
+        busy={busy}
+        refresh={() => {
+          setNotice("");
+          reload();
+        }}
+      />
+      <div className="empty:hidden" ref={status}>
         {error && (
           <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800">
             {error}
@@ -218,42 +230,19 @@ export function CloudCustomers({
             />
           ) : (
             <>
-              <h1 className="text-xl font-bold">
-                {collections
-                  ? "Collections"
-                  : section === "outstanding"
-                    ? "Outstanding balances"
-                    : "Customers"}
-              </h1>
               {section === "customers" && (
-                <>
-                  <details className={card}>
-                    <summary className="cursor-pointer font-bold text-teal-800 py-3">
-                      + Add customer
-                    </summary>
-                    <ContactForm post={post} />
-                  </details>
-                  <label className="flex min-h-11 items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={archived}
-                      onChange={(e) => setArchived(e.target.checked)}
-                    />
-                    Archived customers
-                  </label>
-                </>
+                <details className={addPanel}>
+                  <summary className={addSummary}>+ Add customer</summary>
+                  <ContactForm post={post} />
+                </details>
               )}
-              <input
-                type="search"
-                className={input}
-                aria-label="Search customers"
+              <DirectorySearch
+                term={term}
+                setTerm={setTerm}
+                label="Search customers"
                 placeholder={
-                  collections
-                    ? "Customer, phone or method"
-                    : "Name, phone or location"
+                  collections ? "Customer, phone or method" : undefined
                 }
-                value={term}
-                onChange={(e) => setTerm(e.target.value)}
               />
               {collections ? (
                 <>
@@ -262,15 +251,14 @@ export function CloudCustomers({
                     original invoices.
                   </p>
                   <Dates start={start} end={end} from={from} to={to} />
-                  <div className="rounded-xl bg-teal-800 text-white p-4">
-                    <p>
-                      {receipts.length}{" "}
-                      {receipts.length === 1 ? "receipt" : "receipts"}
-                    </p>
-                    <strong className="text-xl">
-                      {amount(receipts.reduce((n, r) => n + r.amount, 0))}
-                    </strong>
-                  </div>
+                  <DirectoryTotal
+                    label="Collected"
+                    count={
+                      receipts.length +
+                      (receipts.length === 1 ? " receipt" : " receipts")
+                    }
+                    value={amount(receipts.reduce((n, r) => n + r.amount, 0))}
+                  />
                   <Link className={button} to="/customers/outstanding">
                     Collect a payment →
                   </Link>
@@ -297,34 +285,52 @@ export function CloudCustomers({
                 </>
               ) : (
                 <>
-                  <div className="rounded-xl bg-teal-800 text-white p-4">
-                    <p>
-                      {rows.length}{" "}
-                      {rows.length === 1 ? "customer" : "customers"} ·
-                      Outstanding
-                    </p>
-                    <strong className="text-xl">
-                      {amount(rows.reduce((n, r) => n + r.balance, 0))}
-                    </strong>
-                  </div>
+                  {section === "customers" && (
+                    <div
+                      role="group"
+                      aria-label="Customer status"
+                      className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white p-0.5"
+                    >
+                      {[false, true].map((flag) => (
+                        <button
+                          type="button"
+                          key={String(flag)}
+                          aria-pressed={archived === flag}
+                          className="min-h-11 rounded-lg text-sm font-semibold text-slate-600 aria-pressed:text-teal-800 aria-pressed:bg-teal-50"
+                          onClick={() => setArchived(flag)}
+                        >
+                          {flag ? "Archived" : "Active"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <DirectoryTotal
+                    label="To collect"
+                    count={
+                      rows.length +
+                      (rows.length === 1 ? " customer" : " customers")
+                    }
+                    value={amount(rows.reduce((n, r) => n + r.balance, 0))}
+                  />
                   {rows.map((r) => (
                     <Link
                       key={r.id}
-                      className={card}
+                      className={card + " !p-3 !gap-2 hover:border-teal-500"}
                       to={"/customers?account=" + r.id}
                     >
-                      <div>
-                        <h2 className="text-base font-bold">{r.name}</h2>
-                        <p>
-                          {r.phone} · {r.location}
-                        </p>
+                      <ContactInfo contact={r} />
+                      <div className="flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-2 text-[13px]">
+                        <strong className="tabular-nums">
+                          {hidden
+                            ? "••••"
+                            : r.balance
+                              ? "Due " + amount(r.balance)
+                              : "Settled"}
+                        </strong>
+                        <span className="font-semibold text-teal-800">
+                          View account →
+                        </span>
                       </div>
-                      <p className="font-semibold text-teal-800">
-                        {r.balance
-                          ? "Due " + amount(r.balance)
-                          : "View account"}{" "}
-                        →
-                      </p>
                     </Link>
                   ))}
                 </>

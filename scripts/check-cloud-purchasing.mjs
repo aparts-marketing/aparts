@@ -128,7 +128,7 @@ import { existsSync } from "node:fs";
     expect(calls[1][1].payee).toBeNull();
     expect(calls[2][1]).toMatchObject({ received: 0, qty: 6, version: 1 });
     expect(calls[3][1].amount).toBe(20050);
-    await click("Hide amounts");
+    await p.getByRole("button", { name: "Hide amounts" }).click();
     await expect(p.getByText(/449.50/)).toHaveCount(0);
     console.log("Cloud purchasing mobile checks passed");
   } finally {

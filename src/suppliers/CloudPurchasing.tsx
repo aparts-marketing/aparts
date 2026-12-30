@@ -1,4 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  DirectoryHeader,
+  DirectorySearch,
+  DirectoryTotal,
+  ContactInfo,
+  addPanel,
+  addSummary,
+  matchesContact,
+} from "../accounts/Directory";
+import { useMemo, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useFinancialPrivacy } from "../home/useFinancialPrivacy";
 import { MANUAL_STOCK_LEVELS } from "../home/stockAlerts";
@@ -36,6 +45,7 @@ export function CloudPurchasing({ userId }: { userId: string }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [term, setTerm] = useState("");
+  const [kind, setKind] = useState("all");
   const [lastBill, setLastBill] = useState("");
   const [busy, setBusy] = useState(false);
   const attempt = useRef({ payload: "", id: "" });
@@ -114,6 +124,7 @@ export function CloudPurchasing({ userId }: { userId: string }) {
         setLastBill(
           data?.debts.find((d) => d.id === values.debt)?.source_ref ?? "",
         );
+      setKind("all");
       setTerm("");
       reload();
     } catch {
@@ -127,9 +138,24 @@ export function CloudPurchasing({ userId }: { userId: string }) {
     v.join(" ").toLowerCase().includes(term.trim().toLowerCase());
   const name = (id: string) =>
     data?.accounts.find((a) => a.id === id)?.parties.name ?? "Unknown";
-  const accounts = data?.accounts.filter((a) =>
-    matches(a.parties.name, a.parties.phone, a.parties.location, a.kind),
-  );
+  const balances = useMemo(() => {
+    const result = new Map<string, number>();
+    for (const d of data?.debts ?? [])
+      result.set(d.account_id, (result.get(d.account_id) ?? 0) + due(d));
+    return result;
+  }, [data]);
+  const accounts =
+    data?.accounts.filter(
+      (a) =>
+        (kind === "all" || kind === a.kind) &&
+        matchesContact(
+          term,
+          a.parties.phone,
+          a.parties.name,
+          a.parties.location,
+          a.kind,
+        ),
+    ) ?? [];
   const bills = data?.bills.filter(
     (b) =>
       (!supplier ||
@@ -139,13 +165,7 @@ export function CloudPurchasing({ userId }: { userId: string }) {
       matches(b.bill_ref, name(b.supplier_id), b.status),
   );
   return (
-    <section className="mx-auto max-w-2xl space-y-3 pb-24 text-sm text-slate-900">
-      <div className="flex items-center justify-between text-xs font-semibold text-teal-800">
-        <span>Cloud · Owner only</span>
-        <button className="min-h-11" onClick={() => hide((h) => !h)}>
-          {hidden ? "Show amounts" : "Hide amounts"}
-        </button>
-      </div>
+    <section className="mx-auto max-w-2xl space-y-3 pb-6 text-sm text-slate-900">
       <nav className="grid grid-cols-2 gap-2">
         <Link to="/suppliers" className={directory ? primary : button}>
           Suppliers
@@ -154,7 +174,7 @@ export function CloudPurchasing({ userId }: { userId: string }) {
           Purchases
         </Link>
       </nav>
-      <div ref={notice}>
+      <div className="empty:hidden" ref={notice}>
         {error && (
           <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800">
             {error}
@@ -166,29 +186,28 @@ export function CloudPurchasing({ userId }: { userId: string }) {
           </p>
         )}
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-bold [overflow-wrap:anywhere]">
-          {adding
+      <DirectoryHeader
+        title={
+          adding
             ? "New purchase"
             : directory
-              ? "Supplier directory"
+              ? "Suppliers"
               : supplier
                 ? name(supplier)
-                : "Purchase bills"}
-        </h1>
-        {!adding && (
-          <button
-            className={button}
-            disabled={busy}
-            onClick={() => {
-              setMessage("");
-              reload();
-            }}
-          >
-            Refresh
-          </button>
-        )}
-      </div>
+                : "Purchase bills"
+        }
+        hidden={hidden}
+        toggle={() => hide((v) => !v)}
+        busy={busy}
+        refresh={
+          adding
+            ? undefined
+            : () => {
+                setMessage("");
+                reload();
+              }
+        }
+      />
       {failed ? (
         <p role="alert">
           Could not load purchases. Check the connection and database setup.
@@ -207,8 +226,8 @@ export function CloudPurchasing({ userId }: { userId: string }) {
           ) : (
             <>
               {directory ? (
-                <details className={card}>
-                  <summary className="cursor-pointer min-h-11 py-3 font-bold text-teal-800">
+                <details className={addPanel}>
+                  <summary className={addSummary}>
                     + Add supplier or carrier
                   </summary>
                   <form
@@ -271,44 +290,71 @@ export function CloudPurchasing({ userId }: { userId: string }) {
                   + New purchase
                 </Link>
               )}
-              <input
-                className={input}
-                type="search"
-                aria-label="Search"
+              <DirectorySearch
+                term={term}
+                setTerm={setTerm}
+                label={directory ? "Search suppliers" : "Search purchases"}
                 placeholder={
-                  directory
-                    ? "Name, phone or location"
-                    : "Bill number, supplier or status"
+                  directory ? undefined : "Bill number, supplier or status"
                 }
-                value={term}
-                onChange={(e) => setTerm(e.target.value)}
               />
+              {directory && (
+                <>
+                  <div
+                    className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-0.5"
+                    role="group"
+                    aria-label="Account type"
+                  >
+                    {["all", "supplier", "carrier"].map((k) => (
+                      <button
+                        type="button"
+                        key={k}
+                        aria-pressed={k === kind}
+                        className="min-h-11 rounded-lg text-[13px] font-semibold text-slate-600 aria-pressed:text-teal-800 aria-pressed:bg-teal-50"
+                        onClick={() => setKind(k)}
+                      >
+                        {k === "all"
+                          ? "All"
+                          : k === "supplier"
+                            ? "Suppliers"
+                            : "Carriers"}
+                      </button>
+                    ))}
+                  </div>
+                  <DirectoryTotal
+                    label="To pay"
+                    count={
+                      accounts.length +
+                      (accounts.length === 1 ? " contact" : " contacts")
+                    }
+                    value={money(
+                      accounts.reduce(
+                        (sum, a) => sum + (balances.get(a.id) ?? 0),
+                        0,
+                      ),
+                    )}
+                  />
+                </>
+              )}
               {directory
                 ? accounts?.map((a) => (
-                    <article key={a.id} className={card}>
-                      <div>
-                        <p className="text-xs font-semibold uppercase text-teal-700">
+                    <article key={a.id} className={card + " !p-3 !gap-2"}>
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span className="rounded-md bg-teal-50 text-teal-800 text-xs font-semibold capitalize px-2 py-1">
                           {a.kind}
-                        </p>
-                        <h2 className="text-base font-bold">
-                          {a.parties.name}
-                        </h2>
-                        <p>
-                          {a.parties.phone} · {a.parties.location}
-                        </p>
+                          {a.parties.archived ? " · Archived" : ""}
+                        </span>
+                        <strong className="tabular-nums">
+                          Due · {money(balances.get(a.id) ?? 0)}
+                        </strong>
+                      </div>
+                      <ContactInfo contact={a.parties} />
+                      {a.parties.notes && (
                         <p className="text-xs text-slate-600">
                           {a.parties.notes}
                         </p>
-                      </div>
-                      <strong>
-                        Due ·{" "}
-                        {money(
-                          data.debts
-                            .filter((d) => d.account_id === a.id)
-                            .reduce((n, d) => n + due(d), 0),
-                        )}
-                      </strong>
-                      <div className="flex flex-wrap gap-2">
+                      )}
+                      <div className="flex flex-wrap gap-2 [&_a]:flex-auto [&_a]:text-[13px]">
                         <Link
                           className={button}
                           to={"/purchases?supplier=" + a.id}
