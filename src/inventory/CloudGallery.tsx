@@ -251,7 +251,12 @@ export const GalleryEditor = forwardRef<
   }
   return (
     <section className="space-y-2">
-      <h3 className="font-semibold">Product photos</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-medium">Product photos</h3>
+        <span className="text-xs text-slate-500">
+          {items.length ? items.length + " selected" : "Required"}
+        </span>
+      </div>
       <label className="relative flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-teal-600 bg-teal-50 text-teal-800">
         <Camera size={18} />
         {items.length ? "Add photos" : "Choose photos"}
@@ -288,14 +293,14 @@ export const GalleryEditor = forwardRef<
                 onClick={() => setCurrent(i)}
                 className="shrink-0 rounded-xl border-2 aria-pressed:border-teal-700 p-1 text-xs"
               >
-                <div className="size-20">
+                <div className="size-16">
                   <Preview item={item} name={"Photo " + (i + 1)} />
                 </div>
                 {i === 0 ? "Main" : "Photo " + (i + 1)}
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap gap-x-4 text-sm font-semibold text-teal-700">
+          <div className="grid grid-cols-2 gap-1.5 text-[13px] font-semibold text-teal-800 [&_button]:rounded-lg [&_button]:bg-slate-50">
             <button type="button" className="min-h-11" onClick={openCrop}>
               Crop
             </button>

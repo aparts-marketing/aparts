@@ -164,46 +164,55 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
     setFilter("active");
   };
   return (
-    <section className="mx-auto max-w-5xl space-y-3">
-      <header className="flex items-center gap-1">
-        <div className="mr-auto shrink-0">
-          <h2 className="text-[22px] leading-tight tracking-tight font-bold">
-            Inventory
-          </h2>
-          <p className="mt-1 flex items-center gap-1 text-xs font-medium text-teal-700">
-            <Cloud size={14} />
-            {cached ? "Device inventory" : "Cloud inventory"}
-          </p>
-        </div>
-        <button
-          className="grid size-11 place-items-center text-slate-600 disabled:opacity-50"
-          disabled={creating || (!failed && !rows)}
-          onClick={() => {
-            setSaved("");
-            setFailed(false);
-            setRows(null);
-            setRefresh((r) => r + 1);
-          }}
-        >
-          <RefreshCw
-            size={18}
-            className={!rows && !failed ? "animate-spin" : ""}
-          />
-          <span className="sr-only">Refresh</span>
-        </button>
-        {rows && !creating && (
+    <section
+      className={
+        creating
+          ? "mx-auto max-w-xl space-y-3 " +
+            (pathname === "/inventory/new" ? "px-3 pt-3" : "")
+          : "mx-auto max-w-5xl space-y-3"
+      }
+    >
+      {!creating && (
+        <header className="flex items-center gap-1">
+          <div className="mr-auto shrink-0">
+            <h2 className="text-[22px] leading-tight tracking-tight font-bold">
+              Inventory
+            </h2>
+            <p className="mt-1 flex items-center gap-1 text-xs font-medium text-teal-700">
+              <Cloud size={14} />
+              {cached ? "Device inventory" : "Cloud inventory"}
+            </p>
+          </div>
           <button
-            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-xl bg-teal-700 text-white min-h-11 px-2 min-[360px]:px-3 font-semibold text-[13px] min-[360px]:text-sm hover:bg-teal-800"
+            className="grid size-11 place-items-center text-slate-600 disabled:opacity-50"
+            disabled={!failed && !rows}
             onClick={() => {
-              setCreating(true);
               setSaved("");
+              setFailed(false);
+              setRows(null);
+              setRefresh((r) => r + 1);
             }}
           >
-            <Plus size={17} />
-            Add product
+            <RefreshCw
+              size={18}
+              className={!rows && !failed ? "animate-spin" : ""}
+            />
+            <span className="sr-only">Refresh</span>
           </button>
-        )}
-      </header>
+          {rows && (
+            <button
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-xl bg-teal-700 text-white min-h-11 px-2 min-[360px]:px-3 font-semibold text-[13px] min-[360px]:text-sm hover:bg-teal-800"
+              onClick={() => {
+                setCreating(true);
+                setSaved("");
+              }}
+            >
+              <Plus size={17} />
+              Add product
+            </button>
+          )}
+        </header>
+      )}
       {cached && (
         <Link
           className="flex min-h-11 items-center text-sm text-teal-700"
@@ -238,6 +247,7 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
         <p role="status">Loading cloud inventory…</p>
       ) : creating ? (
         <CreateCloudProduct
+          aboveNav={pathname !== "/inventory/new"}
           categories={categories}
           user={user}
           products={rows}

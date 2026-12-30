@@ -20,6 +20,38 @@ import { existsSync } from "node:fs";
         }),
       ),
     );
+    async function checkActions(label) {
+      const submit = p.getByRole("button", { name: label, exact: true });
+      await submit.waitFor();
+      for (const width of [320, 360, 390, 768, 1280, 320]) {
+        await p.setViewportSize({ width, height: width === 360 ? 510 : 740 });
+        for (const btn of [
+          submit,
+          p.getByRole("button", { name: "Cancel", exact: true }),
+        ]) {
+          await expect(btn).toBeInViewport({ ratio: 1 });
+          expect(
+            await btn.evaluate((el) => {
+              const box = el.getBoundingClientRect();
+              return (
+                box.height >= 44 &&
+                el.contains(
+                  document.elementFromPoint(
+                    box.x + box.width / 2,
+                    box.y + box.height / 2,
+                  ),
+                )
+              );
+            }),
+          ).toBe(true);
+        }
+        expect(
+          await p.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+      }
+    }
     const changes = [];
     let role = "owner",
       costRequests = 0;
@@ -125,6 +157,7 @@ import { existsSync } from "node:fs";
       await dialog.getByLabel("Zoom in").click();
       await dialog.getByLabel("Zoom out").click();
       await dialog.getByText("Edit product").click();
+      await checkActions("Save changes");
       await dialog.getByRole("combobox").selectOption("new");
       await dialog.getByRole("textbox", { name: "New category" }).fill("Fans");
       await dialog.getByLabel(/Retail price/i).fill("12.30");
@@ -148,6 +181,7 @@ import { existsSync } from "node:fs";
       await expect(p.getByText("Test fan")).toHaveCount(0);
       await expect(p.locator("body")).toHaveJSProperty("scrollWidth", 320);
       await p.getByText("Add product").click();
+      await checkActions("Save product");
       await p.getByLabel("Product name").fill("Test fan");
       await expect(p.getByText("This product already exists.")).toBeVisible();
       await p.getByLabel("Product name").fill("Fan motor");
@@ -191,6 +225,14 @@ import { existsSync } from "node:fs";
       await expect(p.getByText(/Product updated/)).toBeVisible();
       expect(changes.at(-1).p_values).not.toHaveProperty("purchase");
       expect(costRequests).toBe(ownerRequests);
+      await p.goto("http://127.0.0.1:5197/inventory/new");
+      await checkActions("Save product");
+      await expect(p.getByLabel(/Purchase price/i)).toHaveCount(0);
+      await p.getByLabel("Stock tracking").selectOption("manual");
+      await p.getByLabel("Opening status").selectOption("Medium");
+      await expect(p.getByLabel("Opening stock")).toHaveCount(0);
+      await p.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(p.getByLabel("Search cloud inventory")).toBeVisible();
       console.log("Passed");
     }
   } finally {

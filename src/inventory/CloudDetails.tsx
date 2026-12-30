@@ -1,3 +1,4 @@
+import { FormActions, FormPanel, formFields, formInput } from "./ProductFormUI";
 import { useOffline } from "../offline/Offline";
 import {
   Attributes,
@@ -333,12 +334,19 @@ export function CloudDetails({
         e.preventDefault();
         if (!busy) close();
       }}
-      className="mx-auto mt-auto mb-0 sm:my-auto w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-b-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-slate-900 backdrop:bg-slate-900/50"
+      className={
+        "mx-auto mt-auto mb-0 sm:my-auto w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-b-3xl text-slate-900 backdrop:bg-slate-900/50 " +
+        (action === "edit"
+          ? "bg-canvas px-3 pt-3"
+          : "bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]")
+      }
     >
       <div className="flex items-center justify-between gap-3 mb-3">
         <div className="min-w-0">
           <div className="text-sm text-slate-500">{p.sku}</div>
-          <h2 className="text-lg font-bold break-words">{p.name}</h2>
+          <h2 className="text-lg font-bold break-words">
+            {action === "edit" ? "Edit product" : p.name}
+          </h2>
         </div>
         <button
           aria-label="Close details"
@@ -398,13 +406,13 @@ export function CloudDetails({
         </div>
       ) : (
         <form onSubmit={submit}>
-          <fieldset disabled={busy} className="min-w-0 space-y-4 text-sm">
+          <fieldset disabled={busy} className={formFields}>
             {action === "edit" ? (
-              <>
+              <FormPanel>
                 <label className="block">
                   Product name
                   <input
-                    className={field}
+                    className={formInput}
                     required
                     maxLength={160}
                     name="name"
@@ -424,7 +432,7 @@ export function CloudDetails({
                   owner={owner}
                   cost={cost}
                 />
-              </>
+              </FormPanel>
             ) : action === "stock" ? (
               <>
                 <p>Current · {stockText(p)}</p>
@@ -499,31 +507,15 @@ export function CloudDetails({
                   : "Return this product to active inventory?"}
               </p>
             )}
-            {error && (
-              <p role="alert" className="text-red-700">
-                {error}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <button className={button + " bg-teal-700 text-white"}>
-                {busy
-                  ? "Saving…"
-                  : action === "archive"
-                    ? "Confirm archive"
-                    : action === "restore"
-                      ? "Confirm restore"
-                      : "Save changes"}
-              </button>
-              <button
-                type="button"
-                className={button}
-                onClick={() => {
-                  switchTo(null);
-                }}
-              >
-                Cancel
-              </button>
-            </div>
+            <FormActions error={error} onCancel={() => switchTo(null)}>
+              {busy
+                ? "Saving…"
+                : action === "archive"
+                  ? "Confirm archive"
+                  : action === "restore"
+                    ? "Confirm restore"
+                    : "Save changes"}
+            </FormActions>
           </fieldset>
         </form>
       )}

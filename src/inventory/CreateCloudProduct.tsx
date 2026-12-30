@@ -1,3 +1,10 @@
+import {
+  FormActions,
+  FormPanel,
+  FormTitle,
+  formFields,
+  formInput as input,
+} from "./ProductFormUI";
 import { deviceId } from "../offline/device";
 import { useOffline } from "../offline/Offline";
 import { useRef, useState, type FormEvent } from "react";
@@ -8,17 +15,17 @@ import { normalizeProductNameKey } from "../products/DuplicateProductDetector";
 import { getSupabaseClient } from "../supabase/client";
 import type { AuthSessionUser } from "../auth/authTypes";
 
-const input =
-  "mt-1 block w-full min-w-0 rounded-lg border border-edge-subtle p-3 text-base";
 export { deviceId };
 
 export function CreateCloudProduct({
+  aboveNav,
   user,
   products,
   categories,
   onSaved,
   onCancel,
 }: {
+  aboveNav: boolean;
   user: AuthSessionUser;
   categories: Category[];
   products: { name: string; sku: string }[];
@@ -129,108 +136,108 @@ export function CreateCloudProduct({
         pending.current = null;
         setError("");
       }}
-      className="rounded-xl bg-white border border-edge-subtle p-4"
+      aria-label="Add product"
     >
-      <fieldset disabled={busy} className="min-w-0 space-y-4 text-sm">
-        <legend className="text-lg font-bold">Add cloud product</legend>
-        <label className="block">
-          Product name
-          <input
-            className={input}
-            required
-            maxLength={160}
-            name="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        {duplicate ? (
-          <p role="alert">This product already exists.</p>
-        ) : (
-          similar.length > 0 && (
-            <p>
-              Similar products:{" "}
-              {similar.map((p) => p.name + " (" + p.sku + ")").join(", ")}
-            </p>
-          )
-        )}
-        <GalleryEditor ref={gallery} actor={user.id} onBusy={setBusy} />
-        <Attributes categories={categories} owner={user.role === "owner"} />
-        <label className="block">
-          Stock tracking
-          <select
-            className={input}
-            value={manual ? "manual" : "counted"}
-            onChange={(e) => setManual(e.target.value === "manual")}
-          >
-            <option value="counted">Counted pieces</option>
-            <option value="manual">Manual status</option>
-          </select>
-        </label>
-        {manual ? (
+      <fieldset disabled={busy} className={formFields}>
+        <FormPanel>
+          <FormTitle section="Product details" />
           <label className="block">
-            Opening status
-            <select required className={input} name="level" defaultValue="">
-              <option disabled value="">
-                Choose status
-              </option>
-              {["Very Low", "Low", "Medium", "High", "Out of Stock"].map(
-                (v) => (
-                  <option key={v}>{v}</option>
-                ),
-              )}
+            Product name
+            <input
+              className={input}
+              required
+              maxLength={160}
+              name="name"
+              placeholder="e.g. Fan motor"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          {duplicate ? (
+            <p role="alert" className="text-red-700 font-medium">
+              This product already exists.
+            </p>
+          ) : (
+            similar.length > 0 && (
+              <p className="rounded-lg bg-amber-50 p-2 text-amber-900">
+                Similar products:{" "}
+                {similar.map((p) => p.name + " (" + p.sku + ")").join(", ")}
+              </p>
+            )
+          )}
+          <GalleryEditor ref={gallery} actor={user.id} onBusy={setBusy} />
+          <Attributes categories={categories} owner={user.role === "owner"} />
+        </FormPanel>
+        <FormPanel>
+          <FormTitle section="Stock" />
+          <label className="block">
+            Stock tracking
+            <select
+              className={input}
+              value={manual ? "manual" : "counted"}
+              onChange={(e) => setManual(e.target.value === "manual")}
+            >
+              <option value="counted">Counted pieces</option>
+              <option value="manual">Manual status</option>
             </select>
           </label>
-        ) : (
-          <>
+          {manual ? (
             <label className="block">
-              Opening stock (pieces)
-              <input
-                className={input}
-                type="number"
-                min="0"
-                max="2147483647"
-                inputMode="numeric"
-                name="qty"
-                placeholder="Leave blank if unknown"
-              />
+              Opening status
+              <select required className={input} name="level" defaultValue="">
+                <option disabled value="">
+                  Choose status
+                </option>
+                {["Very Low", "Low", "Medium", "High", "Out of Stock"].map(
+                  (v) => (
+                    <option key={v}>{v}</option>
+                  ),
+                )}
+              </select>
             </label>
-            {user.role === "owner" && (
+          ) : (
+            <>
               <label className="block">
-                Low stock threshold (optional)
+                Opening stock (pieces)
                 <input
                   className={input}
                   type="number"
                   min="0"
                   max="2147483647"
                   inputMode="numeric"
-                  name="limit"
+                  name="qty"
+                  placeholder="Leave blank if unknown"
                 />
               </label>
-            )}
-          </>
-        )}
-        <p>
+              {user.role === "owner" && (
+                <label className="block">
+                  Low stock threshold (optional)
+                  <input
+                    className={input}
+                    type="number"
+                    min="0"
+                    max="2147483647"
+                    inputMode="numeric"
+                    name="limit"
+                  />
+                </label>
+              )}
+            </>
+          )}
+        </FormPanel>
+        <p className="text-xs text-slate-600 px-1">
           {live?.cached
             ? "A temporary SKU will be replaced after sync."
             : "Your SKU will be assigned when you save online."}
         </p>
-        {error && (
-          <p role="alert" className="text-red-700">
-            {error}
-          </p>
-        )}
-        <div className="flex gap-3">
-          <button
-            className="min-h-11 rounded-lg bg-teal-700 px-4 text-white disabled:opacity-50"
-            disabled={!key || duplicate}
-          >
-            {busy ? "Saving…" : "Save product"}
-          </button>
-          <button type="button" className="min-h-11 px-3" onClick={onCancel}>
-            Cancel
-          </button>
-        </div>
+        <FormActions
+          error={error}
+          aboveNav={aboveNav}
+          disabled={!key || duplicate}
+          onCancel={onCancel}
+        >
+          {busy ? "Saving…" : "Save product"}
+        </FormActions>
       </fieldset>
     </form>
   );

@@ -1,3 +1,4 @@
+import { FormTitle, formInput as input } from "./ProductFormUI";
 import { useOffline } from "../offline/Offline";
 import { useState, useEffect } from "react";
 import { getSupabaseClient } from "../supabase/client";
@@ -13,8 +14,6 @@ export type Definition = {
   archived: boolean;
 };
 export type FieldValue = { field_id: string; value: unknown };
-const input =
-  "mt-1 block w-full min-w-0 rounded-xl border border-edge-default min-h-11 p-2 text-base bg-white";
 const priceKeys = ["retail", "wholesale", "purchase"] as const;
 export function detailsPayload(form: FormData, categories: Category[]) {
   const get = (k: string) => String(form.get(k) ?? "").trim();
@@ -234,40 +233,43 @@ export function Attributes({
           </label>
         ))}
       {category && <ExtraFields key={category} />}
-      <div className="grid grid-cols-2 gap-3">
-        {priceKeys.map((k) => {
-          if (k === "purchase" && !owner) return null;
-          const value = k === "purchase" ? cost : product?.[k];
-          if (k === "purchase" && product && cost === undefined)
+      <div className="space-y-3 border-t border-edge-subtle pt-3">
+        <FormTitle section="Pricing" />
+        <div className="grid grid-cols-2 gap-2 text-[13px] sm:text-sm">
+          {priceKeys.map((k) => {
+            if (k === "purchase" && !owner) return null;
+            const value = k === "purchase" ? cost : product?.[k];
+            if (k === "purchase" && product && cost === undefined)
+              return (
+                <p key={k} className="col-span-2 text-xs">
+                  Purchase price unavailable. Existing cost will be kept.
+                </p>
+              );
             return (
-              <p key={k} className="col-span-2 text-xs">
-                Purchase price unavailable. Existing cost will be kept.
-              </p>
+              <label
+                className={
+                  "block min-w-0 capitalize " +
+                  (k === "purchase" ? "col-span-2" : "")
+                }
+                key={k}
+              >
+                {k} price (₹)
+                <input
+                  key={String(value)}
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  max="999999999.99"
+                  inputMode="decimal"
+                  className={input}
+                  defaultValue={value == null ? "" : (value / 100).toFixed(2)}
+                  name={k}
+                  placeholder="Not set"
+                />
+              </label>
             );
-          return (
-            <label
-              className={
-                "block min-w-0 capitalize " +
-                (k === "purchase" ? "col-span-2" : "")
-              }
-              key={k}
-            >
-              {k} price (₹)
-              <input
-                key={String(value)}
-                type="number"
-                min="0"
-                step="0.01"
-                max="999999999.99"
-                inputMode="decimal"
-                className={input}
-                defaultValue={value == null ? "" : (value / 100).toFixed(2)}
-                name={k}
-                placeholder="Not set"
-              />
-            </label>
-          );
-        })}
+          })}
+        </div>
       </div>
     </>
   );
