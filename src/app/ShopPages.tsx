@@ -257,6 +257,9 @@ export default function ShopPages() {
               <Store size={20} className="shrink-0 text-teal-700" />
               {shop.name}
             </h2>
+            {path === "/about" && (
+              <p>Build {import.meta.env.VITE_BUILD_LABEL}</p>
+            )}
             {shop.address && <p>{shop.address}</p>}
             {shop.phone && <p>{shop.phone}</p>}
             {path === "/settings" ? (

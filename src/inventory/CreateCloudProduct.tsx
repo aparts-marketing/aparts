@@ -196,7 +196,7 @@ export function CreateCloudProduct({
               </select>
             </label>
           ) : (
-            <>
+            <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
                 Opening stock (pieces)
                 <input
@@ -222,7 +222,7 @@ export function CreateCloudProduct({
                   />
                 </label>
               )}
-            </>
+            </div>
           )}
         </FormPanel>
         <p className="text-xs text-slate-600 px-1">

@@ -1,3 +1,4 @@
+import { getLocalDateString, SHOP_TIMEZONE } from "../reports/dateUtils";
 import { useOffline } from "../offline/Offline";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -72,6 +73,9 @@ export function CloudStock({
   const [more, setMore] = useState(false);
   const [state, setState] = useState("loading");
   const [revision, setRevision] = useState(0);
+  const [kind, setKind] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [search, setSearch] = useState("");
   const [params] = useSearchParams();
   const requested = params.get("filter");
@@ -147,6 +151,10 @@ export function CloudStock({
   );
   const rows = entries.filter(
     (e) =>
+      (!history ||
+        ((!kind || e.kind === kind) &&
+          (!from || getLocalDateString(new Date(e.created_at)) >= from) &&
+          (!to || getLocalDateString(new Date(e.created_at)) <= to))) &&
       matches(e.name, e.sku, e.kind, actions[e.kind], e.reason, e.actor) &&
       (history ||
         filter === "All" ||
@@ -251,6 +259,52 @@ export function CloudStock({
               ))}
             </div>
           )}
+          {history && (
+            <div className="grid gap-2 sm:grid-cols-3 text-sm">
+              <label>
+                Movement type
+                <select
+                  className={field}
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value)}
+                >
+                  <option value="">All types</option>
+                  {Array.from(new Set(entries.map((e) => e.kind)))
+                    .sort()
+                    .map((k) => (
+                      <option value={k} key={k}>
+                        {actions[k] ?? k}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                From
+                <input
+                  className={field}
+                  type="date"
+                  value={from}
+                  max={to || undefined}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </label>
+              <label>
+                To
+                <input
+                  className={field}
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(e) => setTo(e.target.value)}
+                />
+              </label>
+              <p className="sm:col-span-3 text-xs text-slate-600">
+                {from && to && from > to
+                  ? "Choose a valid date range."
+                  : "Filters apply to loaded movements · India time"}
+              </p>
+            </div>
+          )}
           <input
             type="search"
             aria-label="Search cloud stock"
@@ -312,7 +366,10 @@ export function CloudStock({
                 return (
                   <article key={e.id} className={card + " space-y-1"}>
                     <p className="text-xs text-slate-500">
-                      {e.sku} · {new Date(e.created_at).toLocaleString("en-IN")}
+                      {e.sku} ·{" "}
+                      {new Date(e.created_at).toLocaleString("en-IN", {
+                        timeZone: SHOP_TIMEZONE,
+                      })}
                     </p>
                     <h2 className="font-bold">{e.name}</h2>
                     <p className="font-semibold text-teal-800">

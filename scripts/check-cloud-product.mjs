@@ -24,7 +24,7 @@ import { existsSync } from "node:fs";
     async function checkActions(label) {
       const submit = p.getByRole("button", { name: label, exact: true });
       await submit.waitFor();
-      for (const width of [320, 360, 390, 768, 1280, 320]) {
+      for (const width of [320, 360, 390, 430, 768, 1024, 1280, 1440, 320]) {
         await p.setViewportSize({ width, height: width === 360 ? 510 : 740 });
         for (const btn of [
           submit,
@@ -158,6 +158,9 @@ import { existsSync } from "node:fs";
       await dialog.getByLabel("Zoom in").click();
       await dialog.getByLabel("Zoom out").click();
       await dialog.getByText("Edit product").click();
+      await expect(
+        dialog.getByText(/Low stock threshold · 3 pcs/),
+      ).toBeVisible();
       await checkActions("Save changes");
       await dialog.getByRole("combobox").selectOption("new");
       await dialog.getByRole("textbox", { name: "New category" }).fill("Fans");
@@ -172,11 +175,15 @@ import { existsSync } from "node:fs";
       expect(changes[0].p_values.addFields[0].value).toBe("Example");
       expect(changes[0].p_values.retail).toBe(1230);
       await p.getByRole("heading", { name: "Test fan" }).click();
-      await dialog.getByText("Update stock").click();
+      await dialog.getByText("Edit product").click();
+      p.once("dialog", (d) => d.accept());
+      await dialog.getByText(/Edit threshold in Update stock/).click();
+      await dialog.getByLabel("Low stock threshold").fill("4");
       await dialog.getByLabel(/New total/).fill("9");
       await dialog.getByLabel("Reason").fill("Count");
       await dialog.getByText("Save changes").click();
       await expect(p.getByText(/Stock updated/)).toBeVisible();
+      expect(changes[1].p_values.threshold).toBe(4);
       expect(changes[1].p_values.qty).toBe(9);
       await p.getByLabel("Search cloud inventory").fill("456");
       await expect(p.getByText("Test fan")).toHaveCount(0);
@@ -197,6 +204,7 @@ import { existsSync } from "node:fs";
       await p.getByTestId("photo-crop-editor").getByText(/Apply/).click();
       await expect(p.getByTestId("photo-crop-editor")).toHaveCount(0);
       await p.getByLabel("Opening stock").fill("0");
+      await p.getByLabel(/Low stock threshold/).fill("3");
       await expect(p.locator("body")).toHaveJSProperty("scrollWidth", 320);
       await p.getByText("Save product").click();
       await expect(p.getByText(/Save not confirmed/)).toBeVisible();
@@ -205,6 +213,7 @@ import { existsSync } from "node:fs";
       expect(uploads).toBe(2);
       expect(calls.length).toBe(2);
       expect(calls[0]).toEqual(calls[1]);
+      expect(calls[0].p_values.threshold).toBe(3);
       expect(calls[0].p_values.qty).toBe(0);
       expect(calls[0].p_values.photos).toHaveLength(2);
       expect(calls[0].p_values.name).toBe("Fan motor");
@@ -212,6 +221,31 @@ import { existsSync } from "node:fs";
       await expect(p.getByText("Demo inventory", { exact: true })).toHaveCount(
         0,
       );
+      await p.setViewportSize({ width: 1280, height: 937 });
+      await p.goto(fixtureURL + "/inventory/new");
+      const threshold = p.getByLabel(/Low stock threshold/);
+      await threshold.waitFor();
+      const box = await threshold.boundingBox();
+      const save = await p
+        .getByRole("button", { name: "Save product" })
+        .boundingBox();
+      expect(box.y + box.height).toBeLessThanOrEqual(save.y - 8);
+      for (const width of [320, 360, 390, 430]) {
+        await p.setViewportSize({ width, height: width === 360 ? 510 : 740 });
+        await threshold.focus();
+        await threshold.evaluate((el) =>
+          el.scrollIntoView({ block: "center" }),
+        );
+        await expect(threshold).toBeInViewport({ ratio: 1 });
+        await threshold.click({ trial: true });
+        const inputBox = await threshold.boundingBox();
+        const actions = await p
+          .getByRole("button", { name: "Save product" })
+          .boundingBox();
+        expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(actions.y - 8);
+      }
+      await p.goto(fixtureURL + "/inventory");
+      await p.getByRole("heading", { name: "Test fan" }).waitFor();
       const ownerRequests = costRequests;
       expect(ownerRequests).toBeGreaterThan(0);
       role = "admin";

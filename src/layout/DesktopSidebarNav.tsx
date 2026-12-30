@@ -143,7 +143,7 @@ export function DesktopSidebarNav({
                     isBilling
                       ? isActive
                         ? "bg-brand-primary font-semibold text-fg-inverse shadow-xs"
-                        : "border border-brand-primary-border bg-brand-primary-soft/40 font-semibold text-fg-brand hover:bg-brand-primary-soft/80"
+                        : "font-medium text-fg-secondary hover:bg-surface-subtle hover:text-fg-primary"
                       : isActive
                         ? "bg-brand-primary-soft font-semibold text-fg-brand"
                         : "font-medium text-fg-secondary hover:bg-surface-subtle hover:text-fg-primary active:bg-bg-subtle",
@@ -239,7 +239,7 @@ export function DesktopSidebarNav({
                   aria-controls={panelId}
                   onClick={() => toggleGroup(section.id)}
                   className={[
-                    "ds-focus-ring flex min-h-[34px] w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-[11px] font-semibold uppercase leading-4 tracking-[0.06em] transition-colors duration-100 hover:bg-surface-subtle",
+                    "ds-focus-ring flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-[11px] font-semibold uppercase leading-4 tracking-[0.06em] transition-colors duration-100 hover:bg-surface-subtle",
                     hasActiveChild && !isOpen
                       ? "text-fg-brand"
                       : "text-fg-muted hover:text-fg-secondary",
@@ -269,7 +269,7 @@ export function DesktopSidebarNav({
                           aria-current={isActive ? "page" : undefined}
                           onClick={() => onSelectFeature(item)}
                           className={[
-                            "ds-focus-ring relative flex min-h-[40px] w-full items-center gap-3 rounded-lg px-3 text-left text-[13.5px] leading-5 transition-colors duration-100",
+                            "ds-focus-ring relative flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[13.5px] leading-5 transition-colors duration-100",
                             isActive
                               ? "bg-brand-primary-soft font-semibold text-fg-brand"
                               : "font-medium text-fg-secondary hover:bg-surface-subtle hover:text-fg-primary active:bg-bg-subtle",

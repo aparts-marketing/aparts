@@ -108,7 +108,23 @@ function UpdateNotice() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <LoadBoundary>
-      <Suspense fallback={<p role="status">Loading APARTS…</p>}>
+      <Suspense
+        fallback={
+          <p
+            role="status"
+            style={{
+              display: "grid",
+              minHeight: "100dvh",
+              placeItems: "center",
+              font: "600 16px system-ui",
+              color: "#08776a",
+              background: "#f5f7fa",
+            }}
+          >
+            Loading APARTS…
+          </p>
+        }
+      >
         <App />
       </Suspense>
     </LoadBoundary>

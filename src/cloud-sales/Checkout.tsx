@@ -573,6 +573,10 @@ export function Checkout({
                   Credit <strong>{money(net - paid)}</strong>
                 </span>
               </div>
+              <p className="text-xs text-slate-600">
+                Print or save the invoice after the sale is completed and
+                synced.
+              </p>
               {warnings.length > 0 && (
                 <p role="alert" className="text-red-800">
                   Below cost after discounts · {warnings.join(", ")}

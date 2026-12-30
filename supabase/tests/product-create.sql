@@ -76,13 +76,14 @@ begin
   insert into storage.objects(bucket_id,name,owner_id,metadata)
     select 'aparts-products',auth.uid()::text||'/'||i::text,auth.uid()::text,'{"size":250,"mimetype":"image/jpeg"}'
     from unnest(array[cmd,second_photo]) i;
-  data:=jsonb_build_object('name','Seal 5 L','mode','counted','qty',4,'retail',2000,'wholesale',0,'purchase',1250,
+  data:=jsonb_build_object('name','Seal 5 L','mode','counted','qty',4,'threshold',3,'retail',2000,'wholesale',0,'purchase',1250,
     'photos',jsonb_build_array(auth.uid()::text||'/'||cmd::text,auth.uid()::text||'/'||second_photo::text),
     'newCategory','Gaskets','fields','{}'::jsonb,'addFields','[{"label":"Brand","kind":"text","value":"Example"}]'::jsonb);
   item:=(public.save_cloud_catalog(cmd,device,now(),null,null,null,data)->>'id')::uuid;
   perform public.save_cloud_catalog(cmd,device,now(),null,null,null,data);
   select category_id into cat from public.products where id=item;
   select id into fid from public.field_defs where category_id=cat;
+  if not exists(select from inventory where product_id=item and low_limit=3) then raise exception 'threshold not saved';end if;
   if cat is null or fid is null or (select count(*) from public.photos where product_id=item)<>2
     or not exists(select from public.costs where product_id=item and last_unit=1250)
     or (select count(*) from public.cloud_stock_history(item))<>1 then raise exception 'incomplete product'; end if;

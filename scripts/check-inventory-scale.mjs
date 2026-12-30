@@ -11,7 +11,7 @@ try {
   const products = Array.from({ length: 2000 }, (_, i) => ({
     id: String(i),
     sku: "AP-" + (1000 + i),
-    name: "Part " + (1000 + i),
+    name: i === 1 ? "LongProductName".repeat(10) : "Part " + (1000 + i),
     photos: [],
     category_id: "c",
     retail: null,
@@ -55,6 +55,10 @@ try {
     await p.locator("*").count(),
   );
   await expect(cards).toHaveCount(48);
+  await expect(cards.filter({ hasText: "LongProductName" })).toBeVisible();
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
   console.log(
     "Navigation to 48 cards (ms)",
     Math.round(performance.now() - started),

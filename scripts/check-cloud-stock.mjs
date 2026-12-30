@@ -111,6 +111,11 @@ import { existsSync } from "node:fs";
     expect(writes[1].p_values.inspected).toBe(true);
     await click("Movements");
     await p.getByText("Bent").waitFor();
+    await p.getByLabel("Movement type").selectOption("damage");
+    await p.getByLabel("To", { exact: true }).fill("2000-01-01");
+    await expect(p.getByText("Bent")).toHaveCount(0);
+    await p.getByLabel("To", { exact: true }).fill("");
+    await p.getByText("Bent").waitFor();
     await fit();
     console.log("Cloud stock mobile checks passed");
   } finally {

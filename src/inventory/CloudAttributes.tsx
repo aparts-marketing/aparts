@@ -3,7 +3,7 @@ import { useOffline } from "../offline/Offline";
 import { useState, useEffect } from "react";
 import { getSupabaseClient } from "../supabase/client";
 import type { Category, Product } from "./CloudDetails";
-import { formatOptionalINRPaise } from "./productDisplay";
+import { money } from "../cloud-sales/model";
 import { usePriceVisibility } from "./PriceVisibilityProvider";
 
 export type Definition = {
@@ -217,6 +217,12 @@ export function Attributes({
           />
         </label>
       )}
+      <h4 className="font-semibold">Custom attributes</h4>
+      {!category && (
+        <p className="text-xs text-slate-600">
+          Choose or create a category to add fields.
+        </p>
+      )}
       {(categories.find((c) => c.id === category)?.field_defs ?? [])
         .filter((f) => !f.archived)
         .map((f) => (
@@ -349,7 +355,8 @@ export function MoreDetails({
     <div className="space-y-2 text-sm">
       {mode !== "hidden" && cost !== undefined && (
         <p>
-          Purchase price · <strong>{formatOptionalINRPaise(cost)}</strong>
+          Purchase price ·{" "}
+          <strong>{cost == null ? "Not set" : money(cost)}</strong>
         </p>
       )}
       {categories

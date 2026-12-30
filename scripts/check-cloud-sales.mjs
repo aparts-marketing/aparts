@@ -184,6 +184,21 @@ import { existsSync } from "node:fs";
       balance: 8000,
       amount: 9000,
     });
+    await p.goto(fixtureURL + "/sales-returns?manual=1");
+    await p.getByRole("combobox", { name: "Item" }).selectOption("p");
+    const refund = p.getByLabel(/Total refund/);
+    const submit = p.getByRole("button", { name: "Confirm return" });
+    await refund.fill("500");
+    await fill("Reason", "   ");
+    await expect(submit).toBeDisabled();
+    await fill("Reason", "Manual check");
+    for (const bad of ["", "-1", "3.141", "10000000001"]) {
+      await refund.fill(bad);
+      await expect(submit).toBeDisabled();
+    }
+    await refund.fill("500.25");
+    await expect(submit).toBeEnabled();
+    await fit();
     console.log("Mobile checkout, draft, print and return passed");
   } finally {
     await browser.close();

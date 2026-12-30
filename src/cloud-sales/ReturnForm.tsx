@@ -24,6 +24,7 @@ export function ReturnForm({
 }) {
   const [id, choose] = useState("");
   const [qty, setQty] = useState("1");
+  const [reason, setReason] = useState("");
   const [amount, setAmount] = useState("");
   const [condition, setCondition] = useState("good");
   const [replacement, replace] = useState("");
@@ -50,6 +51,13 @@ export function ReturnForm({
   const cost = other ? paise(rate) * n : 0;
   const applied = Math.min(balance, Math.max(value - cost, 0));
   const refund = value - cost - applied;
+  const canReturn =
+    !!id &&
+    !!reason.trim() &&
+    validQty &&
+    Number.isSafeInteger(refund) &&
+    (bill || value <= 1_000_000_000_000) &&
+    !!(product || condition !== "good");
   const warning = !!other && below(other, cost, n);
   const levels = (name: string) => (
     <label>
@@ -67,6 +75,7 @@ export function ReturnForm({
       className={card}
       onSubmit={(e) => {
         e.preventDefault();
+        if (!canReturn) return;
         const f = new FormData(e.currentTarget);
         post(bill ? "return" : "manual", {
           sale: bill?.id,
@@ -83,7 +92,7 @@ export function ReturnForm({
           replacementLevel: f.get("replacementLevel"),
           acceptCost: f.has("accept"),
           method: f.get("method"),
-          reason: f.get("reason"),
+          reason: reason.trim(),
         });
       }}
     >
@@ -137,6 +146,10 @@ export function ReturnForm({
         <label>
           Total refund (₹)
           <input
+            type="number"
+            min="0"
+            max="10000000000"
+            step="0.01"
             required
             inputMode="decimal"
             className={input}
@@ -205,7 +218,14 @@ export function ReturnForm({
       )}
       <label>
         Reason
-        <input required maxLength={240} className={input} name="reason" />
+        <input
+          required
+          maxLength={240}
+          className={input}
+          name="reason"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
       </label>
       <label>
         Payment method
@@ -229,14 +249,7 @@ export function ReturnForm({
       <p className="text-xs">
         Records the payment only. No money is transferred.
       </p>
-      <button
-        className={primary}
-        disabled={
-          !validQty ||
-          !Number.isSafeInteger(refund) ||
-          (!product && condition === "good")
-        }
-      >
+      <button className={primary} disabled={!canReturn}>
         Confirm return
       </button>
     </form>

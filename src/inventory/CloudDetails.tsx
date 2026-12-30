@@ -15,7 +15,7 @@ import { getSupabaseClient } from "../supabase/client";
 import { deviceId } from "./CreateCloudProduct";
 import type { AuthSessionUser } from "../auth/authTypes";
 import { usePriceVisibility } from "./PriceVisibilityProvider";
-import { formatOptionalINRPaise } from "./productDisplay";
+import { money } from "../cloud-sales/model";
 import { normalizeProductNameKey } from "../products/DuplicateProductDetector";
 
 export type Category = {
@@ -79,7 +79,7 @@ export function Prices({
               {kind}
             </div>
             <div className="font-bold text-sm tabular-nums [overflow-wrap:anywhere]">
-              {formatOptionalINRPaise(p[kind])}
+              {p[kind] == null ? "Not set" : money(p[kind])}
             </div>
           </div>
         ) : null,
@@ -409,6 +409,38 @@ export function CloudDetails({
           <fieldset disabled={busy} className={formFields}>
             {action === "edit" ? (
               <FormPanel>
+                <div className="rounded-xl bg-teal-50 p-3 text-sm">
+                  <strong>
+                    Stock tracking ·{" "}
+                    {stock?.mode === "manual"
+                      ? "Manual status"
+                      : "Counted pieces"}
+                  </strong>
+                  {owner && stock?.mode === "counted" && (
+                    <>
+                      <p>
+                        Low stock threshold ·{" "}
+                        {stock.low_limit == null
+                          ? "Not set"
+                          : stock.low_limit + " pcs"}
+                      </p>
+                      <button
+                        type="button"
+                        className="min-h-11 font-semibold text-teal-800"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              "Leave product editing and open Update stock? Unsaved product changes will be lost.",
+                            )
+                          )
+                            switchTo("stock");
+                        }}
+                      >
+                        Edit threshold in Update stock →
+                      </button>
+                    </>
+                  )}
+                </div>
                 <label className="block">
                   Product name
                   <input

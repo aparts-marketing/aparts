@@ -9,7 +9,19 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 360, height: 740 } });
-  page.setDefaultTimeout(45000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  page.on("response", (r) => {
+    if (r.status() >= 400) errors.push([r.status(), new URL(r.url()).pathname]);
+  });
+  page.on("requestfailed", (r) => {
+    if (r.failure()?.errorText !== "net::ERR_ABORTED")
+      errors.push(new URL(r.url()).pathname);
+  });
+
   await page.addInitScript(() =>
     localStorage.setItem(
       "sb-demo-auth-token",
@@ -56,7 +68,7 @@ try {
   await go("/inventory/AP-123");
   await page.getByRole("dialog", { name: "Product details" }).waitFor();
   async function checkLayout(name) {
-    for (const width of [320, 360, 768, 390]) {
+    for (const width of [320, 360, 430, 768, 1024, 1280, 1440, 390]) {
       await page.setViewportSize({ width, height: 844 });
       expect(
         await page.evaluate(
@@ -67,9 +79,18 @@ try {
     if (process.env.SAVE_SHOTS)
       await page.screenshot({ path: "/tmp/" + name + "44.png" });
   }
+  await page.setViewportSize({ width: 1280, height: 937 });
   await go("/more");
   const search = page.getByLabel("Search menu", { exact: true });
   await search.waitFor();
+  await search.fill("Settings");
+  await expect(
+    page.getByRole("button", { name: "Settings", exact: true }),
+  ).toBeVisible();
+  await search.fill("");
+  await page.waitForFunction(
+    () => navigator.serviceWorker.controller?.state === "activated",
+  );
   await checkLayout("more");
   await search.fill("zzzz");
   await page.getByRole("button", { name: "Clear search" }).click();
@@ -122,6 +143,7 @@ try {
   await go("/categories");
   await page.getByRole("link", { name: /Fans/ }).waitFor();
   await expect(page.getByText(/^(Billing|Sales)$/)).toHaveCount(0);
+  expect(errors).toEqual([]);
   expect(writes).toEqual([]);
   console.log(
     "Cloud directory, product links, search, settings, access and preview isolation passed",

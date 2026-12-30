@@ -23,6 +23,16 @@ export default defineConfig(({ mode }) => {
   )
     throw Error("Missing or invalid Supabase URL or publishable key");
   return {
+    define: {
+      "import.meta.env.VITE_BUILD_LABEL": JSON.stringify(
+        (
+          process.env.WORKERS_CI_COMMIT_SHA ||
+          process.env.CF_PAGES_COMMIT_SHA ||
+          ""
+        ).slice(0, 8) ||
+          new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC",
+      ),
+    },
     plugins: [react(), tailwindcss(), offlineShell(live)],
     build: {
       copyPublicDir: !live,

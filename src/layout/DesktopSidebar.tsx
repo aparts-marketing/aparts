@@ -66,7 +66,7 @@ export function DesktopSidebar({
               aria-label="Expand sidebar"
               aria-expanded={false}
               onClick={onToggleCollapse}
-              className="ds-focus-ring inline-flex h-10 w-10 items-center justify-center rounded-lg text-fg-secondary transition-colors duration-100 hover:bg-surface-subtle hover:text-fg-primary active:bg-bg-subtle"
+              className="ds-focus-ring inline-flex h-11 w-11 items-center justify-center rounded-lg text-fg-secondary transition-colors duration-100 hover:bg-surface-subtle hover:text-fg-primary active:bg-bg-subtle"
             >
               <PanelLeftOpen size={19} strokeWidth={1.85} aria-hidden="true" />
             </button>
@@ -93,7 +93,7 @@ export function DesktopSidebar({
               aria-label="Collapse sidebar"
               aria-expanded={true}
               onClick={onToggleCollapse}
-              className="ds-focus-ring inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors duration-100 hover:bg-surface-subtle hover:text-fg-primary active:bg-bg-subtle"
+              className="ds-focus-ring inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors duration-100 hover:bg-surface-subtle hover:text-fg-primary active:bg-bg-subtle"
             >
               <PanelLeftClose size={19} strokeWidth={1.85} aria-hidden="true" />
             </button>
