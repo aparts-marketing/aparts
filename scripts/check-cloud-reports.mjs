@@ -1,3 +1,4 @@
+import { fixtureURL } from "./fixture-url.mjs";
 import { chromium, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 (async () => {
@@ -90,7 +91,7 @@ import { existsSync } from "node:fs";
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-    await p.goto("http://127.0.0.1:5197/");
+    await p.goto(fixtureURL + "/");
     await p.getByText("₹540.00", { exact: true }).waitFor();
     const actions = p.getByTestId("quick-actions-grid").getByRole("button");
     await expect(actions).toHaveCount(4);
@@ -149,7 +150,7 @@ import { existsSync } from "node:fs";
     await p.getByText("Ref cmd-0", { exact: true }).waitFor();
     await expect(p.getByText(/₹/)).toHaveCount(0);
     role = "admin";
-    await p.goto("http://127.0.0.1:5197/");
+    await p.goto(fixtureURL + "/");
     await p.getByText("Damaged pieces").waitFor();
     await expect(actions).toHaveCount(1);
     await expect(actions).toHaveAccessibleName(/Add Product/);

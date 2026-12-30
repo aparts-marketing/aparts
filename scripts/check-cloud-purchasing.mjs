@@ -1,3 +1,4 @@
+import { fixtureURL } from "./fixture-url.mjs";
 import { chromium, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 (async () => {
@@ -97,7 +98,7 @@ import { existsSync } from "node:fs";
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-    await p.goto("http://127.0.0.1:5197/suppliers");
+    await p.goto(fixtureURL + "/suppliers");
     await click("+ Add supplier or carrier");
     await fill("Name", "Test supplier");
     await fill("Phone", "9876543210");

@@ -1,3 +1,4 @@
+import { fixtureURL } from "./fixture-url.mjs";
 import { chromium, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 const browser = await chromium.launch({
@@ -43,7 +44,8 @@ try {
     });
   });
   p.setDefaultTimeout(60000);
-  await p.goto("http://127.0.0.1:5197/inventory");
+  const started = performance.now();
+  await p.goto(fixtureURL + "/inventory");
   await p.getByText("2000 products", { exact: true }).waitFor();
   const cards = p.locator("li button h3");
   console.log(
@@ -53,6 +55,10 @@ try {
     await p.locator("*").count(),
   );
   await expect(cards).toHaveCount(48);
+  console.log(
+    "Navigation to 48 cards (ms)",
+    Math.round(performance.now() - started),
+  );
   await p.getByRole("button", { name: /Show more products/ }).click();
   await expect(cards).toHaveCount(96);
   const search = p.getByLabel("Search cloud inventory");
@@ -67,8 +73,13 @@ try {
     "href",
     "/stock-adjustments",
   );
+  const searching = performance.now();
   await search.fill("AP-2999");
   await expect(cards).toHaveText("Part 2999");
+  console.log(
+    "SKU to matching card (ms)",
+    Math.round(performance.now() - searching),
+  );
   await search.fill("");
   await p.getByRole("button", { name: "Low stock", exact: true }).click();
   await expect(cards).toHaveCount(2);

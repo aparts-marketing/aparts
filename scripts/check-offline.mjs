@@ -1,3 +1,4 @@
+import { fixtureURL } from "./fixture-url.mjs";
 import { chromium, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 (async () => {
@@ -69,7 +70,7 @@ import { existsSync } from "node:fs";
               : [],
       });
     });
-    const url = "http://127.0.0.1:5197";
+    const url = fixtureURL;
     const pass = "test device passphrase";
     const click = (t) =>
       p.getByText(t, { exact: true }).filter({ visible: true }).first().click();

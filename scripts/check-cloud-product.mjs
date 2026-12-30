@@ -1,3 +1,4 @@
+import { fixtureURL } from "./fixture-url.mjs";
 import { chromium, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 (async () => {
@@ -138,7 +139,7 @@ import { existsSync } from "node:fs";
       return route.abort();
     });
     {
-      await p.goto("http://127.0.0.1:5197/inventory");
+      await p.goto(fixtureURL + "/inventory");
       await expect(
         p.getByText("No active products in cloud inventory."),
       ).toBeVisible({ timeout: 12000 });
@@ -225,7 +226,7 @@ import { existsSync } from "node:fs";
       await expect(p.getByText(/Product updated/)).toBeVisible();
       expect(changes.at(-1).p_values).not.toHaveProperty("purchase");
       expect(costRequests).toBe(ownerRequests);
-      await p.goto("http://127.0.0.1:5197/inventory/new");
+      await p.goto(fixtureURL + "/inventory/new");
       await checkActions("Save product");
       await expect(p.getByLabel(/Purchase price/i)).toHaveCount(0);
       await p.getByLabel("Stock tracking").selectOption("manual");

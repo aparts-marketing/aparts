@@ -1,3 +1,4 @@
+import { fixtureURL } from "./fixture-url.mjs";
 import { chromium, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 (async () => {
@@ -69,7 +70,7 @@ import { existsSync } from "node:fs";
       p.getByText(text, { exact: true }).first().waitFor();
     for (const path of ["customers", "suppliers"]) {
       const customer = path === "customers";
-      await p.goto("http://127.0.0.1:5197/" + path);
+      await p.goto(fixtureURL + "/" + path);
       await shown(customer ? "₹4,350.00" : "₹2,550.00");
       for (const width of [320, 360, 390, 768, 1280]) {
         await p.setViewportSize({ width, height: 844 });

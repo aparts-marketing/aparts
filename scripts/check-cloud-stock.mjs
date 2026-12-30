@@ -1,3 +1,4 @@
+import { fixtureURL } from "./fixture-url.mjs";
 import { chromium, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 (async () => {
@@ -77,7 +78,7 @@ import { existsSync } from "node:fs";
       }
       return route.fulfill({ json: [] });
     });
-    await p.goto("http://127.0.0.1:5197/stock-adjustments");
+    await p.goto(fixtureURL + "/stock-adjustments");
     const click = (name) => p.getByText(name, { exact: true }).first().click();
     const fit = async () =>
       expect(

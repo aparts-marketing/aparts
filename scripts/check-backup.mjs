@@ -1,3 +1,4 @@
+import { fixtureURL } from "./fixture-url.mjs";
 import { chromium, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { tables, unseal } from "../src/backup/archive.ts";
@@ -6,7 +7,7 @@ const browser = await chromium.launch({
     ? "/usr/bin/chromium"
     : undefined,
 });
-const base = "http://127.0.0.1:5197";
+const base = fixtureURL;
 const actor = crypto.randomUUID(),
   item = crypto.randomUUID();
 const password = "fixture archive password";

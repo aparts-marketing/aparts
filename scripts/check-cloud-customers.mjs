@@ -1,3 +1,4 @@
+import { fixtureURL } from "./fixture-url.mjs";
 import { chromium, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 (async () => {
@@ -124,7 +125,7 @@ import { existsSync } from "node:fs";
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-    await p.goto("http://127.0.0.1:5197/customers/outstanding");
+    await p.goto(fixtureURL + "/customers/outstanding");
     await click("Test shop");
     const pay = p.getByLabel("Amount received (₹)");
     await pay.fill("1200");
@@ -151,7 +152,7 @@ import { existsSync } from "node:fs";
     await click("Collections");
     await p.getByText("1 receipt").waitFor();
     await fit();
-    await p.goto("http://127.0.0.1:5197/customers?account=shop&invoice=one");
+    await p.goto(fixtureURL + "/customers?account=shop&invoice=one");
     await expect(p.getByRole("combobox", { name: "Apply to" })).toHaveValue(
       "a",
     );

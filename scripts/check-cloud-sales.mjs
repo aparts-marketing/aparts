@@ -1,3 +1,4 @@
+import { fixtureURL } from "./fixture-url.mjs";
 import { chromium, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 (async () => {
@@ -104,7 +105,7 @@ import { existsSync } from "node:fs";
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-    await p.goto("http://127.0.0.1:5197/billing");
+    await p.goto(fixtureURL + "/billing");
     await click("+ Pump · AP-1001");
     const widths = [320, 360, 390, 768, 1280];
     const review = p.getByRole("button", { name: "Review bill", exact: true });

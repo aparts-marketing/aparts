@@ -1,3 +1,4 @@
+import { fixtureURL } from "./fixture-url.mjs";
 // Run against the local build with the fictional demo project, never a live shop.
 import { chromium, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
@@ -45,7 +46,7 @@ try {
         }[path] ?? [],
     });
   });
-  const go = (path) => page.goto("http://127.0.0.1:5197" + path);
+  const go = (path) => page.goto(fixtureURL + path);
   await go("/categories");
   await page.getByRole("link", { name: /Fans/ }).click();
   await page.getByText(/View products/).click();

@@ -1,3 +1,4 @@
+import { fixtureURL } from "./fixture-url.mjs";
 // Run against the local build with the fictional demo project, never a live shop.
 import { chromium, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
@@ -48,7 +49,7 @@ try {
     if (path === "profiles" && slow) await hold;
     await r.fulfill({ json: path === "profiles" ? [user] : [] });
   });
-  await page.goto("http://127.0.0.1:5197/backup");
+  await page.goto(fixtureURL + "/backup");
   await page.getByText("Create backup").waitFor();
   expect((await marker()).role).toBe("owner");
   slow = true;
