@@ -13,6 +13,32 @@ try {
     "utf8",
   );
   await source.exec(fixture.replace("rollback;", "commit;"));
+  const launch = await readFile(
+    new URL("../supabase/launch-review.sql", import.meta.url),
+    "utf8",
+  );
+  await source.exec("begin");
+  try {
+    await source.exec(`
+      insert into public.categories(name) values ('tt');
+      update public.products set sku='AP-1007',
+        category_id=(select id from public.categories where name='tt')
+        where name='Fan';
+    `);
+    const { rows } = await source.query(launch);
+    assert.equal(rows.length, 5);
+    const sample = rows.find((row) => row.item === "AP-1007");
+    assert.equal(sample.threshold, 1);
+    assert.match(sample.history, /Sale/);
+    assert.equal(rows.find((row) => row.item === "AP-1008").status, "Missing");
+    assert.match(
+      rows.find((row) => row.item === "Category tt").history,
+      /^Products 1,/,
+    );
+    console.log("Launch review passed");
+  } finally {
+    await source.exec("rollback");
+  }
   const actor = "00000000-0000-4000-8000-000000000001";
   await source.exec(
     `set request.jwt.claim.sub='${actor}'; set role authenticated;`,
