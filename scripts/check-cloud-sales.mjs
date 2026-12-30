@@ -106,7 +106,23 @@ import { existsSync } from "node:fs";
       ).toBe(true);
     await p.goto("http://127.0.0.1:5197/billing");
     await click("+ Pump · AP-1001");
-    await fill("Pieces", "2");
+    const widths = [320, 360, 390, 768, 1280];
+    const review = p.getByRole("button", { name: "Review bill", exact: true });
+    for (const width of widths) {
+      await p.setViewportSize({ width, height: width === 360 ? 540 : 740 });
+      await fit();
+      await expect(review).toBeInViewport({ ratio: 1 });
+      await review.click({ trial: true });
+    }
+    await p.setViewportSize({ width: 320, height: 740 });
+    const plus = p.getByRole("button", { name: "Increase quantity for Pump" });
+    const minus = p.getByRole("button", { name: "Decrease quantity for Pump" });
+    await expect(minus).toBeDisabled();
+    await plus.click();
+    await expect(p.getByLabel("Pieces")).toHaveValue("2");
+    await minus.click();
+    await expect(p.getByLabel("Pieces")).toHaveValue("1");
+    await plus.click();
     await fill("Item discount (₹)", "30");
     await fill("Bill discount (₹)", "30");
     await fill("Amount received (₹)", "100");
@@ -140,6 +156,16 @@ import { existsSync } from "node:fs";
       acceptCost: true,
     });
     await fit();
+    const sheet = p.locator(".invoice-sheet");
+    await expect(sheet.getByText("₹240.00", { exact: true })).toBeVisible();
+    await expect(sheet.getByText("−₹30.00", { exact: true })).toHaveCount(2);
+    await expect(sheet.getByText("₹180.00", { exact: true })).toBeVisible();
+    await expect(sheet.getByText(/Current due/)).toContainText("₹80.00");
+    for (const width of widths) {
+      await p.setViewportSize({ width, height: 740 });
+      await fit();
+    }
+    await p.setViewportSize({ width: 320, height: 740 });
     await p.emulateMedia({ media: "print" });
     await expect(p.getByText("Print / Save PDF")).toBeHidden();
     await expect(p.getByText(/Invoice INV-1/)).toBeVisible();

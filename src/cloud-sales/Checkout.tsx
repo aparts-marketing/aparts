@@ -1,5 +1,6 @@
+import { Minus, Plus, Search } from "lucide-react";
 import { useOffline } from "../offline/Offline";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { MANUAL_STOCK_LEVELS } from "../home/stockAlerts";
 import {
@@ -70,6 +71,10 @@ export function Checkout({
   const [draft, set] = useState(() => initial(data, draftKey));
   const [search, find] = useState("");
   const [review, confirm] = useState(false);
+  const reviewPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (review) reviewPanel.current?.scrollIntoView({ block: "center" });
+  }, [review]);
   const [saved, save] = useState(true);
   const { rows, channel } = draft;
   const wholesale = channel === "wholesale";
@@ -168,7 +173,10 @@ export function Checkout({
     return <p>This invoice cannot be corrected.</p>;
   return (
     <form
-      className="grid min-w-0 gap-3"
+      onChange={() => {
+        if (review) confirm(false);
+      }}
+      className="grid min-w-0 gap-3 [overflow-wrap:anywhere] [&_label]:min-w-0 [&_input]:scroll-my-40 [&_select]:scroll-my-40 [&_input:focus]:outline-teal-700"
       onSubmit={(e) => {
         e.preventDefault();
         if (!valid) return;
@@ -200,53 +208,61 @@ export function Checkout({
         );
       }}
     >
-      <div>
-        <h1 className="text-xl font-bold">
-          {original ? "Correct " + original.number : "New bill"}
-        </h1>
-        <p className="text-xs text-slate-500">
-          {cached
-            ? "Saved bills wait on this device for sync. Use an existing customer or take full payment."
-            : saved
-              ? "Cart saved in this tab · Re-enter new customer details after refresh"
-              : "Cart not saved on this device"}
-        </p>
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold">
+            {original ? "Correct " + original.number : "New bill"}
+          </h1>
+          <p className="text-xs text-slate-600">
+            {cached
+              ? "Device cart"
+              : saved
+                ? "Cart saved in this tab"
+                : "Cart not saved"}
+          </p>
+        </div>
+        <select
+          aria-label="Price list"
+          className="min-h-11 max-w-[48%] rounded-xl border border-slate-300 px-2 text-base font-medium bg-white"
+          value={channel}
+          onChange={(e) => {
+            const channel = e.target.value;
+            change({
+              channel,
+              rows: rows.map((r) => ({
+                ...r,
+                rate: rupees(
+                  lookup(r.id)?.[
+                    channel === "retail" ? "retail" : "wholesale"
+                  ] ?? null,
+                ),
+              })),
+            });
+          }}
+        >
+          <option value="retail">Retail</option>
+          <option value="wholesale">Wholesale</option>
+        </select>
       </div>
-      <div className={card}>
-        <label>
-          Price list
-          <select
-            className={input}
-            value={channel}
-            onChange={(e) => {
-              const channel = e.target.value;
-              change({
-                channel,
-                rows: rows.map((r) => ({
-                  ...r,
-                  rate: rupees(
-                    lookup(r.id)?.[
-                      channel === "retail" ? "retail" : "wholesale"
-                    ] ?? null,
-                  ),
-                })),
-              });
-            }}
-          >
-            <option value="retail">Retail</option>
-            <option value="wholesale">Wholesale</option>
-          </select>
-        </label>
-        {!!rows.length && (
-          <p className="text-xs">Changing the price list resets line prices.</p>
-        )}
-        <label>
-          Find product
+      {cached && (
+        <p className="text-xs">
+          Use an existing customer or take full payment. Saved bills sync when
+          online.
+        </p>
+      )}
+      <div className="grid min-w-0 gap-2">
+        <label className="relative">
+          <Search
+            aria-hidden
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+            size={18}
+          />
           <input
-            className={input}
+            aria-label="Find product"
+            className={input + " !mt-0 !pl-10"}
             type="search"
             value={search}
-            placeholder="Name or SKU"
+            placeholder="Find product or SKU"
             onChange={(e) => find(e.target.value)}
           />
         </label>
@@ -255,14 +271,35 @@ export function Checkout({
             <button
               type="button"
               key={p.id}
-              className="min-h-11 text-left border-b border-slate-100 font-semibold text-teal-800"
+              className="flex min-h-14 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left"
               onClick={() => add(p)}
             >
-              + {p.name} · {p.sku}
+              <span className="min-w-0">
+                <span className="font-semibold text-teal-800">
+                  + {p.name} · {p.sku}
+                </span>
+                <span className="block text-xs text-slate-600">
+                  {p.inventory?.mode === "manual"
+                    ? (p.inventory.level ?? "Status unknown")
+                    : p.inventory?.qty == null
+                      ? "Stock unknown"
+                      : p.inventory.qty + " in stock"}
+                </span>
+              </span>
+              <strong className="text-right tabular-nums">
+                {(wholesale ? p.wholesale : p.retail) == null
+                  ? "Not set"
+                  : money((wholesale ? p.wholesale : p.retail)!)}
+              </strong>
             </button>
           ))}
         {search && !matches.length && <span>No more matches.</span>}
       </div>
+      {!!rows.length && (
+        <p className="text-xs text-slate-600">
+          Changing the price list resets line prices.
+        </p>
+      )}
       {rows.map((r, i) => {
         const p = lookup(r.id),
           s = p?.inventory;
@@ -272,9 +309,18 @@ export function Checkout({
           });
         }
         return (
-          <div key={r.id} className={card}>
+          <div key={r.id} className={card + " !gap-2 !p-3"}>
             <div className="flex items-center justify-between gap-2">
-              <strong>{p?.name ?? "Product unavailable"}</strong>
+              <div>
+                <strong className="text-base">
+                  {p?.name ?? "Product unavailable"}
+                </strong>
+                {s?.mode !== "manual" && s?.qty != null && (
+                  <p className="text-xs text-slate-600">
+                    {p?.sku} · {s.qty} in stock
+                  </p>
+                )}
+              </div>
               <button
                 className="min-h-11 text-red-700"
                 type="button"
@@ -301,16 +347,22 @@ export function Checkout({
               <Link to="/stock-adjustments" className="text-red-700">
                 Set current stock before billing →
               </Link>
-            ) : (
-              <span>
-                {p?.sku} · {s.qty} in stock
-              </span>
-            )}
-            <div className="grid grid-cols-2 gap-2">
-              <label>
-                Pieces
+            ) : null}
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor={"pieces-" + i}>Pieces</label>
+              <div className="flex items-center rounded-xl border border-slate-300 overflow-hidden">
+                <button
+                  className="grid size-11 place-items-center bg-teal-50 text-teal-800 disabled:opacity-40"
+                  type="button"
+                  aria-label={"Decrease quantity for " + p?.name}
+                  disabled={Number(r.qty) <= 1}
+                  onClick={() => edit({ qty: String(Number(r.qty) - 1) })}
+                >
+                  <Minus size={17} />
+                </button>
                 <input
-                  className={input}
+                  id={"pieces-" + i}
+                  className="w-20 min-w-0 min-h-11 text-center text-base font-semibold appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   type="number"
                   min="1"
                   max="1000000"
@@ -319,7 +371,18 @@ export function Checkout({
                   value={r.qty}
                   onChange={(e) => edit({ qty: e.target.value })}
                 />
-              </label>
+                <button
+                  className="grid size-11 place-items-center bg-teal-50 text-teal-800 disabled:opacity-40"
+                  type="button"
+                  aria-label={"Increase quantity for " + p?.name}
+                  disabled={Number(r.qty) >= 1000000}
+                  onClick={() => edit({ qty: String(Number(r.qty) + 1) })}
+                >
+                  <Plus size={17} />
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-[13px]">
               <label>
                 Unit price (₹)
                 <input
@@ -330,24 +393,30 @@ export function Checkout({
                   onChange={(e) => edit({ rate: e.target.value })}
                 />
               </label>
+              <label>
+                Item discount (₹)
+                <input
+                  className={input}
+                  placeholder="0"
+                  inputMode="decimal"
+                  value={r.discount}
+                  onChange={(e) => edit({ discount: e.target.value })}
+                />
+              </label>
             </div>
-            <label>
-              Item discount (₹)
-              <input
-                className={input}
-                placeholder="0"
-                inputMode="decimal"
-                value={r.discount}
-                onChange={(e) => edit({ discount: e.target.value })}
-              />
-            </label>
-            <strong>{money(totals[i])}</strong>
+            <div className="flex justify-between gap-2 border-t border-slate-100 pt-2">
+              <span className="text-slate-600">Item total</span>
+              <strong className="text-teal-800 tabular-nums">
+                {money(totals[i])}
+              </strong>
+            </div>
           </div>
         );
       })}
       {!!rows.length && (
         <>
-          <div className={card}>
+          <div className={card + " !p-3"}>
+            <h2 className="text-base font-bold">Payment</h2>
             <label>
               Bill discount (₹)
               <input
@@ -387,9 +456,14 @@ export function Checkout({
                 <option value="upi">UPI</option>
               </select>
             </label>
-            <p>
-              Received {money(paid)} · Credit {money(net - paid)}
-            </p>
+            <div className="grid grid-cols-2 gap-2 bg-teal-50 p-3 rounded-xl text-teal-900 tabular-nums">
+              <span>
+                Received<strong className="block">{money(paid)}</strong>
+              </span>
+              <span>
+                Credit<strong className="block">{money(net - paid)}</strong>
+              </span>
+            </div>
             <label>
               Customer
               <select
@@ -411,6 +485,9 @@ export function Checkout({
             </label>
             {draft.customer === "new" && (
               <>
+                <p className="text-xs text-slate-600">
+                  Re-enter new customer details after refresh.
+                </p>
                 <label>
                   Customer or shop name
                   <input
@@ -459,42 +536,6 @@ export function Checkout({
               two decimal places.
             </p>
           )}
-          {review && (
-            <div className={card}>
-              <strong>
-                {original
-                  ? "Reverse original and post corrected bill"
-                  : "Review bill"}{" "}
-                · {money(net)}
-              </strong>
-              {warnings.length > 0 && (
-                <p role="alert" className="text-red-800">
-                  Below cost after discounts · {warnings.join(", ")}
-                </p>
-              )}
-              {negative.length > 0 && (
-                <p role="alert" className="text-red-800">
-                  Stock will be negative · {negative.join(", ")}
-                </p>
-              )}
-              <button
-                className={button}
-                type="button"
-                onClick={() => confirm(false)}
-              >
-                Edit Price
-              </button>
-            </div>
-          )}
-          <button key={String(review)} className={primary} disabled={!valid}>
-            {!review
-              ? "Review bill"
-              : warnings.length || negative.length
-                ? "Continue Sale"
-                : original
-                  ? "Post correction"
-                  : "Complete sale"}
-          </button>
           <button
             type="button"
             className="min-h-11 text-red-700"
@@ -515,6 +556,70 @@ export function Checkout({
           >
             Clear cart
           </button>
+          {review && (
+            <div ref={reviewPanel} className={card + " !border-teal-400"}>
+              <strong>
+                {original
+                  ? "Reverse original and post corrected bill"
+                  : "Review bill"}{" "}
+                · {money(net)}
+              </strong>
+              <div className="flex flex-wrap justify-between gap-2 text-sm tabular-nums">
+                <span>
+                  Received ({draft.method.toUpperCase()}){" "}
+                  <strong>{money(paid)}</strong>
+                </span>
+                <span>
+                  Credit <strong>{money(net - paid)}</strong>
+                </span>
+              </div>
+              {warnings.length > 0 && (
+                <p role="alert" className="text-red-800">
+                  Below cost after discounts · {warnings.join(", ")}
+                </p>
+              )}
+              {negative.length > 0 && (
+                <p role="alert" className="text-red-800">
+                  Stock will be negative · {negative.join(", ")}
+                </p>
+              )}
+              <button
+                className={button}
+                type="button"
+                onClick={() => confirm(false)}
+              >
+                Edit Price
+              </button>
+            </div>
+          )}
+          <div
+            className={
+              (review
+                ? ""
+                : "sticky bottom-[calc(69px+env(safe-area-inset-bottom))] lg:bottom-0 ") +
+              "flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-[0_-3px_12px_rgb(15_23_42/0.06)]"
+            }
+          >
+            <div className="min-w-0">
+              <p className="text-xs text-slate-600">
+                Total · {rows.length} {rows.length === 1 ? "item" : "items"}
+              </p>
+              <strong className="text-lg tabular-nums">{money(net)}</strong>
+            </div>
+            <button
+              key={String(review)}
+              className={primary + " min-h-12 flex-1 sm:flex-none"}
+              disabled={!valid}
+            >
+              {!review
+                ? "Review bill"
+                : warnings.length || negative.length
+                  ? "Continue Sale"
+                  : original
+                    ? "Post correction"
+                    : "Complete sale"}
+            </button>
+          </div>
         </>
       )}
     </form>

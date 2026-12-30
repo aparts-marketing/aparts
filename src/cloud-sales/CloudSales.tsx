@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import { useOffline } from "../offline/Offline";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -155,28 +156,35 @@ function Workspace({
     }
   };
   return (
-    <section className="mx-auto max-w-2xl space-y-3 pb-24 text-sm text-slate-900 print:pb-0">
-      <nav className="grid grid-cols-3 gap-1 print:hidden">
+    <section className="mx-auto max-w-2xl space-y-3 pb-6 text-sm text-slate-900 print:pb-0">
+      <nav className="grid grid-cols-[repeat(3,minmax(0,1fr))_44px] items-center gap-1 print:hidden">
         {[
           ["/billing", "Billing"],
           ["/sales", "Sales"],
           ["/sales-returns", "Returns"],
         ].map(([url, label]) => (
-          <Link key={url} className={path === url ? primary : button} to={url}>
+          <Link
+            key={url}
+            aria-current={path === url ? "page" : undefined}
+            className={(path === url ? primary : button) + " !px-1"}
+            to={url}
+          >
             {label}
           </Link>
         ))}
-      </nav>
-      <div className="flex justify-between items-center text-xs font-semibold text-teal-800 print:hidden">
-        <span>Cloud · Owner only</span>
-        <button className="min-h-11" disabled={busy} onClick={reload}>
-          Refresh
+        <button
+          aria-label="Refresh"
+          className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-teal-800"
+          disabled={busy}
+          onClick={reload}
+        >
+          <RefreshCw size={18} />
         </button>
-      </div>
+      </nav>
       <p
         ref={notice}
         role="alert"
-        className="font-semibold text-red-700 print:hidden"
+        className="font-semibold text-red-700 empty:hidden print:hidden"
       >
         {error}
       </p>

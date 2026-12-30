@@ -236,48 +236,82 @@ export function History({
 function InvoiceView({ data, bill: b }: { data: Data; bill: Invoice }) {
   const s = b.snapshot;
   return (
-    <article className={"invoice-print-shell invoice-sheet " + card}>
-      <h1 className="font-bold tracking-wide text-xl">
-        {shop.name.toUpperCase()}
-      </h1>
-      {shop.address && <p>{shop.address}</p>}
-      {shop.phone && <p>{shop.phone}</p>}
-      <strong>
-        Invoice {b.number} · {b.status.toUpperCase()}
-      </strong>
-      <p>
-        {new Date(b.sold_at).toLocaleString("en-IN")} · {b.channel}
-      </p>
-      <p>
-        {[s.name ?? "Walk-in", s.phone, s.location].filter(Boolean).join(" · ")}
-      </p>
+    <article
+      className={"invoice-print-shell invoice-sheet tabular-nums " + card}
+    >
+      <div className="space-y-1 text-center">
+        <h1 className="font-bold tracking-wide text-lg text-teal-800 print:text-black">
+          {shop.name.toUpperCase()}
+        </h1>
+        {shop.address && <p>{shop.address}</p>}
+        {shop.phone && <p>{shop.phone}</p>}
+      </div>
+      <div className="border-y border-slate-200 py-3 space-y-1">
+        <div className="flex justify-between items-center flex-wrap gap-1">
+          <strong className="text-base">Invoice {b.number}</strong>
+          <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-bold">
+            {b.status.toUpperCase()}
+          </span>
+        </div>
+        <p className="text-xs text-slate-600">
+          {new Date(b.sold_at).toLocaleString("en-IN", {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone: "Asia/Kolkata",
+          })}{" "}
+          IST · {b.channel}
+        </p>
+        <p className="font-medium">
+          {[s.name ?? "Walk-in", s.phone, s.location]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
       {b.sale_lines.map((l) => (
-        <div className="border-t pt-2 border-slate-200" key={l.id}>
+        <div
+          className="invoice-line-row border-b border-slate-200 pb-3"
+          key={l.id}
+        >
           <strong>{l.item_name}</strong>
-          <div className="flex justify-between flex-wrap">
+          <div className="flex justify-between gap-2 flex-wrap">
             <span>
               {l.qty} × {money(l.rate)}
             </span>
-            <strong>{money(l.net + l.bill_share)}</strong>
+            <strong>{money(l.net + l.bill_share + l.item_discount)}</strong>
           </div>
-          {!!l.item_discount && <p>Item discount −{money(l.item_discount)}</p>}
+          {!!l.item_discount && (
+            <p className="flex flex-wrap justify-between gap-2 text-xs text-slate-600">
+              Item discount <span>−{money(l.item_discount)}</span>
+            </p>
+          )}
         </div>
       ))}
-      <div className="border-t border-slate-200 pt-2 space-y-1">
-        <p>Bill discount −{money(b.discount)}</p>
-        <p>Round-off {money(b.rounding)}</p>
-        <strong className="text-lg">Total {money(b.net)}</strong>
+      <div className="invoice-totals-block space-y-2 [&>p]:flex [&>p]:justify-between [&>p]:gap-2 [&>p]:flex-wrap [&_span]:font-semibold">
+        <p>
+          Bill discount <span>−{money(b.discount)}</span>
+        </p>
+        <p>
+          Round-off <span>{money(b.rounding)}</span>
+        </p>
+        <p className="bg-teal-50 rounded-xl p-3 font-bold text-lg text-teal-900 print:text-black print:p-0">
+          Total <strong>{money(b.net)}</strong>
+        </p>
         {s.original && (
           <p>
-            Exchange from {s.original} · {money(s.exchange ?? 0)}
+            Exchange from {s.original}
+            <span>{money(s.exchange ?? 0)}</span>
           </p>
         )}
         <p>
           Received ({s.method.toUpperCase()}){" "}
-          {money(s.paid - (s.exchange ?? 0))}
+          <span>{money(s.paid - (s.exchange ?? 0))}</span>
         </p>
-        <p>Original credit {money(b.net - s.paid)}</p>
-        <p className="font-bold">Current due {money(due(data, b.id))}</p>
+        <p>
+          Original credit <span>{money(b.net - s.paid)}</span>
+        </p>
+        <p className="border-t border-dashed border-slate-300 pt-2 font-bold">
+          Current due <strong>{money(due(data, b.id))}</strong>
+        </p>
       </div>
     </article>
   );
