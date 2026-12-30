@@ -158,6 +158,12 @@ import { existsSync } from "node:fs";
       await dialog.getByLabel("Zoom in").click();
       await dialog.getByLabel("Zoom out").click();
       await dialog.getByText("Edit product").click();
+      await dialog
+        .getByLabel("Product photo", { exact: true })
+        .dispatchEvent("cancel", {
+          bubbles: true,
+          cancelable: false,
+        });
       await expect(
         dialog.getByText(/Low stock threshold · 3 pcs/),
       ).toBeVisible();

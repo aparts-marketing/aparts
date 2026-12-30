@@ -308,6 +308,8 @@ export function VoiceAssistant({
       ref={dialog}
       aria-label="Product chat"
       onCancel={(e) => {
+        // File-picker cancellation bubbles from the input inside this dialog.
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         leave();
       }}

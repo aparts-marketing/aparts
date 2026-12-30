@@ -79,9 +79,39 @@ try {
   await launch.tap();
   await p.getByRole("dialog", { name: "Product chat" }).waitFor();
   await shot("chat-start");
+  const chat = p.getByRole("dialog", { name: "Product chat" });
+  const chatURL = p.url();
+  const cancelPicker = async (name) => {
+    // Native file-picker cancel bubbles from the input to the dialog.
+    await chat.getByLabel(name, { exact: true }).dispatchEvent("cancel", {
+      bubbles: true,
+      cancelable: false,
+    });
+    await expect(chat).toBeVisible();
+    expect(p.url()).toBe(chatURL);
+  };
+  for (const label of ["Take photo", "Choose photos", "Product photos"]) {
+    await cancelPicker(label);
+  }
+  await p.keyboard.press("Escape");
+  await expect(chat).toHaveCount(0);
+  await launch.tap();
+  await expect(chat).toBeVisible();
   const photos = p.getByLabel("Product photos", { exact: true });
   await photos.setInputFiles("public/sample-photos/ap-1001-1-full.jpg");
   await p.getByText("1 photo · One product").waitFor();
+  let discardPrompts = 0;
+  const dismiss = async (d) => {
+    discardPrompts++;
+    await d.dismiss();
+  };
+  p.on("dialog", dismiss);
+  for (const label of ["Take photo", "Product photos", "Voice note"]) {
+    await cancelPicker(label);
+  }
+  p.off("dialog", dismiss);
+  expect(discardPrompts).toBe(0);
+  await expect(chat.getByText("1 photo · One product")).toBeVisible();
   await photos.setInputFiles([
     "public/sample-photos/ap-1001-2-holes.jpg",
     "public/sample-photos/ap-1001-3-base.jpg",
