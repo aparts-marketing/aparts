@@ -6,6 +6,7 @@ import type {
 export interface QuickActionCardProps {
   action: QuickActionConfig;
   onSelect: (action: QuickActionConfig) => void;
+  compact?: boolean;
   disabled?: boolean;
 }
 
@@ -28,12 +29,13 @@ const iconContainerClasses: Record<QuickActionVariant, string> = {
 };
 
 /**
- * Tappable quick action card sized comfortably (92px min height) for
+ * Tappable quick action card with an optional inline layout for
  * one-handed mobile shop use with clear contrast and restrained feedback.
  */
 export function QuickActionCard({
   action,
   onSelect,
+  compact = false,
   disabled = false,
 }: QuickActionCardProps) {
   const Icon = action.icon;
@@ -47,21 +49,31 @@ export function QuickActionCard({
       disabled={disabled}
       onClick={() => onSelect(action)}
       className={[
-        "ds-focus-ring flex min-h-[92px] w-full min-w-0 flex-col items-center justify-center gap-2 rounded-lg border px-2.5 py-3 text-center transition-[background-color,border-color,transform] duration-100 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none sm:px-3.5",
+        "ds-focus-ring flex w-full min-w-0 items-center rounded-xl border transition-[background-color,border-color,transform] duration-100 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
+        compact
+          ? "min-h-14 px-2 min-[360px]:px-3 py-2 gap-2 text-left"
+          : "min-h-[92px] flex-col justify-center gap-2 px-2.5 py-3 text-center sm:px-3.5",
         cardVariantClasses[action.variant],
       ].join(" ")}
     >
       <span
         aria-hidden="true"
         className={[
-          "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
+          "inline-flex shrink-0 items-center justify-center rounded-lg",
+          compact ? "size-7 min-[360px]:size-8" : "size-10",
           iconContainerClasses[action.variant],
         ].join(" ")}
       >
-        <Icon size={24} strokeWidth={1.9} />
+        <Icon size={compact ? 19 : 24} strokeWidth={1.9} />
       </span>
 
-      <span className="max-w-full truncate text-[14px] font-semibold leading-5 sm:text-[15px]">
+      <span
+        className={
+          compact
+            ? "text-[13px] min-[390px]:text-sm font-semibold leading-4"
+            : "max-w-full truncate text-[14px] font-semibold leading-5 sm:text-[15px]"
+        }
+      >
         {action.label}
       </span>
     </button>

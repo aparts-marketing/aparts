@@ -92,7 +92,26 @@ import { existsSync } from "node:fs";
       ).toBe(true);
     await p.goto("http://127.0.0.1:5197/");
     await p.getByText("₹540.00", { exact: true }).waitFor();
-    await fit();
+    const actions = p.getByTestId("quick-actions-grid").getByRole("button");
+    await expect(actions).toHaveCount(4);
+    for (const width of [320, 360, 390, 768]) {
+      await p.setViewportSize({ width, height: 740 });
+      await fit();
+      for (const action of await actions.all()) {
+        const box = await action.boundingBox();
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(
+          await action.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+      }
+      const reports = p.getByRole("link", { name: "Reports →" });
+      const box = await reports.boundingBox();
+      const nav = await p
+        .getByRole("navigation", { name: "Primary navigation" })
+        .boundingBox();
+      expect(box.y + box.height).toBeLessThanOrEqual(nav.y);
+    }
+    await p.setViewportSize({ width: 320, height: 740 });
     await p.getByRole("button", { name: "Hide amounts" }).click();
     await expect(p.getByText(/₹/)).toHaveCount(0);
     await click("Reports →");
@@ -117,6 +136,9 @@ import { existsSync } from "node:fs";
     role = "admin";
     await p.goto("http://127.0.0.1:5197/");
     await p.getByText("Damaged pieces").waitFor();
+    await expect(actions).toHaveCount(1);
+    await expect(actions).toHaveAccessibleName(/Add Product/);
+    await fit();
     await expect(p.getByText(/₹/)).toHaveCount(0);
     expect(
       calls.filter((c) => c.role === "admin" && c.path === "cloud_events"),

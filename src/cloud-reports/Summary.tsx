@@ -1,3 +1,4 @@
+import { Activity, ChartColumn, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { button, card } from "../cloud-sales/model";
 
@@ -80,7 +81,15 @@ export function Summary({
   const { sales: s, payments: p, purchases: b, balances: d, stock: i } = report;
   const stock = (
     <section className={card}>
-      <h3 className="font-bold">Current stock · {i.products} products</h3>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <h3 className="font-bold text-base">Current stock</h3>
+        <Link
+          to="/inventory"
+          className="flex items-center min-h-11 font-semibold text-teal-800 text-xs"
+        >
+          {i.products} products <ChevronRight size={16} />
+        </Link>
+      </div>
       <div className="grid grid-cols-2 gap-2">
         {(
           [
@@ -94,10 +103,12 @@ export function Summary({
             key={label}
             to={path}
             className={
-              "rounded-xl p-3 text-xs " +
+              "flex min-h-12 items-center justify-between gap-1 rounded-xl px-2.5 py-2 text-xs font-medium " +
               (n && label === "Negative"
                 ? "bg-red-50 text-red-800"
-                : "bg-slate-50 text-slate-700")
+                : n && label === "Low or empty"
+                  ? "bg-amber-50 text-amber-900"
+                  : "bg-slate-50 text-slate-700")
             }
           >
             {label}
@@ -111,43 +122,56 @@ export function Summary({
   const max = Math.max(1, ...s.daily.map((day) => Math.abs(day.net)));
   return (
     <>
-      <section className="rounded-2xl bg-teal-800 p-4 text-white shadow-sm [overflow-wrap:anywhere]">
-        <div className="flex justify-between gap-2">
-          <span>Net sales</span>
-          <span>
-            {s.bills} {s.bills === 1 ? "invoice" : "invoices"}
-          </span>
+      <section className="overflow-hidden rounded-2xl bg-linear-to-br from-teal-700 to-teal-900 text-white shadow-sm [overflow-wrap:anywhere]">
+        <div className="p-4">
+          <div className="flex justify-between gap-2">
+            <span className="font-medium text-teal-50">Net sales</span>
+            <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium">
+              {s.bills} {s.bills === 1 ? "invoice" : "invoices"}
+            </span>
+          </div>
+          <strong className="block text-[28px] leading-9 tracking-tight tabular-nums">
+            {amount(s.net)}
+          </strong>
+          <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-white/25 pt-3 text-xs text-teal-50 sm:grid-cols-4">
+            {(
+              [
+                ["At checkout", p.checkout],
+                ["Debt collected", p.collections],
+                ["Refunds", p.refunds],
+                ["Net cash + UPI", p.cash + p.upi],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label}>
+                {label}
+                <strong className="block text-base text-white tabular-nums">
+                  {amount(value)}
+                </strong>
+              </div>
+            ))}
+          </div>
         </div>
-        <strong className="block mt-1 text-2xl tabular-nums">
-          {amount(s.net)}
-        </strong>
-        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-teal-600 pt-3 text-xs">
-          {(
-            [
-              ["At checkout", p.checkout],
-              ["Debt collected", p.collections],
-              ["Refunds", p.refunds],
-              ["Net cash + UPI", p.cash + p.upi],
-            ] as const
-          ).map(([label, value]) => (
-            <div key={label}>
-              {label}
-              <strong className="block mt-1 text-base tabular-nums">
-                {amount(value)}
-              </strong>
-            </div>
-          ))}
-        </div>
+        {home && (
+          <div className="grid grid-cols-2 divide-x divide-white/20 border-t border-white/20 bg-black/10 text-sm font-semibold">
+            <Link
+              className="flex min-h-11 items-center justify-center gap-2 hover:bg-white/10"
+              to="/reports"
+            >
+              <ChartColumn size={16} />
+              Reports →
+            </Link>
+            <Link
+              className="flex min-h-11 items-center justify-center gap-2 hover:bg-white/10"
+              to="/activity-history"
+            >
+              <Activity size={16} />
+              Activity →
+            </Link>
+          </div>
+        )}
       </section>
       {home ? (
-        <div className="grid grid-cols-2 gap-2">
-          <Link className={button} to="/reports">
-            Reports →
-          </Link>
-          <Link to="/activity-history" className={button}>
-            Activity →
-          </Link>
-        </div>
+        stock
       ) : (
         <>
           <Rows
@@ -238,7 +262,7 @@ export function Summary({
           Suppliers
         </Link>
       </div>
-      {stock}
+      {!home && stock}
     </>
   );
 }

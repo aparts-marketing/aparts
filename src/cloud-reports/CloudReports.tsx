@@ -52,11 +52,13 @@ export default function CloudReports({ user }: { user: AuthSessionUser }) {
   const amount = (n: number) => (hidden ? "••••" : money(n));
   if (!home && !owner) return <p>Owner access required.</p>;
   return (
-    <section className="mx-auto max-w-3xl space-y-4 pb-24 text-sm text-slate-900">
+    <section className="mx-auto max-w-3xl space-y-3 pb-10 sm:space-y-4 text-sm text-slate-900">
       {home ? (
         <>
-          <WelcomeSection ownerName={user.displayName} />
-          <QuickActions role={user.role} />
+          <div className="[overflow-wrap:anywhere]">
+            <WelcomeSection ownerName={user.displayName} />
+          </div>
+          <QuickActions compact role={user.role} />
         </>
       ) : (
         <nav className="grid grid-cols-3 gap-1">
@@ -79,7 +81,7 @@ export default function CloudReports({ user }: { user: AuthSessionUser }) {
       )}
       <header className="flex items-center justify-between gap-1">
         <div>
-          <h2 className="font-bold text-lg">
+          <h2 className="font-bold text-base sm:text-lg">
             {home
               ? owner
                 ? "Today’s summary"
@@ -90,9 +92,11 @@ export default function CloudReports({ user }: { user: AuthSessionUser }) {
                   ? "Activity history"
                   : "Transactions"}
           </h2>
-          <p className="text-xs text-slate-500">Cloud · India time</p>
+          {!home && (
+            <p className="text-xs text-slate-500">Cloud · India time</p>
+          )}
         </div>
-        <div className="flex">
+        <div className="flex shrink-0 rounded-xl border border-slate-200 bg-white divide-x divide-slate-100">
           {owner && !activity && (
             <button
               aria-label={hidden ? "Show amounts" : "Hide amounts"}

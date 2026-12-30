@@ -10,6 +10,7 @@ import {
 
 export interface QuickActionsProps {
   /** Override actions list (prepared for future customization). */
+  compact?: boolean;
   actions?: readonly QuickActionConfig[];
   /** Sample active role used for future RBAC filtering. */
   role?: UserRole;
@@ -26,6 +27,7 @@ export interface QuickActionsProps {
  * duplicate history entries, and always preserves any existing billing draft.
  */
 export const QuickActions = memo(function QuickActions({
+  compact = false,
   actions = quickActionsConfig,
   role = "owner",
   onActionSelect,
@@ -77,11 +79,18 @@ export const QuickActions = memo(function QuickActions({
   return (
     <div
       data-testid="quick-actions-grid"
-      className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4"
+      className={
+        visibleActions.length === 1
+          ? "grid"
+          : compact
+            ? "grid grid-cols-2 gap-2 md:grid-cols-4"
+            : "grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4"
+      }
     >
       {visibleActions.map((action) => (
         <QuickActionCard
           key={action.id}
+          compact={compact}
           action={action}
           onSelect={handleSelect}
         />
