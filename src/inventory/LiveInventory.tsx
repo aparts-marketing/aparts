@@ -1,3 +1,4 @@
+import { ProductChatButton } from "../app/ProductChatButton";
 import { useOffline } from "../offline/Offline";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import { useInventoryViewMode } from "./useInventoryViewMode";
@@ -35,8 +36,9 @@ const skuOrder = new Intl.Collator(undefined, { numeric: true });
 export function LiveInventory({ user }: { user: AuthSessionUser }) {
   const { sku } = useParams();
   const navigate = useNavigate();
-  const { pathname, search: query } = useLocation();
+  const { pathname, search: query, state } = useLocation();
   const params = new URLSearchParams(query);
+  const chat = pathname === "/inventory/new" && params.get("chat") === "1";
   const cached = useOffline()?.cached;
   const [filters, showFilters] = useState(false);
   const { mode, setMode } = usePriceVisibility();
@@ -172,6 +174,7 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
           : "mx-auto max-w-5xl space-y-3"
       }
     >
+      {!creating && !filters && !selected && <ProductChatButton />}
       {!creating && (
         <header className="flex items-center gap-1">
           <div className="mr-auto shrink-0">
@@ -247,14 +250,17 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
         <p role="status">Loading cloud inventory…</p>
       ) : creating ? (
         <CreateCloudProduct
+          chat={chat}
           aboveNav={pathname !== "/inventory/new"}
           categories={categories}
           user={user}
           products={rows}
           onCancel={() =>
-            pathname === "/inventory/new"
-              ? navigate("/inventory", { replace: true })
-              : setCreating(false)
+            chat && state?.fromProductChatButton
+              ? navigate(-1)
+              : pathname === "/inventory/new"
+                ? navigate("/inventory", { replace: true })
+                : setCreating(false)
           }
           onSaved={(sku) => {
             if (pathname === "/inventory/new") {

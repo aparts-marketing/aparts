@@ -1,3 +1,4 @@
+import { ProductChatButton } from "./ProductChatButton";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { BottomSheet } from "../layout/Overlay";
@@ -299,6 +300,9 @@ function AppShellInner({ syncState, onSyncNow, queueInfo }: AppShellProps) {
           )}
         </Suspense>
       </AppLayout>
+      {!user.isDemo &&
+        !activeOverlay &&
+        (pathname === "/" || pathname === "/more") && <ProductChatButton />}
 
       {/* History-backed mutually-exclusive overlays (underlying route stays mounted!) */}
       {user.isDemo && DemoSearch ? (

@@ -6,7 +6,7 @@ import {
   useImperativeHandle,
 } from "react";
 import { useOffline } from "../offline/Offline";
-import { Camera, ZoomIn, ZoomOut } from "lucide-react";
+import { X, Camera, ZoomIn, ZoomOut } from "lucide-react";
 import { getSupabaseClient } from "../supabase/client";
 import { PhotoCropEditor } from "../products/PhotoCropEditor";
 import {
@@ -126,6 +126,7 @@ export function GalleryView({ p }: { p: Product }) {
   );
 }
 export type GalleryRef = {
+  addFiles: (files: File[]) => Promise<void>;
   upload: (files?: Record<string, string>) => Promise<string[]>;
 };
 export const GalleryEditor = forwardRef<
@@ -134,9 +135,13 @@ export const GalleryEditor = forwardRef<
     product?: Product;
     actor: string;
     container?: HTMLElement | null;
+    chatCount?: (count: number) => void;
     onBusy: (busy: boolean) => void;
   }
->(function GalleryEditor({ product, actor, container, onBusy }, ref) {
+>(function GalleryEditor(
+  { product, actor, container, onBusy, chatCount },
+  ref,
+) {
   const [items, setItems] = useState(() => originals(product));
   const [error, setError] = useState("");
   const [current, setCurrent] = useState(0);
@@ -149,6 +154,9 @@ export const GalleryEditor = forwardRef<
   } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const selected = items[current];
+  useEffect(() => {
+    chatCount?.(items.length);
+  }, [items.length, chatCount]);
   useEffect(
     () => () => {
       if (crop) URL.revokeObjectURL(crop.processedUrl);
@@ -158,6 +166,7 @@ export const GalleryEditor = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
+      addFiles: add,
       async upload(files) {
         if (!items.length) throw Error("Choose a product photo.");
         const keys: string[] = [];
@@ -249,6 +258,49 @@ export const GalleryEditor = forwardRef<
       onBusy(false);
     }
   }
+  if (chatCount)
+    return (
+      <>
+        {items.length > 0 && (
+          <div className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-tr-sm bg-teal-100 p-1.5 shadow-sm">
+            <div
+              className={
+                items.length > 1 ? "grid grid-cols-2 gap-1" : "grid grid-cols-1"
+              }
+            >
+              {items.map((item, index) => (
+                <div
+                  key={item.id}
+                  className="relative grid aspect-square w-full max-w-44 place-items-center overflow-hidden rounded-xl bg-white"
+                >
+                  <Preview item={item} name={"Product photo " + (index + 1)} />
+                  <button
+                    type="button"
+                    aria-label={"Remove photo " + (index + 1)}
+                    className="absolute right-0 top-0 grid size-11 place-items-center"
+                    onClick={() => setItems(items.filter((i) => i !== item))}
+                  >
+                    <X
+                      size={24}
+                      className="rounded-full bg-slate-900/75 p-1 text-white"
+                    />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <p className="px-2 pt-1 text-right text-xs font-medium text-teal-900">
+              {items.length} {items.length === 1 ? "photo" : "photos"} · One
+              product
+            </p>
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="text-red-700">
+            {error}
+          </p>
+        )}
+      </>
+    );
   return (
     <section className="space-y-2">
       <div className="flex items-center justify-between gap-2">

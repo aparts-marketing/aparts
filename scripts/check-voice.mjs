@@ -68,26 +68,41 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-  await p.goto(fixtureURL + "/inventory/new");
-  await click("Voice assistant");
-  await p
-    .getByLabel("Product photo", { exact: true })
-    .setInputFiles("public/sample-photos/ap-1001-1-full.jpg");
-  await p.getByText("1 selected").waitFor();
+  const shot = async (name) => {
+    if (process.env.SAVE_SHOTS)
+      await p.screenshot({ path: "/tmp/" + name + ".png" });
+  };
+  await p.goto(fixtureURL + "/inventory");
+  const launch = p.getByRole("link", { name: "Open product chat" });
+  await launch.waitFor();
+  await shot("chat-button");
+  await launch.tap();
+  await p.getByRole("dialog", { name: "Product chat" }).waitFor();
+  await shot("chat-start");
+  const photos = p.getByLabel("Product photos", { exact: true });
+  await photos.setInputFiles("public/sample-photos/ap-1001-1-full.jpg");
+  await p.getByText("1 photo · One product").waitFor();
+  await photos.setInputFiles([
+    "public/sample-photos/ap-1001-2-holes.jpg",
+    "public/sample-photos/ap-1001-3-base.jpg",
+    "public/sample-photos/ap-1001-4-ring.jpg",
+  ]);
+  await p.getByText("4 photos · One product").waitFor();
+  await expect(p.getByRole("img", { name: /Product photo/ })).toHaveCount(4);
+  await shot("chat-photos");
   await fit();
   await click("Record");
-  await p.getByText("Stop recording").waitFor();
+  await p.getByRole("button", { name: "Stop recording" }).waitFor();
   await p.waitForTimeout(600);
   await click("Stop recording");
-  await p.getByText("Transcribe", { exact: true }).waitFor();
+  await p.getByRole("button", { name: "Send voice note" }).waitFor();
   expect(sent).toBe(0);
-  await click("Transcribe");
-  await click("Read details");
+  await click("Send voice note");
   await p.getByText(/How many pieces/).waitFor();
   await fit();
   await p.getByLabel("Product message").fill("പത്ത്");
-  await click("Answer");
-  await click("Review & edit");
+  await click("Send message");
+  await click("Edit details");
   await expect(p.getByLabel("Product name")).toHaveValue("ഫാൻ മോട്ടോർ");
   await expect(p.locator("[name=category]")).toHaveValue("cat");
   await expect(p.getByLabel(/Opening stock/)).toHaveValue("10");
@@ -95,15 +110,19 @@ try {
   await expect(p.locator("[name=retail]")).toHaveValue("500");
   await p.locator("[name=retail]").fill("525");
   await fit();
+  await click("Update preview");
+  await p.getByText("₹525.00").waitFor();
+  await shot("chat-review");
   p.once("dialog", (d) => d.dismiss());
-  await click("Confirm product");
+  await click("Close product chat");
   expect(posts).toHaveLength(0);
-  p.once("dialog", (d) => d.accept());
+
   await click("Confirm product");
   await p.waitForURL("**/inventory?q=AP-123");
   expect(sent).toBe(1);
-  expect(posts).toHaveLength(2);
-  expect(posts[1].p_values).toMatchObject({
+  expect(posts).toHaveLength(5);
+  expect(posts[4].p_values.photos).toHaveLength(4);
+  expect(posts[4].p_values).toMatchObject({
     name: "ഫാൻ മോട്ടോർ",
     category: "cat",
     qty: 10,
@@ -111,6 +130,24 @@ try {
     retail: 52500,
     wholesale: 40000,
     purchase: 30000,
+  });
+  await p.setViewportSize({ width: 390, height: 844 });
+  await launch.tap();
+  await photos.setInputFiles("public/sample-photos/ap-1001-1-full.jpg");
+  await p.getByText("1 photo · One product").waitFor();
+  await p.getByLabel("Product message").fill("Gas burner, retail 500, stock 0");
+  await click("Send message");
+  await p.getByText("₹500.00").waitFor();
+  await fit();
+  expect(posts).toHaveLength(5);
+  await click("Confirm product");
+  await p.waitForURL("**/inventory?q=AP-123");
+  expect(posts).toHaveLength(7);
+  expect(posts[6].p_values.photos).toHaveLength(1);
+  expect(posts[6].p_values).toMatchObject({
+    name: "Gas burner",
+    qty: 0,
+    retail: 50000,
   });
   expect(errors).toEqual([]);
   console.log(
