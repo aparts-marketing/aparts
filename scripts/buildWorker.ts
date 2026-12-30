@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 
-export function offlineShell(): Plugin {
+export function offlineShell(live = false): Plugin {
   return {
     name: "aparts-offline-shell",
     apply: "build",
@@ -28,20 +28,30 @@ export function offlineShell(): Plugin {
       }
       if (!scripts.size)
         throw Error("Cannot determine offline app dependencies");
+      if (live)
+        for (const file of [
+          "branding",
+          "logo.svg",
+          "_headers",
+          "_redirects",
+          "manifest.webmanifest",
+        ])
+          cpSync(join("public", file), join(dir, file), { recursive: true });
       const urls = [
         "index.html",
         "manifest.webmanifest",
-        "parts.png",
+        ...(live ? [] : ["parts.png"]),
         "logo.svg",
         ...Object.keys(bundle).filter(
           (file) =>
             scripts.has(file) ||
             /^assets\/.+\.(css|woff2?|png|svg)$/.test(file),
         ),
-        ...["branding", "sample-photos"].flatMap((folder) =>
-          readdirSync(join("public", folder))
-            .filter((name) => /\.(png|svg|jpg|webp)$/.test(name))
-            .map((name) => folder + "/" + name),
+        ...(live ? ["branding"] : ["branding", "sample-photos"]).flatMap(
+          (folder) =>
+            readdirSync(join("public", folder))
+              .filter((name) => /\.(png|svg|jpg|webp)$/.test(name))
+              .map((name) => folder + "/" + name),
         ),
       ].sort();
       const template = readFileSync("scripts/worker.js", "utf8");

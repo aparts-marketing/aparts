@@ -36,7 +36,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export interface AuthProviderProps {
   children: ReactNode;
-  live?: { session: DemoSessionRecord; signOut: () => void };
+
   /** Optional custom session TTL (ms) for testing or configuration. */
   defaultTtlMs?: number;
   /** Optional online override for testing. */
@@ -49,33 +49,16 @@ export interface AuthProviderProps {
  */
 export function AuthProvider({
   children,
-  live,
   defaultTtlMs,
   isOnlineOverride,
 }: AuthProviderProps) {
-  const [initial] = useState(() =>
-    live ? { session: null, expired: false } : loadDemoSession(),
-  );
+  const [initial] = useState(() => loadDemoSession());
   const [session, setSession] = useState<DemoSessionRecord | null>(
     initial.session,
   );
   const [isExpired, setIsExpired] = useState<boolean>(initial.expired);
   const [redirectAfterLogin, setRedirectState] = useState<string>("/");
-  const [browserOnline, setBrowserOnline] = useState<boolean>(() =>
-    typeof navigator !== "undefined" ? navigator.onLine : true,
-  );
-
-  useEffect(() => {
-    const onOnline = () => setBrowserOnline(true);
-    const onOffline = () => setBrowserOnline(false);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-    };
-  }, []);
-
+  const browserOnline = useBrowserOnline();
   const isOnline = isOnlineOverride ?? browserOnline;
 
   // Lightweight periodic expiry check while signed in.
@@ -170,13 +153,7 @@ export function AuthProvider({
     ],
   );
 
-  return (
-    <AuthContext.Provider
-      value={live ? { ...value, ...live, isAuthenticated: true } : value}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {
@@ -185,4 +162,56 @@ export function useAuth(): AuthContextValue {
     throw new Error("useAuth must be used inside an AuthProvider.");
   }
   return ctx;
+}
+
+function useBrowserOnline() {
+  const [browserOnline, setBrowserOnline] = useState<boolean>(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true,
+  );
+
+  useEffect(() => {
+    const onOnline = () => setBrowserOnline(true);
+    const onOffline = () => setBrowserOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
+
+  return browserOnline;
+}
+
+function unavailable(): never {
+  throw Error("Use Supabase authentication");
+}
+export function LiveProvider({
+  children,
+  session,
+  signOut,
+}: {
+  children: ReactNode;
+  session: DemoSessionRecord;
+  signOut: () => void;
+}) {
+  const isOnline = useBrowserOnline();
+  return (
+    <AuthContext.Provider
+      value={{
+        session,
+        signOut,
+        isOnline,
+        isAuthenticated: true,
+        isExpired: false,
+        redirectAfterLogin: "/",
+        setRedirectAfterLogin: unavailable,
+        signIn: unavailable,
+        signInDemo: unavailable,
+        simulateSessionExpiry: unavailable,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }

@@ -20,6 +20,7 @@ export interface DesktopSidebarNavProps {
   collapsed: boolean;
   activePrimary: NavItemId;
   activeFeatureId: string | null;
+  stockOnly?: boolean;
   role?: UserRole;
   onSelectPrimary: (id: Exclude<NavItemId, "more">) => void;
   onSelectFeature: (item: MenuItemConfig) => void;
@@ -37,6 +38,7 @@ export function DesktopSidebarNav({
   collapsed,
   activePrimary,
   activeFeatureId,
+  stockOnly,
   role = "owner",
   onSelectPrimary,
   onSelectFeature,
@@ -104,61 +106,65 @@ export function DesktopSidebarNav({
               Main
             </span>
           )}
-          {primaryDesktopItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = !activeFeatureId && activePrimary === item.id;
-            const isBilling = item.id === "billing";
-            const descId =
-              collapsed && tooltip?.id === item.id ? tooltipId : undefined;
+          {primaryDesktopItems
+            .filter(
+              (item) => !stockOnly || !["sales", "billing"].includes(item.id),
+            )
+            .map((item) => {
+              const Icon = item.icon;
+              const isActive = !activeFeatureId && activePrimary === item.id;
+              const isBilling = item.id === "billing";
+              const descId =
+                collapsed && tooltip?.id === item.id ? tooltipId : undefined;
 
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={isActive ? "page" : undefined}
-                aria-label={collapsed ? item.label : undefined}
-                aria-describedby={descId}
-                onClick={() =>
-                  onSelectPrimary(item.id as Exclude<NavItemId, "more">)
-                }
-                onMouseEnter={(e) =>
-                  showTooltip(e.currentTarget, item.id, item.label)
-                }
-                onMouseLeave={hideTooltip}
-                onFocus={(e) =>
-                  showTooltip(e.currentTarget, item.id, item.label)
-                }
-                onBlur={hideTooltip}
-                className={[
-                  "ds-focus-ring relative flex min-h-touch items-center rounded-lg text-[14px] leading-5 transition-colors duration-100",
-                  collapsed
-                    ? "mx-auto w-11 justify-center px-0"
-                    : "w-full gap-3 px-3",
-                  isBilling
-                    ? isActive
-                      ? "bg-brand-primary font-semibold text-fg-inverse shadow-xs"
-                      : "border border-brand-primary-border bg-brand-primary-soft/40 font-semibold text-fg-brand hover:bg-brand-primary-soft/80"
-                    : isActive
-                      ? "bg-brand-primary-soft font-semibold text-fg-brand"
-                      : "font-medium text-fg-secondary hover:bg-surface-subtle hover:text-fg-primary active:bg-bg-subtle",
-                ].join(" ")}
-              >
-                {isActive && !isBilling && !collapsed && (
-                  <span
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={isActive ? "page" : undefined}
+                  aria-label={collapsed ? item.label : undefined}
+                  aria-describedby={descId}
+                  onClick={() =>
+                    onSelectPrimary(item.id as Exclude<NavItemId, "more">)
+                  }
+                  onMouseEnter={(e) =>
+                    showTooltip(e.currentTarget, item.id, item.label)
+                  }
+                  onMouseLeave={hideTooltip}
+                  onFocus={(e) =>
+                    showTooltip(e.currentTarget, item.id, item.label)
+                  }
+                  onBlur={hideTooltip}
+                  className={[
+                    "ds-focus-ring relative flex min-h-touch items-center rounded-lg text-[14px] leading-5 transition-colors duration-100",
+                    collapsed
+                      ? "mx-auto w-11 justify-center px-0"
+                      : "w-full gap-3 px-3",
+                    isBilling
+                      ? isActive
+                        ? "bg-brand-primary font-semibold text-fg-inverse shadow-xs"
+                        : "border border-brand-primary-border bg-brand-primary-soft/40 font-semibold text-fg-brand hover:bg-brand-primary-soft/80"
+                      : isActive
+                        ? "bg-brand-primary-soft font-semibold text-fg-brand"
+                        : "font-medium text-fg-secondary hover:bg-surface-subtle hover:text-fg-primary active:bg-bg-subtle",
+                  ].join(" ")}
+                >
+                  {isActive && !isBilling && !collapsed && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-brand-primary"
+                    />
+                  )}
+                  <Icon
+                    size={20}
+                    strokeWidth={isActive ? 2.1 : 1.85}
                     aria-hidden="true"
-                    className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-brand-primary"
+                    className="shrink-0"
                   />
-                )}
-                <Icon
-                  size={20}
-                  strokeWidth={isActive ? 2.1 : 1.85}
-                  aria-hidden="true"
-                  className="shrink-0"
-                />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </button>
-            );
-          })}
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </button>
+              );
+            })}
         </div>
 
         <div

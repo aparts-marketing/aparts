@@ -174,8 +174,9 @@ import { existsSync } from "node:fs";
       expect(calls[0].p_values.photos).toHaveLength(2);
       expect(calls[0].p_values.name).toBe("Fan motor");
       expect(calls[0].p_values.photos[0]).toBe("abc/" + calls[0].p_command);
-      await p.getByText("Demo inventory", { exact: true }).click();
-      await expect(p.getByText(/Sample data only. Changes/)).toBeVisible();
+      await expect(p.getByText("Demo inventory", { exact: true })).toHaveCount(
+        0,
+      );
       const ownerRequests = costRequests;
       expect(ownerRequests).toBeGreaterThan(0);
       role = "admin";

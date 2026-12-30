@@ -1,11 +1,10 @@
 import { useOffline } from "../offline/Offline";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import { useInventoryViewMode } from "./useInventoryViewMode";
 import { useEffect, useMemo, useState } from "react";
 import { CreateCloudProduct } from "./CreateCloudProduct";
 import type { AuthSessionUser } from "../auth/authTypes";
 import { getSupabaseClient } from "../supabase/client";
-import { InventoryPage } from "./InventoryPage";
 
 import {
   CloudDetails,
@@ -33,36 +32,17 @@ import { PRICE_DISPLAY_OPTIONS } from "./priceVisibility";
 const batchSize = 48;
 const skuOrder = new Intl.Collator(undefined, { numeric: true });
 export function LiveInventory({ user }: { user: AuthSessionUser }) {
-  const [demo, setDemo] = useState(false);
-  return demo ? (
-    <>
-      <button
-        className="min-h-11 text-sm font-semibold text-teal-700"
-        onClick={() => setDemo(false)}
-      >
-        ← Back to cloud inventory
-      </button>
-      <p>Sample data only. Changes stay in this browser.</p>
-      <InventoryPage role={user.role} />
-    </>
-  ) : (
-    <CloudStock user={user} demo={() => setDemo(true)} />
-  );
-}
-function CloudStock({
-  user,
-  demo,
-}: {
-  user: AuthSessionUser;
-  demo: () => void;
-}) {
+  const { sku } = useParams();
+  const navigate = useNavigate();
+  const { pathname, search: query } = useLocation();
+  const params = new URLSearchParams(query);
   const cached = useOffline()?.cached;
   const [filters, showFilters] = useState(false);
   const { mode, setMode } = usePriceVisibility();
   const [selected, select] = useState<Product | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [category, setCategory] = useState("");
-  const { pathname, search: query } = useLocation();
+  const [category, setCategory] = useState(params.get("category") ?? "");
+
   const [filter, setFilter] = useState(
     new URLSearchParams(query).get("filter") === "unknown"
       ? "unknown"
@@ -77,7 +57,15 @@ function CloudStock({
   const [rows, setRows] = useState<Product[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(sku ?? params.get("q") ?? "");
+  useEffect(() => {
+    if (!sku || !rows) return;
+    const item = rows.find((p) => p.sku.toLowerCase() === sku.toLowerCase());
+    if (item) {
+      setFilter(item.archived ? "archived" : "active");
+      select(item);
+    }
+  }, [sku, rows]);
   useEffect(() => {
     if (cached) {
       setFailed(false);
@@ -252,8 +240,18 @@ function CloudStock({
           categories={categories}
           user={user}
           products={rows}
-          onCancel={() => setCreating(false)}
+          onCancel={() =>
+            pathname === "/inventory/new"
+              ? navigate("/inventory", { replace: true })
+              : setCreating(false)
+          }
           onSaved={(sku) => {
+            if (pathname === "/inventory/new") {
+              navigate("/inventory?q=" + encodeURIComponent(sku), {
+                replace: true,
+              });
+              return;
+            }
             setCreating(false);
             setCategory("");
             setFilter("active");
@@ -494,12 +492,6 @@ function CloudStock({
                 Open cloud billing →
               </Link>
             )}
-            <button
-              onClick={demo}
-              className="min-h-11 text-teal-700 font-semibold"
-            >
-              Demo inventory
-            </button>
           </footer>
           {selected && (
             <CloudDetails
@@ -507,8 +499,14 @@ function CloudStock({
               p={selected}
               products={rows}
               categories={categories}
-              close={() => select(null)}
+              close={() =>
+                sku ? navigate("/inventory", { replace: true }) : select(null)
+              }
               saved={(action) => {
+                if (sku) {
+                  navigate("/inventory", { replace: true });
+                  return;
+                }
                 setSaved(
                   selected.sku +
                     " · " +

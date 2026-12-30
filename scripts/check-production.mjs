@@ -1,0 +1,91 @@
+// Run against the local build with the fictional demo project, never a live shop.
+import { chromium, expect } from "@playwright/test";
+import { existsSync } from "node:fs";
+const browser = await chromium.launch({
+  executablePath: existsSync("/usr/bin/chromium")
+    ? "/usr/bin/chromium"
+    : undefined,
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  page.setDefaultTimeout(45000);
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "sb-demo-auth-token",
+      JSON.stringify({
+        access_token: "fake",
+        refresh_token: "fake",
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        user: { id: "abc" },
+      }),
+    ),
+  );
+  let profile = {
+    id: "abc",
+    display_name: "Fixture",
+    active: true,
+    role: "owner",
+  };
+  page.setDefaultTimeout(12000);
+  const products = [
+    { id: "a", name: "Test fan", sku: "AP-123", category_id: "fans" },
+    { id: "b", name: "Cooler", sku: "AP-456" },
+  ];
+  const writes = [];
+  await page.context().route("https://demo.supabase.co/**", async (r) => {
+    const req = r.request();
+    if (req.method() !== "GET") writes.push(req.method());
+    const path = new URL(req.url()).pathname.split("/").pop();
+    await r.fulfill({
+      json:
+        {
+          profiles: [{ ...profile, name: profile.display_name }],
+          categories: [{ id: "fans", name: "Fans", parent_id: null }],
+          products,
+        }[path] ?? [],
+    });
+  });
+  const go = (path) => page.goto("http://127.0.0.1:5197" + path);
+  await go("/categories");
+  await page.getByRole("link", { name: /Fans/ }).click();
+  await page.getByText(/View products/).click();
+  await page.getByText("Test fan").waitFor();
+  await expect(page.getByText("Cooler")).toHaveCount(0);
+  await expect(page.getByText(/Demo inventory/)).toHaveCount(0);
+  await go("/inventory/AP-123");
+  await page.getByRole("dialog", { name: "Product details" }).waitFor();
+  await go("/settings");
+  await page.getByText(/Invoices use/).waitFor();
+  if (process.env.VITE_SHOP_NAME)
+    await page
+      .getByText(process.env.VITE_SHOP_NAME, { exact: true })
+      .first()
+      .waitFor();
+  await page.getByRole("button", { name: "Search products or SKU" }).click();
+  await page.getByLabel("Search by product or SKU").fill("456");
+  await page
+    .getByRole("button", { name: "Search inventory", exact: true })
+    .click();
+  await page.getByText("Cooler").waitFor();
+  await expect(page.getByText("Test fan")).toHaveCount(0);
+  await go("/staff");
+  await page.locator("strong").filter({ hasText: "Fixture" }).waitFor();
+  await go("/help");
+  await page.getByText("Working offline").waitFor();
+  await go("/dev/logo-final");
+  await page.getByTestId("not-found-heading").waitFor();
+  profile.role = "admin";
+  for (const path of ["/staff", "/billing", "/settings", "/sales"]) {
+    await go(path);
+    await page.getByTestId("access-denied-page").waitFor();
+  }
+  await go("/categories");
+  await page.getByRole("link", { name: /Fans/ }).waitFor();
+  await expect(page.getByText(/^(Billing|Sales)$/)).toHaveCount(0);
+  expect(writes).toEqual([]);
+  console.log(
+    "Cloud directory, product links, search, settings, access and preview isolation passed",
+  );
+} finally {
+  await browser.close();
+}

@@ -6,6 +6,6 @@
     "not_found_handling": "single-page-application"
   },
   "build": {
-    "command": "npm run build && node scripts/prepareWorkersAssets.mjs"
+    "command": "npm run build -- --mode cloud && node scripts/check-build.mjs dist --cloud && node scripts/prepareWorkersAssets.mjs"
   }
 }

@@ -1,5 +1,3 @@
-import { OfflineCenter, OfflineProvider, useOffline } from "../offline/Offline";
-
 import {
   loadSyncState,
   saveSyncState,
@@ -22,11 +20,6 @@ import { AppShell } from "./AppShell";
 import { MoreRoutePage } from "./MoreRoutePage";
 import { NotFoundPage } from "./NotFoundPage";
 import { PrimaryPlaceholderPage } from "./PrimaryPlaceholderPage";
-const LiveInventory = lazy(() =>
-  import("../inventory/LiveInventory").then((m) => ({
-    default: m.LiveInventory,
-  })),
-);
 import { InventoryPage } from "../inventory/InventoryPage";
 import { HomePage } from "../home/HomePage";
 const CategoriesPage = lazy(() =>
@@ -67,7 +60,6 @@ const SyncCenterPage = lazy(() =>
   })),
 );
 const SettingsRoutePage = lazy(() => import("./SettingsRoutePage"));
-const CloudReports = lazy(() => import("../cloud-reports/CloudReports"));
 const ReportsRoutePage = lazy(() => import("./ReportsRoutePage"));
 const SalesRoutePage = lazy(() => import("./SalesRoutePage"));
 
@@ -118,57 +110,28 @@ function DevFallback() {
 
 import { AuthProvider, useAuth } from "../auth/AuthContext";
 import { AuthGate } from "./AuthGate";
-const LiveAuth = lazy(() => import("../auth/LiveAuth"));
-const authMode = import.meta.env.VITE_AUTH_MODE ?? "demo";
 export function App() {
-  const Provider = authMode === "demo" ? AuthProvider : LiveAuth;
   return (
     <BrowserRouter>
       <Suspense fallback={<p role="status">Loading sign-in…</p>}>
-        <Provider>
+        <AuthProvider>
           <AuthGate>
-            <SignedInApp />
+            <RoutesApp />
           </AuthGate>
-        </Provider>
+        </AuthProvider>
       </Suspense>
     </BrowserRouter>
   );
 }
-function SignedInApp() {
-  const user = useAuth().session!.user;
-  return user.isDemo ? (
-    <RoutesApp />
-  ) : (
-    <OfflineProvider>
-      <RoutesApp />
-    </OfflineProvider>
-  );
-}
 function RoutesApp() {
-  const live = useOffline();
   const { pathname } = useLocation();
   const { session, isOnline } = useAuth();
   const role = session!.user.role;
-  const liveOverview = session!.user.isDemo ? null : (
-    <Suspense fallback={<p role="status">Loading cloud records…</p>}>
-      <CloudReports
-        key={session!.user.id + pathname + role}
-        user={session!.user}
-      />
-    </Suspense>
-  );
   const queue = useState(loadSyncState);
   const [snapshot, setSnapshot] = queue;
   const counts = getQueueCounts(snapshot.operations);
-  const syncState: SyncState = live
-    ? !isOnline
-      ? "offline"
-      : live.error || live.data?.queue[0]?.blocked
-        ? "failed"
-        : live.data?.queue.length
-          ? "pending"
-          : "synced"
-    : snapshot.simulatedNetwork === "offline" || !isOnline
+  const syncState: SyncState =
+    snapshot.simulatedNetwork === "offline" || !isOnline
       ? "offline"
       : counts.failed ||
           counts.conflicts ||
@@ -241,24 +204,14 @@ function RoutesApp() {
                   <AppShell
                     syncState={syncState}
                     queueInfo={{
-                      pendingCount: live
-                        ? (live.data?.queue.length ?? 0)
-                        : counts.pending,
-                      lastSynced: live
-                        ? live.data
-                          ? new Date(live.data.synced).toLocaleString("en-IN")
-                          : "Not prepared"
-                        : snapshot.lastSuccessfulSyncAt
-                          ? new Date(
-                              snapshot.lastSuccessfulSyncAt,
-                            ).toLocaleString("en-IN")
-                          : "Never",
+                      pendingCount: counts.pending,
+                      lastSynced: snapshot.lastSuccessfulSyncAt
+                        ? new Date(
+                            snapshot.lastSuccessfulSyncAt,
+                          ).toLocaleString("en-IN")
+                        : "Never",
                     }}
                     onSyncNow={() => {
-                      if (live) {
-                        void live.sync(true);
-                        return;
-                      }
                       if (!navigator.onLine) return;
                       const result = runSimulatedSyncPass({
                         state: snapshot,
@@ -273,26 +226,15 @@ function RoutesApp() {
                 <Route
                   path="/"
                   element={
-                    liveOverview ?? (
-                      <HomePage
-                        role={role}
-                        ownerName={role === "admin" ? "Staff" : "Owner"}
-                      />
-                    )
+                    <HomePage
+                      role={role}
+                      ownerName={role === "admin" ? "Staff" : "Owner"}
+                    />
                   }
                 />
                 <Route
                   path="/inventory"
-                  element={
-                    session!.user.isDemo ? (
-                      <InventoryPage role={role} />
-                    ) : (
-                      <LiveInventory
-                        key={session!.user.id}
-                        user={session!.user}
-                      />
-                    )
-                  }
+                  element={<InventoryPage role={role} />}
                 />
                 <Route
                   path="/billing"
@@ -347,7 +289,7 @@ function RoutesApp() {
                   path="/reports"
                   element={
                     <Suspense fallback={<p role="status">Loading reports…</p>}>
-                      {liveOverview ?? <ReportsRoutePage />}
+                      {<ReportsRoutePage />}
                     </Suspense>
                   }
                 />
@@ -377,7 +319,7 @@ function RoutesApp() {
                   path="/activity-history"
                   element={
                     <Suspense fallback={<p role="status">Loading activity…</p>}>
-                      {liveOverview ?? <ActivityHistoryRoutePage />}
+                      {<ActivityHistoryRoutePage />}
                     </Suspense>
                   }
                 />
@@ -387,11 +329,7 @@ function RoutesApp() {
                     <Suspense
                       fallback={<p role="status">Loading sync center…</p>}
                     >
-                      {live ? (
-                        <OfflineCenter />
-                      ) : (
-                        <SyncCenterPage queue={queue} role={role} />
-                      )}
+                      <SyncCenterPage queue={queue} role={role} />
                     </Suspense>
                   }
                 />
@@ -476,16 +414,7 @@ function RoutesApp() {
                 {/* Add Product screen (/inventory/new) */}
                 <Route
                   path="/inventory/new"
-                  element={
-                    session!.user.isDemo ? (
-                      <AddProductPage userRole={role} />
-                    ) : (
-                      <LiveInventory
-                        key={session!.user.id}
-                        user={session!.user}
-                      />
-                    )
-                  }
+                  element={<AddProductPage userRole={role} />}
                 />
 
                 {["/suppliers", "/purchases", "/purchases/new"].map((path) => (
@@ -512,7 +441,7 @@ function RoutesApp() {
                 {/* Transaction history route (/transactions) — separate from /sales */}
                 <Route
                   path="/transactions"
-                  element={liveOverview ?? <TransactionHistoryPage />}
+                  element={<TransactionHistoryPage />}
                 />
 
                 {/* Branded 404 fallback for unknown routes */}

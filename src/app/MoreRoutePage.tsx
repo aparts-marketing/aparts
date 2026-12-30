@@ -56,7 +56,7 @@ export function MoreRoutePage({
           APARTS Marketing
         </span>
         <span className="ds-numeric text-[12px] text-fg-muted">
-          Version {version}
+          {version ? "Version " + version : "Cloud"}
         </span>
       </footer>
     </div>

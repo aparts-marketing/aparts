@@ -1,5 +1,7 @@
 import {
   Component,
+  lazy,
+  Suspense,
   type ReactNode,
   StrictMode,
   useEffect,
@@ -8,7 +10,12 @@ import {
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
 import "../design-system/tokens.css";
-import { App } from "./App";
+const App = lazy(() =>
+  (import.meta.env.VITE_AUTH_MODE === "supabase"
+    ? import("./LiveApp")
+    : import("./App")
+  ).then((m) => ({ default: m.App })),
+);
 
 class LoadBoundary extends Component<{ children: ReactNode }> {
   state = { failed: false };
@@ -101,7 +108,9 @@ function UpdateNotice() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <LoadBoundary>
-      <App />
+      <Suspense fallback={<p role="status">Loading APARTS…</p>}>
+        <App />
+      </Suspense>
     </LoadBoundary>
     <UpdateNotice />
   </StrictMode>,

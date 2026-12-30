@@ -2,7 +2,7 @@ import { read, scope } from "../offline/store";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseClient } from "../supabase/client";
-import { AuthProvider } from "./AuthContext";
+import { LiveProvider } from "./AuthContext";
 import type { DemoSessionRecord } from "./sessionService";
 import PasswordForm from "./PasswordForm";
 import { ApartsLogo } from "../brand";
@@ -249,12 +249,13 @@ function SessionGate({
   if (state === "reset" && account) return <PasswordForm onDone={logout} />;
   if (state === "ready" && account)
     return (
-      <AuthProvider
+      <LiveProvider
         key={account.user.id + account.user.role}
-        live={{ session: account, signOut: logout }}
+        session={account}
+        signOut={logout}
       >
         {children}
-      </AuthProvider>
+      </LiveProvider>
     );
   return (
     <main className="flex min-h-dvh items-center justify-center bg-bg-subtle p-4">

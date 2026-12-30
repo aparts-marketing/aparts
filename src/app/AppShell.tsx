@@ -3,7 +3,15 @@ import { useAuth } from "../auth/AuthContext";
 import { BottomSheet } from "../layout/Overlay";
 import { SessionProfile } from "./AuthGate";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { GlobalProductSearch } from "../inventory";
+import { lazy } from "react";
+const DemoSearch =
+  import.meta.env.VITE_AUTH_MODE === "supabase"
+    ? null
+    : lazy(() =>
+        import("../inventory/GlobalProductSearch").then((m) => ({
+          default: m.GlobalProductSearch,
+        })),
+      );
 import { ProductFormHeader } from "../products/ProductFormHeader";
 import {
   NavigationGuardProvider,
@@ -68,7 +76,18 @@ function AppShellInner({ syncState, onSyncNow, queueInfo }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const user = useAuth().session!.user;
-  const initials = user.role === "owner" ? "SO" : "DS";
+  const staff = !user.isDemo && user.role === "admin";
+  const initials = user.isDemo
+    ? user.role === "owner"
+      ? "SO"
+      : "DS"
+    : user.displayName
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase();
   const navigationGuard = useNavigationGuard();
   const pathname = normalizePathname(location.pathname);
   const routeMeta = getRouteMeta(pathname);
@@ -244,6 +263,7 @@ function AppShellInner({ syncState, onSyncNow, queueInfo }: AppShellProps) {
         }
         sidebarContent={
           <DesktopSidebarNav
+            stockOnly={staff}
             collapsed={sidebarCollapsed}
             activePrimary={activePrimary}
             activeFeatureId={activeFeatureId}
@@ -263,6 +283,7 @@ function AppShellInner({ syncState, onSyncNow, queueInfo }: AppShellProps) {
         }
         bottomNavContent={
           <MobileBottomNav
+            stockOnly={staff}
             activeTab={routeMeta ? routeMeta.primaryTab : "home"}
             onSelect={handleSelectPrimary}
           />
@@ -280,12 +301,46 @@ function AppShellInner({ syncState, onSyncNow, queueInfo }: AppShellProps) {
       </AppLayout>
 
       {/* History-backed mutually-exclusive overlays (underlying route stays mounted!) */}
-      <GlobalProductSearch
-        open={activeOverlay === "search"}
-        query={searchQuery}
-        onQueryChange={setSearchQuery}
-        onCloseSearch={closeOverlay}
-      />
+      {user.isDemo && DemoSearch ? (
+        <Suspense fallback={null}>
+          <DemoSearch
+            open={activeOverlay === "search"}
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            onCloseSearch={closeOverlay}
+          />
+        </Suspense>
+      ) : (
+        <BottomSheet
+          title="Search inventory"
+          open={activeOverlay === "search"}
+          onClose={closeOverlay}
+        >
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              navigate(
+                "/inventory?q=" + encodeURIComponent(searchQuery.trim()),
+                { replace: true },
+              );
+              setSearchQuery("");
+            }}
+          >
+            <input
+              className="w-full rounded-xl border p-3 text-base"
+              type="search"
+              aria-label="Search by product or SKU"
+              placeholder="Product, SKU or category"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <button className="min-h-11 w-full rounded-xl bg-teal-700 font-semibold text-white">
+              Search inventory
+            </button>
+          </form>
+        </BottomSheet>
+      )}
       <SyncStatusSheet
         open={activeOverlay === "sync"}
         syncState={syncState}

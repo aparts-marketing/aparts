@@ -28,7 +28,9 @@ export function AccessDeniedPage({
         {message}
       </p>
       <p className="mt-2 text-[11px] text-fg-muted">
-        Demo frontend guard only — production requires server authorization.
+        {import.meta.env.VITE_AUTH_MODE === "supabase"
+          ? "Contact the shop owner if you need access."
+          : "Demo frontend guard only — production requires server authorization."}
       </p>
       {onBack && (
         <Button

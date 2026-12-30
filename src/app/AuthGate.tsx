@@ -12,33 +12,36 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [email, setEmail] = useState<string | null>(null);
-  if (isExpired)
-    return (
-      <SessionExpiredPage
-        isOnline={isOnline}
-        onReturnToLogin={() => {
-          setEmail(null);
-          signOut();
-        }}
-      />
-    );
-  if (email !== null)
-    return (
-      <ForgotPasswordFlow
-        initialEmail={email}
-        onBackToLogin={() => {
-          setEmail(null);
-          if (session) signOut();
-        }}
-      />
-    );
-  if (!session)
-    return (
-      <LoginPage
-        onLoginSuccess={(user, remember) => signInDemo(user.role, remember)}
-        onForgotPassword={setEmail}
-      />
-    );
+  if (import.meta.env.VITE_AUTH_MODE !== "supabase") {
+    if (isExpired)
+      return (
+        <SessionExpiredPage
+          isOnline={isOnline}
+          onReturnToLogin={() => {
+            setEmail(null);
+            signOut();
+          }}
+        />
+      );
+    if (email !== null)
+      return (
+        <ForgotPasswordFlow
+          initialEmail={email}
+          onBackToLogin={() => {
+            setEmail(null);
+            if (session) signOut();
+          }}
+        />
+      );
+    if (!session)
+      return (
+        <LoginPage
+          onLoginSuccess={(user, remember) => signInDemo(user.role, remember)}
+          onForgotPassword={setEmail}
+        />
+      );
+  }
+  if (!session) return null;
   if (pathname === "/login") return <Navigate to="/" replace />;
   const meta = getRouteMeta(decodeURIPath(pathname));
   if (
@@ -64,12 +67,12 @@ export function SessionProfile() {
   const navigate = useNavigate();
   const logout = () => {
     signOut();
-    navigate("/login", { replace: true });
+    if (session?.user.isDemo) navigate("/login", { replace: true });
   };
   if (!session) return null;
   if (change && !session.user.isDemo)
     return <PasswordForm onDone={() => setChange(false)} />;
-  if (change)
+  if (change && import.meta.env.VITE_AUTH_MODE !== "supabase")
     return (
       <ForgotPasswordFlow
         initialEmail={session.user.identifier}

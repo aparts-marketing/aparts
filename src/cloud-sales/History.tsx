@@ -1,3 +1,4 @@
+import { shop } from "../app/shop";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -236,7 +237,11 @@ function InvoiceView({ data, bill: b }: { data: Data; bill: Invoice }) {
   const s = b.snapshot;
   return (
     <article className={"invoice-print-shell invoice-sheet " + card}>
-      <h1 className="font-bold tracking-wide text-xl">APARTS MARKETING</h1>
+      <h1 className="font-bold tracking-wide text-xl">
+        {shop.name.toUpperCase()}
+      </h1>
+      {shop.address && <p>{shop.address}</p>}
+      {shop.phone && <p>{shop.phone}</p>}
       <strong>
         Invoice {b.number} · {b.status.toUpperCase()}
       </strong>
