@@ -54,15 +54,27 @@ export function stockText(p: Pick<Product, "inventory">) {
     (s.low_limit !== null && s.qty <= s.low_limit ? " · Low stock" : "")
   );
 }
-export function Prices({ p }: { p: Product }) {
+export function Prices({
+  p,
+  compact = false,
+}: {
+  p: Product;
+  compact?: boolean;
+}) {
   const { mode } = usePriceVisibility();
   if (mode === "hidden") return null;
   return (
-    <div className="flex flex-wrap gap-x-5 gap-y-1 pt-1 mt-auto">
+    <div
+      className={
+        compact
+          ? "flex flex-wrap gap-x-4 gap-y-1 mt-auto"
+          : "flex flex-wrap gap-x-5 gap-y-1 pt-1 mt-auto"
+      }
+    >
       {(["retail", "wholesale"] as const).map((kind) =>
         mode === "both" || mode === kind ? (
           <div key={kind} className="min-w-0">
-            <div className="text-[11px] font-medium text-slate-500 capitalize">
+            <div className="text-xs font-medium text-slate-600 capitalize">
               {kind}
             </div>
             <div className="font-bold text-sm tabular-nums [overflow-wrap:anywhere]">
@@ -138,7 +150,7 @@ export function Photo({
           ? "h-48 w-full"
           : grid
             ? "h-28 w-full"
-            : "w-[27%] max-w-28 aspect-square")
+            : "w-[25%] max-w-24 aspect-square")
       }
     >
       {url && !failed ? (

@@ -16,6 +16,7 @@ import {
 } from "./CloudDetails";
 import {
   Cloud,
+  ClipboardList,
   Plus,
   RefreshCw,
   Search,
@@ -152,6 +153,10 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
     "min-h-11 w-full min-w-0 rounded-xl bg-white border border-edge-default px-3 text-base";
   const grid = view === "grid";
   const custom = category !== "" || sort !== "sku" || mode !== "both";
+  // Keep search results and the expanded panel in reach after scrolling a long list.
+  const revealControls = () => {
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" });
+  };
   const reset = () => {
     setCategory("");
     setSort("sku");
@@ -167,7 +172,7 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
           </h2>
           <p className="mt-1 flex items-center gap-1 text-xs font-medium text-teal-700">
             <Cloud size={14} />
-            Cloud inventory
+            {cached ? "Device inventory" : "Cloud inventory"}
           </p>
         </div>
         <button
@@ -199,17 +204,13 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
           </button>
         )}
       </header>
-      {rows && !creating && (
-        <Link
-          to="/stock-adjustments"
-          className="flex min-h-11 items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-3 text-sm font-semibold text-teal-800"
-        >
-          Manage cloud stock <ChevronRight size={16} />
-        </Link>
-      )}
       {cached && (
-        <Link className="block text-sm text-teal-700" to="/sync">
-          Device inventory · Changes pending sync →
+        <Link
+          className="flex min-h-11 items-center text-sm text-teal-700"
+          to="/sync"
+        >
+          {cached.queue.length ? "Changes pending sync" : "Offline"} · Sync
+          Center →
         </Link>
       )}
       {saved && (
@@ -264,7 +265,7 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
         />
       ) : (
         <>
-          <div className="flex items-center gap-2">
+          <div className="sticky top-[calc(61px+env(safe-area-inset-top))] lg:top-[calc(65px+env(safe-area-inset-top))] z-10 -mx-1 px-1 py-2 -my-1 flex items-center gap-2 bg-canvas">
             <label className="relative flex-1 min-w-0">
               <Search
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
@@ -275,16 +276,22 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
                 placeholder="Search product or SKU"
                 aria-label="Search cloud inventory"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  revealControls();
+                  setSearch(e.target.value);
+                }}
                 className={control + " pl-10 focus:ring-2 focus:ring-teal-600"}
               />
             </label>
             <button
               aria-label="Filters and display"
               aria-expanded={filters}
-              onClick={() => showFilters(!filters)}
+              onClick={() => {
+                revealControls();
+                showFilters(!filters);
+              }}
               className={
-                "relative grid size-11 place-items-center rounded-xl border " +
+                "relative grid shrink-0 size-11 place-items-center rounded-xl border " +
                 (filters
                   ? "bg-teal-50 text-teal-800 border-teal-600"
                   : "border-edge-default bg-white")
@@ -356,7 +363,7 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
             </div>
           )}
           <div
-            className="flex flex-wrap border-b border-edge-default gap-1 sm:gap-4"
+            className="flex flex-wrap rounded-xl border border-edge-subtle bg-white p-0.5 sm:gap-1"
             role="group"
             aria-label="Stock filter"
           >
@@ -371,37 +378,55 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
                 key={id}
                 onClick={() => setFilter(id)}
                 aria-pressed={filter === id}
-                className="flex-auto sm:flex-none sm:px-3 min-h-11 text-[13px] font-medium text-slate-600 border-b-2 border-transparent aria-pressed:text-teal-700 aria-pressed:border-teal-700 aria-pressed:font-bold"
+                aria-label={label}
+                className="flex-auto min-w-11 min-h-11 px-0.5 min-[360px]:px-1 text-xs min-[390px]:text-[13px] rounded-[10px] font-medium text-slate-600 aria-pressed:text-white aria-pressed:bg-teal-700 aria-pressed:font-semibold"
               >
-                {label}
+                {id === "low" ? (
+                  <>
+                    Low<span className="hidden min-[390px]:inline"> stock</span>
+                  </>
+                ) : (
+                  label
+                )}
               </button>
             ))}
           </div>
-          <div className="flex items-center justify-between text-sm text-slate-600 -my-1">
-            <span>
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-600 -my-1">
+            <span
+              role="status"
+              className="shrink-0 mr-auto font-medium tabular-nums"
+            >
               {visible?.length} {visible?.length === 1 ? "product" : "products"}
             </span>
-            {category && (
-              <button
-                className="mx-2 min-h-11 flex items-center gap-1 text-teal-700 min-w-0"
-                onClick={() => setCategory("")}
-              >
-                <span className="truncate">
-                  {categories.find((c) => c.id === category)?.name ??
-                    "Uncategorized"}
-                </span>
-                <X size={14} />
-              </button>
-            )}
+            <Link
+              to="/stock-adjustments"
+              className="flex min-h-11 items-center gap-1 font-semibold text-teal-800"
+              aria-label="Manage stock"
+            >
+              <ClipboardList size={16} />
+              Manage stock
+            </Link>
             <button
               aria-label={grid ? "List view" : "Grid view"}
-              className="flex gap-1.5 items-center min-h-11 font-medium text-slate-600"
+              className="flex gap-1 items-center justify-center min-h-11 min-w-11 px-1.5 border-l border-slate-200 font-medium text-slate-600"
               onClick={() => setView(grid ? "list" : "grid")}
             >
               {grid ? <List size={16} /> : <LayoutGrid size={16} />}
               {grid ? "List" : "Grid"}
             </button>
           </div>
+          {category && (
+            <button
+              className="max-w-full rounded-xl bg-teal-50 px-3 min-h-11 text-sm flex items-center gap-1 text-teal-700 min-w-0"
+              onClick={() => setCategory("")}
+            >
+              <span className="truncate">
+                {categories.find((c) => c.id === category)?.name ??
+                  "Uncategorized"}
+              </span>
+              <X size={14} />
+            </button>
+          )}
           {!visible?.length && (
             <div className="rounded-xl bg-white text-center p-6">
               <PackageSearch className="mx-auto mb-2 text-teal-700" />
@@ -420,31 +445,34 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
           <ul
             className={
               grid
-                ? "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4"
-                : "grid gap-3 xl:grid-cols-2"
+                ? "grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4"
+                : "grid gap-2 xl:grid-cols-2"
             }
           >
             {visible?.slice(0, limit).map((p) => {
               const cat = names.get(p.category_id ?? "");
               const stock = stockText(p);
-              const tone = /unknown/i.test(stock)
-                ? "bg-slate-100 text-slate-600"
-                : /out of stock|negative/i.test(stock)
-                  ? "bg-red-50 text-red-800"
-                  : /low/i.test(stock)
-                    ? "bg-amber-50 text-amber-800"
-                    : "bg-teal-50 text-teal-800";
+              const tone =
+                p.archived || /unknown/i.test(stock)
+                  ? "bg-slate-100 text-slate-600"
+                  : /out of stock|negative/i.test(stock)
+                    ? "bg-red-50 text-red-800"
+                    : /low/i.test(stock)
+                      ? "bg-amber-50 text-amber-800"
+                      : "bg-teal-50 text-teal-800";
               return (
                 <li key={p.id} className="min-w-0">
                   <button
                     className={
                       "w-full h-full flex rounded-2xl bg-white border border-edge-subtle shadow-sm hover:border-teal-500 text-left " +
-                      (grid ? "flex-col gap-2 p-2.5" : "gap-3 items-center p-3")
+                      (grid
+                        ? "flex-col gap-2 p-2.5"
+                        : "gap-2.5 items-center p-2.5 sm:p-3")
                     }
                     onClick={() => select(p)}
                   >
                     <Photo p={p} grid={grid} />
-                    <div className="min-w-0 w-full flex flex-1 flex-col gap-1.5 break-words">
+                    <div className="min-w-0 w-full flex flex-1 flex-col gap-1 break-words">
                       <div className="flex items-center justify-between gap-1">
                         <p className="text-xs text-slate-500 truncate">
                           {p.sku}
@@ -462,13 +490,13 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
                       </h3>
                       <span
                         className={
-                          "self-start rounded-md px-2 py-1 text-xs font-semibold " +
+                          "self-start rounded-md px-2 py-0.5 text-xs font-semibold " +
                           tone
                         }
                       >
                         {p.archived ? "Archived" : stock}
                       </span>
-                      <Prices p={p} />
+                      <Prices p={p} compact={!grid} />
                     </div>
                   </button>
                 </li>

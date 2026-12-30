@@ -56,7 +56,17 @@ try {
   await p.getByRole("button", { name: /Show more products/ }).click();
   await expect(cards).toHaveCount(96);
   const search = p.getByLabel("Search cloud inventory");
+  const filterButtons = p
+    .getByRole("group", { name: "Stock filter" })
+    .getByRole("button");
+  expect((await search.boundingBox()).y).toBeGreaterThanOrEqual(60);
+  expect((await search.boundingBox()).y).toBeLessThan(90);
   await search.fill("Fan");
+  await expect(filterButtons.first()).toBeInViewport();
+  await expect(p.getByRole("link", { name: "Manage stock" })).toHaveAttribute(
+    "href",
+    "/stock-adjustments",
+  );
   await search.fill("AP-2999");
   await expect(cards).toHaveText("Part 2999");
   await search.fill("");
@@ -64,14 +74,45 @@ try {
   await expect(cards).toHaveCount(2);
   await p.getByRole("button", { name: "Negative", exact: true }).click();
   await expect(cards).toHaveText("Part 1000");
-  for (const width of [320, 390, 1440]) {
+  for (const width of [320, 360, 390, 768, 1440]) {
     await p.setViewportSize({ width, height: 760 });
+    const boxes = await filterButtons.evaluateAll((els) =>
+      els.map((e) => e.getBoundingClientRect().toJSON()),
+    );
+    expect(boxes.length).toBe(5);
+    expect(
+      boxes.every((b) => b.y === boxes[0].y && b.height >= 44 && b.width >= 44),
+    ).toBe(true);
+    await p.getByLabel("Grid view").click();
+    await expect(cards).toHaveText("Part 1000");
+    expect(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await p.getByLabel("List view").click();
     expect(
       await p.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
   }
+  await p.setViewportSize({ width: 320, height: 740 });
+  await p.getByLabel("Filters and display").click();
+  await p.getByLabel("Show prices").selectOption("hidden");
+  await p.getByRole("button", { name: /Show results/ }).click();
+  await expect(
+    p.locator("li button").getByText("retail", { exact: true }),
+  ).toHaveCount(0);
+  await p.getByRole("button", { name: "All", exact: true }).click();
+  await expect(cards).toHaveCount(48);
+  await p.getByLabel("Grid view").click();
+  await p.reload();
+  await p.getByLabel("List view").waitFor();
+  await expect(cards).toHaveCount(48);
+  await expect(
+    p.locator("li button").getByText("retail", { exact: true }),
+  ).toHaveCount(0);
   console.log("Inventory scale, search, stock filters and widths passed");
 } finally {
   await browser.close();
