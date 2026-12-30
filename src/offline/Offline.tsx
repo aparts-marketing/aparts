@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { getSupabaseClient } from "../supabase/client";
 import {
@@ -17,6 +17,7 @@ import {
   download,
   append,
   acknowledge,
+  type Pending,
   type Job,
   type Vault,
 } from "./store";
@@ -160,8 +161,21 @@ function useController() {
         if (v.queue[0]?.blocked && !manual) return;
         while (v.queue.length) {
           const job = v.queue[0];
-          if (job.device !== device)
-            throw Error("Original device ID missing. Contact the owner.");
+          if (job.device !== device) {
+            if (!job.recovered || role !== "owner")
+              throw Error("Original device ID missing. Contact the owner.");
+            const { data: source, error } = await db
+              .from("devices")
+              .select("id")
+              .eq("id", job.device)
+              .eq("actor_id", id)
+              .is("revoked_at", null)
+              .maybeSingle();
+            if (error || !source)
+              throw Error(
+                "Cannot verify the original device. Check access before retrying.",
+              );
+          }
           if (job.blocked && !manual) break;
           if (job.blocked && job.error === "Below cost") {
             if (!confirm("Confirm sale below current cost?")) return;
@@ -279,11 +293,16 @@ function useController() {
             const { error } = await db.storage
               .from("aparts-products")
               .upload(path, blob, { contentType: blob.type, upsert: false });
-            if (error && String(error.statusCode) !== "409")
+            if (
+              error &&
+              error.status !== 409 &&
+              String(error.statusCode) !== "409"
+            )
               throw Error("Photo upload interrupted.");
           }
           const { data, error, status } = await db.rpc("sync_cloud_command", {
             ...identity,
+            p_device: job.device,
             p_command: job.id,
             p_time: job.time,
             p_kind: job.kind,
@@ -362,6 +381,42 @@ function useController() {
       return () => clearTimeout(t);
     }
   }, [delay, isOnline, sync]);
+  async function recover(jobs: Pending[]) {
+    if (
+      role !== "owner" ||
+      !navigator.onLine ||
+      locked.current ||
+      !current.current ||
+      current.current.queue.length ||
+      stale ||
+      blocked ||
+      !jobs.length
+    )
+      throw Error("Prepare this device and sync current changes first.");
+    locked.current = true;
+    try {
+      await verify(deviceId(id));
+      for (const source of new Set(jobs.map((j) => j.device))) {
+        const { data, error } = await getSupabaseClient()!
+          .from("devices")
+          .select("id")
+          .eq("id", source)
+          .eq("actor_id", id)
+          .is("revoked_at", null)
+          .maybeSingle();
+        if (error || !data)
+          throw Error("The original device is unavailable or revoked.");
+      }
+      // Keep original IDs and input intact, including unresolved local dependencies.
+      await persist({
+        ...current.current,
+        queue: jobs.map((j) => ({ ...j, recovered: true })),
+      });
+    } finally {
+      locked.current = false;
+    }
+    void sync();
+  }
   async function enqueue(job: Job) {
     if (
       locked.current ||
@@ -390,6 +445,7 @@ function useController() {
     unlock,
     sync,
     enqueue,
+    recover,
     error,
     busy,
     space,
@@ -407,6 +463,7 @@ const button =
   "min-h-11 w-full rounded-xl bg-teal-700 px-4 font-semibold text-white disabled:opacity-50";
 export function OfflineProvider({ children }: { children: ReactNode }) {
   const controller = useController();
+  const { pathname } = useLocation();
   const { enabled, data, blocked, stale } = controller;
   const { signOut } = useAuth();
   if (enabled === undefined)
@@ -425,6 +482,18 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
             <OfflineCenter />
           )}
           <button className="my-5 underline" onClick={() => signOut()}>
+            Sign out
+          </button>
+        </main>
+      ) : pathname !== "/backup" && data?.queue.some((j) => j.recovered) ? (
+        <main className="mx-auto max-w-md p-5">
+          <p className="mb-4">
+            Finishing recovery. Keep this device online. New entries are paused
+            until recovery completes.
+          </p>
+          <OfflineCenter />
+          <Link to="/backup">Backup &amp; Restore</Link>
+          <button className="ml-5" onClick={() => signOut()}>
             Sign out
           </button>
         </main>

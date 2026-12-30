@@ -105,6 +105,7 @@ import { existsSync } from "node:fs";
       expect(calls).toHaveLength(2);
       expect(calls[0]).toEqual(calls[1]);
       await p.getByText("0 pending").waitFor();
+      await p.getByRole("button", { name: "Sync now", exact: true }).waitFor();
       await p.context().setOffline(true);
       await click("Open inventory");
       await click("Add product");
@@ -124,6 +125,8 @@ import { existsSync } from "node:fs";
       await p.getByText("2 pending").waitFor();
       await p.context().setOffline(false);
       await p.getByText("0 pending").waitFor();
+      // The last acknowledgement precedes the owner catalog refresh. Finish that session before changing roles.
+      await p.getByRole("button", { name: "Sync now", exact: true }).waitFor();
       expect(uploads).toBe(1);
       expect(calls[2].p_kind).toBe("catalog");
       expect(calls[3].p_input.values.lines[0].product_id).toBe("saved-product");

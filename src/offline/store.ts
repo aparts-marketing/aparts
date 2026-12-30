@@ -34,6 +34,7 @@ export type Job = {
   };
 };
 export type Pending = Job & {
+  recovered?: boolean;
   time: string;
   device: string;
   error?: string;
@@ -241,14 +242,16 @@ export function acknowledge(
 ) {
   const job = v.queue.shift()!;
   if (job.kind === "catalog" && !job.input.product) {
-    const p = v.products.find((i) => i.id === job.id)!;
-    p.id = result.id;
-    p.sku = result.sku!;
+    const p = v.products.find((i) => i.id === job.id);
+    if (p) {
+      p.id = result.id;
+      p.sku = result.sku!;
+    }
     for (const q of v.queue) {
-      if (q.input.product === job.id) q.input.product = p.id;
+      if (q.input.product === job.id) q.input.product = result.id;
       if (q.kind === "sale")
         for (const line of q.input.values.lines as Line[])
-          if (line.product_id === job.id) line.product_id = p.id;
+          if (line.product_id === job.id) line.product_id = result.id;
     }
   }
   v.recent = [
