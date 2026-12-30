@@ -8,7 +8,7 @@ test("Workers assets disallow framing, content sniffing and referrer disclosure"
   assert.match(rules, /Content-Security-Policy: .*frame-ancestors 'none'/);
   assert.match(rules, /X-Content-Type-Options: nosniff/);
   assert.match(rules, /Referrer-Policy: no-referrer/);
-  assert.match(rules, /Permissions-Policy: .*microphone=\(\)/);
+  assert.match(rules, /Permissions-Policy: .*microphone=\(self\)/);
 });
 test("offline shell leaves private requests, credentials and mutations to the network", () => {
   const handlers: Record<string, (e: unknown) => void> = {};

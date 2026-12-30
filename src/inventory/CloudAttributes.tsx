@@ -1,3 +1,4 @@
+import type { Draft } from "./voiceDraft";
 import { FormTitle, formInput as input } from "./ProductFormUI";
 import { useOffline } from "../offline/Offline";
 import { useState, useEffect } from "react";
@@ -175,17 +176,24 @@ function ExtraFields() {
   );
 }
 export function Attributes({
+  draft,
   categories,
   product,
   owner,
   cost,
 }: {
   categories: Category[];
+  draft?: Draft;
   product?: Product;
   owner: boolean;
   cost?: number | null;
 }) {
-  const [category, setCategory] = useState(product?.category_id ?? "");
+  const matches = categories.filter(
+    (c) => c.name.toLowerCase() === draft?.category?.toLowerCase(),
+  );
+  const [category, setCategory] = useState(
+    product?.category_id ?? (matches.length === 1 ? matches[0].id : ""),
+  );
   return (
     <>
       <label className="block">
@@ -268,7 +276,10 @@ export function Attributes({
                   max="999999999.99"
                   inputMode="decimal"
                   className={input}
-                  defaultValue={value == null ? "" : (value / 100).toFixed(2)}
+                  defaultValue={
+                    draft?.[k] ??
+                    (value == null ? "" : (value / 100).toFixed(2))
+                  }
                   name={k}
                   placeholder="Not set"
                 />

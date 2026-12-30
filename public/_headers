@@ -13,4 +13,4 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
-  Permissions-Policy: microphone=(), geolocation=()
+  Permissions-Policy: microphone=(self), geolocation=()

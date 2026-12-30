@@ -3,9 +3,17 @@
   "compatibility_date": "2026-12-17",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/product-voice"
+    ]
   },
   "build": {
     "command": "npm run build -- --mode cloud && node scripts/check-build.mjs dist --cloud && node scripts/prepareWorkersAssets.mjs"
+  },
+  "main": "worker/index.mjs",
+  "ai": {
+    "binding": "AI"
   }
 }

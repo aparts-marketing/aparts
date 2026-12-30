@@ -1,3 +1,6 @@
+import { Mic } from "lucide-react";
+import { VoiceAssistant } from "./VoiceAssistant";
+import type { Draft } from "./voiceDraft";
 import {
   FormActions,
   FormPanel,
@@ -32,6 +35,23 @@ export function CreateCloudProduct({
   onSaved: (sku: string) => void;
   onCancel: () => void;
 }) {
+  const [chat, setChat] = useState(false);
+  const [draft, setDraft] = useState<Draft>();
+  const dirty = useRef(false);
+  const top = useRef<HTMLFormElement>(null);
+  function showChat(next: boolean) {
+    if (
+      dirty.current &&
+      !window.confirm("Discard entered details? Selected photos will be kept.")
+    )
+      return;
+    dirty.current = false;
+    setError("");
+    setName("");
+    setManual(false);
+    setDraft(undefined);
+    setChat(next);
+  }
   const live = useOffline();
   const [name, setName] = useState("");
   const [manual, setManual] = useState(false);
@@ -59,8 +79,37 @@ export function CreateCloudProduct({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (running.current || duplicate || !key) return;
+    if (chat || busy || running.current || duplicate || !key) return;
     const fields = new FormData(event.currentTarget);
+    if (draft) {
+      const v = (k: string) => String(fields.get(k) ?? "").trim() || "Not set";
+      const category =
+        categories.find((c) => c.id === fields.get("category"))?.name ??
+        (fields.get("category") === "new" ? v("newCategory") : "Uncategorized");
+      const details = [
+        name.trim(),
+        category,
+        ...["retail", "wholesale", "purchase"]
+          .filter((k) => fields.has(k))
+          .map((k) => k + " (₹): " + v(k)),
+        manual
+          ? "Status: " + v("level")
+          : "Opening stock: " +
+            (v("qty") === "Not set" ? "Unknown" : v("qty") + " pcs"),
+      ];
+      if (fields.has("limit"))
+        details.push("Low stock threshold: " + v("limit"));
+      if (
+        !window.confirm(
+          details.join("\n") +
+            "\n\n" +
+            (live?.cached
+              ? "Save this product to the sync queue?"
+              : "Save this product to cloud inventory?"),
+        )
+      )
+        return;
+    }
     running.current = true;
     setBusy(true);
     setError("");
@@ -131,113 +180,178 @@ export function CreateCloudProduct({
   }
   return (
     <form
+      ref={top}
       onSubmit={save}
-      onChange={() => {
+      onChange={(event) => {
+        if (!(
+          event.target instanceof HTMLInputElement &&
+          event.target.type === "file"
+        ))
+          dirty.current = true;
         pending.current = null;
         setError("");
       }}
       aria-label="Add product"
     >
-      <fieldset disabled={busy} className={formFields}>
+      <fieldset
+        disabled={busy}
+        className={formFields + " lg:[&>section]:space-y-2 lg:[&>section]:py-3"}
+      >
         <FormPanel>
-          <FormTitle section="Product details" />
-          <label className="block">
-            Product name
-            <input
-              className={input}
-              required
-              maxLength={160}
-              name="name"
-              placeholder="e.g. Fan motor"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          {duplicate ? (
-            <p role="alert" className="text-red-700 font-medium">
-              This product already exists.
-            </p>
-          ) : (
-            similar.length > 0 && (
-              <p className="rounded-lg bg-amber-50 p-2 text-amber-900">
-                Similar products:{" "}
-                {similar.map((p) => p.name + " (" + p.sku + ")").join(", ")}
-              </p>
-            )
-          )}
-          <GalleryEditor ref={gallery} actor={user.id} onBusy={setBusy} />
-          <Attributes categories={categories} owner={user.role === "owner"} />
-        </FormPanel>
-        <FormPanel>
-          <FormTitle section="Stock" />
-          <label className="block">
-            Stock tracking
-            <select
-              className={input}
-              value={manual ? "manual" : "counted"}
-              onChange={(e) => setManual(e.target.value === "manual")}
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <FormTitle section="Product details" />
+            <button
+              type="button"
+              className="flex min-h-11 items-center gap-1 rounded-xl bg-teal-50 px-3 font-semibold text-teal-800"
+              onClick={() => showChat(!chat)}
             >
-              <option value="counted">Counted pieces</option>
-              <option value="manual">Manual status</option>
-            </select>
-          </label>
-          {manual ? (
-            <label className="block">
-              Opening status
-              <select required className={input} name="level" defaultValue="">
-                <option disabled value="">
-                  Choose status
-                </option>
-                {["Very Low", "Low", "Medium", "High", "Out of Stock"].map(
-                  (v) => (
-                    <option key={v}>{v}</option>
-                  ),
-                )}
-              </select>
-            </label>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+              <Mic size={17} />
+              {chat ? "Manual entry" : "Voice assistant"}
+            </button>
+          </div>
+          {draft && (
+            <p
+              role="status"
+              className="rounded-xl bg-teal-50 p-3 text-teal-900"
+            >
+              Review the photo, name, prices and stock. Correct any mistakes
+              before confirming.
+            </p>
+          )}
+          {!chat && (
+            <>
               <label className="block">
-                Opening stock (pieces)
+                Product name
                 <input
                   className={input}
-                  type="number"
-                  min="0"
-                  max="2147483647"
-                  inputMode="numeric"
-                  name="qty"
-                  placeholder="Leave blank if unknown"
+                  required
+                  maxLength={160}
+                  name="name"
+                  placeholder="e.g. Fan motor"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                 />
               </label>
-              {user.role === "owner" && (
-                <label className="block">
-                  Low stock threshold (optional)
-                  <input
-                    className={input}
-                    type="number"
-                    min="0"
-                    max="2147483647"
-                    inputMode="numeric"
-                    name="limit"
-                  />
-                </label>
+              {duplicate ? (
+                <p role="alert" className="text-red-700 font-medium">
+                  This product already exists.
+                </p>
+              ) : (
+                similar.length > 0 && (
+                  <p className="rounded-lg bg-amber-50 p-2 text-amber-900">
+                    Similar products:{" "}
+                    {similar.map((p) => p.name + " (" + p.sku + ")").join(", ")}
+                  </p>
+                )
               )}
-            </div>
+            </>
+          )}
+          <GalleryEditor ref={gallery} actor={user.id} onBusy={setBusy} />
+          {chat ? (
+            <VoiceAssistant
+              owner={user.role === "owner"}
+              categories={categories}
+              apply={(values) => {
+                setDraft(values);
+                setName(values.name ?? "");
+                setChat(false);
+                dirty.current = true;
+                requestAnimationFrame(() =>
+                  top.current
+                    ?.querySelector<HTMLInputElement>("[name=name]")
+                    ?.scrollIntoView({ block: "center" }),
+                );
+              }}
+            />
+          ) : (
+            <Attributes
+              draft={draft}
+              categories={categories}
+              owner={user.role === "owner"}
+            />
           )}
         </FormPanel>
-        <p className="text-xs text-slate-600 px-1">
-          {live?.cached
-            ? "A temporary SKU will be replaced after sync."
-            : "Your SKU will be assigned when you save online."}
-        </p>
-        <FormActions
-          error={error}
-          aboveNav={aboveNav}
-          disabled={!key || duplicate}
-          onCancel={onCancel}
-        >
-          {busy ? "Saving…" : "Save product"}
-        </FormActions>
+        {!chat && (
+          <>
+            <FormPanel>
+              <FormTitle section="Stock" />
+              <label className="block">
+                Stock tracking
+                <select
+                  className={input}
+                  value={manual ? "manual" : "counted"}
+                  onChange={(e) => setManual(e.target.value === "manual")}
+                >
+                  <option value="counted">Counted pieces</option>
+                  <option value="manual">Manual status</option>
+                </select>
+              </label>
+              {manual ? (
+                <label className="block">
+                  Opening status
+                  <select
+                    required
+                    className={input}
+                    name="level"
+                    defaultValue=""
+                  >
+                    <option disabled value="">
+                      Choose status
+                    </option>
+                    {["Very Low", "Low", "Medium", "High", "Out of Stock"].map(
+                      (v) => (
+                        <option key={v}>{v}</option>
+                      ),
+                    )}
+                  </select>
+                </label>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block">
+                    Opening stock (pieces)
+                    <input
+                      className={input}
+                      type="number"
+                      min="0"
+                      max="2147483647"
+                      inputMode="numeric"
+                      name="qty"
+                      defaultValue={draft?.qty}
+                      placeholder="Leave blank if unknown"
+                    />
+                  </label>
+                  {user.role === "owner" && (
+                    <label className="block">
+                      Low stock threshold (optional)
+                      <input
+                        className={input}
+                        type="number"
+                        min="0"
+                        max="2147483647"
+                        inputMode="numeric"
+                        name="limit"
+                        defaultValue={draft?.limit}
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+            </FormPanel>
+            <p className="text-xs text-slate-600 px-1">
+              {live?.cached
+                ? "A temporary SKU will be replaced after sync."
+                : "Your SKU will be assigned when you save online."}
+            </p>
+            <FormActions
+              error={error}
+              aboveNav={aboveNav}
+              disabled={!key || duplicate}
+              onCancel={onCancel}
+            >
+              {busy ? "Saving…" : draft ? "Confirm product" : "Save product"}
+            </FormActions>
+          </>
+        )}
       </fieldset>
     </form>
   );

@@ -1,0 +1,76 @@
+// The client can submit a voice note, never a model, service URL or database command.
+const maxBytes = 1500000;
+function respond(status, text = "") {
+  return Response.json(
+    { text },
+    { status, headers: { "Cache-Control": "no-store" } },
+  );
+}
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname !== "/api/product-voice") return env.ASSETS.fetch(request);
+    if (request.method !== "POST") return respond(405);
+    const authorization = request.headers.get("Authorization");
+    if (
+      request.headers.get("Origin") !== url.origin ||
+      !authorization?.startsWith("Bearer ")
+    )
+      return respond(401);
+    if (
+      !/^audio\/(webm|ogg|mp4|mpeg|wav|x-wav|x-m4a|aac)(;|$)/i.test(
+        request.headers.get("Content-Type") || "",
+      )
+    )
+      return respond(415);
+    const size = Number(request.headers.get("Content-Length"));
+    if (!size || size > maxBytes) return respond(413);
+    try {
+      const config = await env.ASSETS.fetch(
+        new URL("/voice-settings.json", url).href,
+      );
+      const { base, key } = await config.json();
+      if (
+        !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(base) ||
+        !key.startsWith("sb_publishable_")
+      )
+        return respond(503);
+      const get = (path) =>
+        fetch(base + path, {
+          headers: { Authorization: authorization, apikey: key },
+          redirect: "error",
+          signal: AbortSignal.timeout(8000),
+        });
+      const user = await get("/auth/v1/user");
+      if (!user.ok) return respond(401);
+      const { id } = await user.json();
+      if (!id) return respond(401);
+      const profiles = await get(
+        "/rest/v1/profiles?select=id,active,role&id=eq." +
+          encodeURIComponent(id),
+      );
+      if (!profiles.ok) return respond(403);
+      const [profile] = await profiles.json();
+      if (
+        profile?.id !== id ||
+        !profile.active ||
+        !["owner", "admin"].includes(profile.role)
+      )
+        return respond(403);
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (bytes.length !== size) return respond(413);
+      let binary = "";
+      for (let i = 0; i < size; i += 8192)
+        binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
+        audio: btoa(binary),
+        language: url.searchParams.get("language") === "en" ? "en" : "ml",
+        task: "transcribe",
+      });
+      const text = result.text?.trim();
+      return text ? respond(200, text.slice(0, 1000)) : respond(422);
+    } catch {
+      return respond(503);
+    }
+  },
+};
