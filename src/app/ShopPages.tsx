@@ -1,3 +1,17 @@
+import {
+  Cloud,
+  Users,
+  ChevronRight,
+  CircleHelp,
+  HardDriveDownload,
+  Store,
+} from "lucide-react";
+import { useFinancialPrivacy } from "../home/useFinancialPrivacy";
+import { usePriceVisibility } from "../inventory/PriceVisibilityProvider";
+import {
+  PRICE_DISPLAY_OPTIONS,
+  type PriceDisplayMode,
+} from "../inventory/priceVisibility";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -146,6 +160,76 @@ function Directory({ staff }: { staff: boolean }) {
     </div>
   );
 }
+function DeviceSettings() {
+  const [hidden, hide] = useFinancialPrivacy();
+  const { mode, setMode } = usePriceVisibility();
+  return (
+    <>
+      <div className={panel}>
+        <h2 className="font-bold">Display on this browser</h2>
+        <button
+          role="switch"
+          aria-checked={hidden}
+          onClick={() => hide(!hidden)}
+          className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-slate-100 pt-2 text-left"
+        >
+          <span>
+            Hide amounts
+            <span className="block text-xs text-slate-500" aria-hidden>
+              Home, reports and balances
+            </span>
+          </span>
+          <span
+            className={
+              "flex w-11 shrink-0 rounded-full p-1 " +
+              (hidden ? "justify-end bg-teal-700" : "bg-slate-400")
+            }
+          >
+            <span className="size-4 rounded-full bg-white" />
+          </span>
+        </button>
+        <label className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          Inventory prices
+          <select
+            aria-label="Inventory prices"
+            className="min-h-11 rounded-lg border border-slate-200 px-2 text-base"
+            value={mode}
+            onChange={(e) => setMode(e.target.value as PriceDisplayMode)}
+          >
+            {PRICE_DISPLAY_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <nav
+        aria-label="Shop tools"
+        className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 shadow-sm"
+      >
+        {(
+          [
+            ["/sync", "Sync Center", Cloud],
+            ["/backup", "Backup & Restore", HardDriveDownload],
+            ["/staff", "Staff access", Users],
+            ["/help", "Help & support", CircleHelp],
+          ] as const
+        ).map(([to, label, Icon]) => (
+          <Link
+            key={to}
+            to={to}
+            className="flex min-h-13 items-center gap-3 py-3 font-semibold"
+          >
+            <Icon size={19} className="text-teal-700" />
+            {label}
+            <ChevronRight className="ml-auto text-slate-400" size={17} />
+          </Link>
+        ))}
+      </nav>
+    </>
+  );
+}
 export default function ShopPages() {
   const { pathname } = useLocation();
   const path = pathname.replace(/\/+$/, "").toLowerCase();
@@ -169,11 +253,14 @@ export default function ShopPages() {
       ) : (
         <>
           <div className={panel}>
-            <h2 className="text-lg font-bold">{shop.name}</h2>
+            <h2 className="flex items-center gap-2 text-lg font-bold">
+              <Store size={20} className="shrink-0 text-teal-700" />
+              {shop.name}
+            </h2>
             {shop.address && <p>{shop.address}</p>}
             {shop.phone && <p>{shop.phone}</p>}
             {path === "/settings" ? (
-              <p>
+              <p className="text-xs leading-5 text-slate-600">
                 Invoices use these public shop details. Update them in
                 Cloudflare build variables and redeploy.
               </p>
@@ -184,45 +271,49 @@ export default function ShopPages() {
               </p>
             )}
           </div>
-          <div className={panel}>
-            {path === "/help" && (
-              <>
-                <h2 className="font-bold">Working offline</h2>
-                <p>
-                  Prepare this device in Sync Center while online. Unlock it
-                  after a reload. Reconnect before your session expires.
-                </p>
-                <p>
-                  Check pending changes before signing out. Keep browser data
-                  until all changes are synced.
-                </p>
-                {user.role === "owner" && (
+          {path === "/settings" && user.role === "owner" ? (
+            <DeviceSettings />
+          ) : (
+            <div className={panel}>
+              {path === "/help" && (
+                <>
+                  <h2 className="font-bold">Working offline</h2>
                   <p>
-                    After syncing, download an encrypted backup every day.
-                    Verify it before replacing an older copy.
+                    Prepare this device in Sync Center while online. Unlock it
+                    after a reload. Reconnect before your session expires.
                   </p>
-                )}
-              </>
-            )}
-            <Link className={link} to="/sync">
-              Sync Center →
-            </Link>
-            {user.role === "owner" && (
-              <>
-                <Link className={link} to="/backup">
-                  Backup &amp; Restore →
-                </Link>
-                <Link className={link} to="/staff">
-                  Staff access →
-                </Link>
-              </>
-            )}
-            {path !== "/help" && (
-              <Link className={link} to="/help">
-                Help &amp; support →
+                  <p>
+                    Check pending changes before signing out. Keep browser data
+                    until all changes are synced.
+                  </p>
+                  {user.role === "owner" && (
+                    <p>
+                      After syncing, download an encrypted backup every day.
+                      Verify it before replacing an older copy.
+                    </p>
+                  )}
+                </>
+              )}
+              <Link className={link} to="/sync">
+                Sync Center →
               </Link>
-            )}
-          </div>
+              {user.role === "owner" && (
+                <>
+                  <Link className={link} to="/backup">
+                    Backup &amp; Restore →
+                  </Link>
+                  <Link className={link} to="/staff">
+                    Staff access →
+                  </Link>
+                </>
+              )}
+              {path !== "/help" && (
+                <Link className={link} to="/help">
+                  Help &amp; support →
+                </Link>
+              )}
+            </div>
+          )}
         </>
       )}
     </section>

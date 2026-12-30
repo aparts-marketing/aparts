@@ -118,13 +118,28 @@ import { existsSync } from "node:fs";
     await p.getByText("Gross profit", { exact: true }).waitFor();
     await expect(p.getByText(/₹/)).toHaveCount(0);
     await p.getByRole("button", { name: "Show amounts" }).click();
-    await p.getByLabel("Period", { exact: true }).selectOption("last_7_days");
+    const period = p.getByLabel("Period", { exact: true });
+    await click("This Month");
+    await expect(period).toHaveValue("this_month");
+    await period.selectOption("custom");
+    await p.locator("input[type=date]").first().fill("");
+    await p.getByText("Choose a valid date range.").waitFor();
+    await fit();
+    await click("Last 7 Days");
+    await expect(period).toHaveValue("last_7_days");
     await p.getByText("Net sales by day").waitFor();
     const range = calls.filter((c) => c.path === "cloud_report").at(-1).args;
     expect(Date.parse(range.p_end) - Date.parse(range.p_start)).toBe(
       6 * 86400000,
     );
     await fit();
+    for (const width of [360, 768, 390]) {
+      await p.setViewportSize({ width, height: 844 });
+      await fit();
+    }
+    if (process.env.SAVE_SHOTS)
+      await p.screenshot({ path: "/tmp/reports44.png" });
+    await p.setViewportSize({ width: 320, height: 740 });
     await click("Transactions");
     await click("Load older records");
     await p.getByText(/INV-31/).waitFor();

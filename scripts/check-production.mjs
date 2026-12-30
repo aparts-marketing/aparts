@@ -54,7 +54,37 @@ try {
   await expect(page.getByText(/Demo inventory/)).toHaveCount(0);
   await go("/inventory/AP-123");
   await page.getByRole("dialog", { name: "Product details" }).waitFor();
-  await go("/settings");
+  async function checkLayout(name) {
+    for (const width of [320, 360, 768, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    }
+    if (process.env.SAVE_SHOTS)
+      await page.screenshot({ path: "/tmp/" + name + "44.png" });
+  }
+  await go("/more");
+  const search = page.getByLabel("Search menu", { exact: true });
+  await search.waitFor();
+  await checkLayout("more");
+  await search.fill("zzzz");
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await search.fill("SETT");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByText(/Invoices use/).waitFor();
+  await checkLayout("settings");
+  const privacy = page.getByRole("switch", { name: "Hide amounts" });
+  await privacy.click();
+  const prices = page.getByLabel("Inventory prices");
+  await prices.selectOption("hidden");
+  await page.reload();
+  await expect(privacy).toBeChecked();
+  await expect(prices).toHaveValue("hidden");
+  await privacy.click();
+  await prices.selectOption("both");
   await page.getByText(/Invoices use/).waitFor();
   if (process.env.VITE_SHOP_NAME)
     await page
@@ -75,6 +105,15 @@ try {
   await go("/dev/logo-final");
   await page.getByTestId("not-found-heading").waitFor();
   profile.role = "admin";
+  await go("/more");
+  await search.fill("Settings");
+  await page.getByText(/No matching pages/).waitFor();
+  await search.fill("");
+  await expect(
+    page.getByRole("button", {
+      name: /Settings|Reports|Staff Management|Backup/,
+    }),
+  ).toHaveCount(0);
   for (const path of ["/staff", "/billing", "/settings", "/sales"]) {
     await go(path);
     await page.getByTestId("access-denied-page").waitFor();

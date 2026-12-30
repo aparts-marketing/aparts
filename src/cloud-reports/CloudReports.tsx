@@ -17,6 +17,17 @@ import { getSupabaseClient } from "../supabase/client";
 import { Summary, type Report } from "./Summary";
 import { Events } from "./Events";
 
+const quickPeriods: readonly DatePreset[] = [
+  "today",
+  "last_7_days",
+  "this_month",
+];
+const displayDate = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Kolkata",
+});
 export default function CloudReports({ user }: { user: AuthSessionUser }) {
   const { pathname } = useLocation();
   const owner = user.role === "owner",
@@ -72,6 +83,7 @@ export default function CloudReports({ user }: { user: AuthSessionUser }) {
               className={
                 (path === pathname ? primary : button) + " !px-1 !text-xs"
               }
+              aria-current={path === pathname ? "page" : undefined}
               to={path}
             >
               {label}
@@ -119,7 +131,23 @@ export default function CloudReports({ user }: { user: AuthSessionUser }) {
         </div>
       </header>
       {!home && (
-        <div className="space-y-2">
+        <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
+          <div
+            className="grid grid-cols-3 gap-1"
+            role="group"
+            aria-label="Quick periods"
+          >
+            {quickPeriods.map((id) => (
+              <button
+                key={id}
+                aria-pressed={preset === id}
+                onClick={() => choose(id)}
+                className="min-h-11 rounded-lg bg-slate-100 px-1 text-xs font-semibold text-slate-700 aria-pressed:bg-teal-700 aria-pressed:text-white"
+              >
+                {DATE_PRESET_LABELS[id]}
+              </button>
+            ))}
+          </div>
           <select
             className={input}
             value={preset}
@@ -128,15 +156,23 @@ export default function CloudReports({ user }: { user: AuthSessionUser }) {
           >
             {Object.entries(DATE_PRESET_LABELS).map(([id, label]) => (
               <option value={id} key={id}>
-                {label}
+                {preset === id && quickPeriods.includes(preset)
+                  ? displayDate.formatRange(
+                      new Date(range.startDate),
+                      new Date(range.endDate),
+                    )
+                  : label}
               </option>
             ))}
           </select>
           {preset === "custom" ? (
             <Dates start={start} end={end} from={from} to={to} />
-          ) : (
-            <p className="text-xs">
-              {range.startDate} — {range.endDate}
+          ) : quickPeriods.includes(preset) ? null : (
+            <p className="text-center text-xs font-medium text-slate-600">
+              {displayDate.formatRange(
+                new Date(range.startDate),
+                new Date(range.endDate),
+              )}
             </p>
           )}
         </div>
