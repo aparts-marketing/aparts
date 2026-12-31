@@ -155,3 +155,30 @@ export function extractVoice(text: string, owner: boolean) {
   for (const k of doubts) delete draft[k];
   return { draft, questions: [...doubts] };
 }
+
+// Treat model output as an untrusted draft. Never prefill a disputed value.
+export function googleDraft(
+  fields: Draft,
+  uncertain: string[],
+  owner: boolean,
+) {
+  const draft: Draft = {};
+  const doubts = new Set<VoiceKey>();
+  for (const key of Object.keys(labels) as VoiceKey[]) {
+    if (!owner && (key === "purchase" || key === "limit")) continue;
+    const raw = fields[key];
+    if (uncertain.includes(key)) {
+      doubts.add(key);
+      continue;
+    }
+    if (!raw) continue;
+    const v = typeof raw === "string" ? valueOf(key, raw) : undefined;
+    if (v === undefined) doubts.add(key);
+    else draft[key] = v;
+  }
+  if (!draft.name) doubts.add("name");
+  if (!draft.qty) doubts.add("qty");
+  if (!draft.retail && !draft.wholesale && !doubts.has("wholesale"))
+    doubts.add("retail");
+  return { draft, questions: [...doubts] };
+}

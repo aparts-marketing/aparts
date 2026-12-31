@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extractVoice, valueOf } from "../src/inventory/voiceDraft.ts";
+import {
+  extractVoice,
+  valueOf,
+  googleDraft,
+} from "../src/inventory/voiceDraft.ts";
 import worker from "../worker/index.mjs";
 
 test("Malayalam stock labels, digits, prices and zero", () => {
@@ -138,4 +142,105 @@ test("Voice API checks identity and active role before inference, keeps response
     assert.equal(failed.status, 503);
     assert.deepEqual(await failed.json(), { text: "", code });
   }
+});
+
+test("Gemini fields respect role, conflicting amounts, invalid counts and zero", () => {
+  const fields = {
+    name: "Motor",
+    qty: "0",
+    purchase: "350",
+    retail: "550",
+    wholesale: "450",
+    limit: "3",
+  };
+  assert.deepEqual(googleDraft(fields, [], false), {
+    draft: { name: "Motor", qty: "0", retail: "550", wholesale: "450" },
+    questions: [],
+  });
+  const parsed = googleDraft({ ...fields, qty: "2.5" }, ["retail"], true);
+  assert.deepEqual(parsed.questions, ["retail", "qty"]);
+  assert.equal(parsed.draft.retail, undefined);
+  assert.equal(parsed.draft.qty, undefined);
+});
+test("Gemini uses authenticated audio only, respects provider and does not fall back", async (t) => {
+  const env = {
+    ASSETS: {
+      fetch: async () =>
+        Response.json({
+          base: "https://demo.supabase.co",
+          key: "sb_publishable_demo",
+        }),
+    },
+    GEMINI_API_KEY: "secret-test",
+  };
+  const url = "https://shop.example/api/product-voice?language=ml&field=qty";
+  const req = (provider = "gemini") =>
+    new Request(url, {
+      method: "POST",
+      headers: {
+        Origin: "https://shop.example",
+        Authorization: "Bearer example",
+        "Content-Type": "audio/wav",
+        "Content-Length": "3",
+        "X-Voice-Provider": provider,
+      },
+      body: new Uint8Array([1, 2, 3]),
+    });
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if (url.startsWith("https://demo.supabase.co/"))
+      return Response.json(
+        url.includes("/user")
+          ? { id: "x" }
+          : [{ id: "x", active: true, role: "admin" }],
+      );
+    calls++;
+    assert.equal(new URL(url).hostname, "generativelanguage.googleapis.com");
+    assert.equal(
+      new Headers(init.headers).get("x-goog-api-key"),
+      "secret-test",
+    );
+    assert.equal(new Headers(init.headers).has("authorization"), false);
+    const parts = JSON.parse(String(init.body)).contents[0].parts;
+    assert.match(parts[0].text, /answer for qty/);
+    assert.deepEqual(parts[1].inlineData, {
+      mimeType: "audio/wav",
+      data: "AQID",
+    });
+    if (calls === 2) return new Response(null, { status: 429 });
+    return Response.json({
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  text: "പത്ത്",
+                  qty: "10",
+                  retail: "",
+                  wholesale: "",
+                  category: "",
+                  name: "",
+                  purchase: "55",
+                  uncertain: [],
+                }),
+              },
+            ],
+          },
+        },
+      ],
+    });
+  });
+  assert.deepEqual(await (await worker.fetch(new Request(url), env)).json(), {
+    provider: "gemini",
+  });
+  assert.equal((await worker.fetch(req("whisper"), env)).status, 409);
+  assert.equal(calls, 0);
+  assert.deepEqual(await (await worker.fetch(req(), env)).json(), {
+    text: "പത്ത്",
+    fields: { qty: "10" },
+    uncertain: [],
+  });
+  assert.equal((await worker.fetch(req(), env)).status, 429);
+  assert.equal(calls, 2);
 });

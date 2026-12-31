@@ -17,6 +17,7 @@ import {
 import { getSupabaseClient } from "../supabase/client";
 import {
   extractVoice,
+  googleDraft,
   labels,
   valueOf,
   type Draft,
@@ -86,6 +87,21 @@ export function VoiceAssistant({
   const [history, addHistory] = useState<
     { line: string; voice: boolean; prompt?: string }[]
   >([]);
+  const [provider, setProvider] = useState<"gemini" | "whisper">();
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/product-voice", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((r) => r.json())
+      .then(({ provider }) => {
+        if (provider === "gemini" || provider === "whisper")
+          setProvider(provider);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [language, setLanguage] = useState("ml");
   const [audio, setAudio] = useState<Blob>();
   const [input, setInput] = useState("");
@@ -171,6 +187,12 @@ export function VoiceAssistant({
   }
   async function transcribe() {
     if (!audio || state !== "idle") return;
+    if (!provider) {
+      say(
+        "Voice service not connected. Reopen Product chat when online or type the details.",
+      );
+      return;
+    }
     setState("sending");
     say("");
     const abort = new AbortController();
@@ -183,18 +205,40 @@ export function VoiceAssistant({
         say(voiceError(401));
         return;
       }
-      const result = await fetch("/api/product-voice?language=" + language, {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token },
-        body: await prepareVoice(audio),
-        signal: abort.signal,
-      });
+      const result = await fetch(
+        "/api/product-voice?language=" +
+          language +
+          (question ? "&field=" + question : ""),
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            "X-Voice-Provider": provider,
+          },
+          body: await prepareVoice(audio),
+          signal: abort.signal,
+        },
+      );
       const data = await result.json().catch(() => null);
       if (!result.ok || typeof data?.text !== "string" || !data.text.trim()) {
         say(voiceError(result.status, data?.code));
         return;
       }
-      answer(false, [input, data.text].filter(Boolean).join(" "), true);
+      if (
+        provider === "gemini" &&
+        (!data.fields || !Array.isArray(data.uncertain))
+      ) {
+        say(voiceError(503, "google"));
+        return;
+      }
+      answer(
+        false,
+        data.text,
+        true,
+        provider === "gemini"
+          ? googleDraft(data.fields, data.uncertain, owner)
+          : undefined,
+      );
       setAudio(undefined);
     } catch {
       say(
@@ -217,10 +261,19 @@ export function VoiceAssistant({
           labels[question].toLowerCase() +
           "? Give just the value."
         : undefined;
-  function answer(skip = false, line = input, voice = false) {
+  function answer(
+    skip = false,
+    line = input,
+    voice = false,
+    parsed?: ReturnType<typeof googleDraft>,
+  ) {
     say("");
     if (question) {
-      const v = skip ? undefined : valueOf(question, line);
+      const v = skip
+        ? undefined
+        : parsed
+          ? parsed.draft[question]
+          : valueOf(question, line);
       if (!v && !skip) {
         setInput(line);
         say("Please give just one value. Use digits for numbers.");
@@ -229,7 +282,7 @@ export function VoiceAssistant({
       setDraft({ ...draft, [question]: v });
       ask(questions.slice(1));
     } else {
-      const result = extractVoice(line, owner);
+      const result = parsed ?? extractVoice(line, owner);
       setDraft(result.draft);
       ask(result.questions);
     }
@@ -714,7 +767,11 @@ export function VoiceAssistant({
               </div>
               <p className="mt-1 text-center text-[11px] text-slate-500">
                 {photos
-                  ? "Send audio to Cloudflare AI · Up to 45 seconds"
+                  ? provider === "gemini"
+                    ? "Google Gemini · 45s max · Avoid sensitive details"
+                    : provider === "whisper"
+                      ? "Send audio to Cloudflare AI · Up to 45 seconds"
+                      : "Voice service not connected"
                   : "Attach photos first · One product per chat"}
               </p>
             </>

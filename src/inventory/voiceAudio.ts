@@ -51,12 +51,19 @@ export function voiceError(status: number, code?: string) {
   const messages: Record<number, string> = {
     401: "Session expired. Sign in again to send voice notes.",
     403: "Voice access denied. Check your active shop profile.",
+    409: "Voice provider changed. Reopen Product chat before recording.",
     413: "Audio upload incomplete or too large. Record a shorter note.",
     415: "Unsupported audio format. Try recording with the microphone.",
     422: "No speech detected. Check playback and record again.",
     429: "Voice service limit reached. Try later or type the details.",
   };
   if (messages[status]) return messages[status];
+  if (code === "google_access")
+    return "Google denied access. Check the Gemini API key and project.";
+  if (code === "google_model")
+    return "Gemini model unavailable. Check model access.";
+  if (code === "google")
+    return "Gemini could not read this note. Retry or type the details.";
   if (code === "settings")
     return "Voice setup missing. Check the Cloudflare build settings.";
   if (code === "binding")

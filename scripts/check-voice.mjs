@@ -52,6 +52,9 @@ try {
   let sent = 0;
   await p.route("**/api/product-voice**", (r) => {
     const req = r.request();
+    if (req.method() === "GET")
+      return r.fulfill({ json: { provider: "gemini" } });
+    expect(req.headers()["x-voice-provider"]).toBe("gemini");
     expect(req.headers().authorization).toBe("Bearer fake");
     expect(req.headers()["content-type"]).toMatch(/^audio\//);
     expect(req.headers()["content-type"]).toBe("audio/wav");
@@ -60,11 +63,19 @@ try {
     expect(bytes.readUInt32LE(24)).toBe(16000);
     expect(bytes.readUInt32LE(40)).toBe(bytes.length - 44);
     sent++;
-    if (sent === 1)
-      return r.fulfill({ status: 503, json: { code: "binding" } });
+    if (sent === 1) return r.fulfill({ status: 503, json: { code: "google" } });
     return r.fulfill({
       json: {
-        text: "ഫാൻ മോട്ടോർ, category Fans, റീട്ടെയിൽ അഞ്ഞൂറ്, wholesale 400, purchase 300, stock 10 or 12, low stock 3",
+        text: "ഫാൻ മോട്ടോർ മുന്നൂറിന് വാങ്ങി കടക്കാർക്ക് നാനൂറ് സാധാരണ അഞ്ഞൂറ്",
+        fields: {
+          name: "ഫാൻ മോട്ടോർ",
+          category: "Fans",
+          retail: "500",
+          wholesale: "400",
+          purchase: "300",
+          limit: "3",
+        },
+        uncertain: ["qty"],
       },
     });
   });
@@ -135,7 +146,7 @@ try {
   await p.getByRole("button", { name: "Send voice note" }).waitFor();
   expect(sent).toBe(0);
   await click("Send voice note");
-  await p.getByText(/Check the AI binding/).waitFor();
+  await p.getByText(/Gemini could not read/).waitFor();
   await click("Send voice note");
   await p.getByText(/How many pieces/).waitFor();
   await fit();

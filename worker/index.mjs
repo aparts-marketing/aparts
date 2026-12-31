@@ -1,3 +1,4 @@
+import { readProduct } from "./gemini.mjs";
 // The client can submit a voice note, never a model, service URL or database command.
 const maxBytes = 1500000;
 function respond(status, text = "", code) {
@@ -10,6 +11,13 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname !== "/api/product-voice") return env.ASSETS.fetch(request);
+    const keyGoogle = env.GEMINI_API_KEY?.trim();
+    const provider = keyGoogle ? "gemini" : "whisper";
+    if (request.method === "GET")
+      return Response.json(
+        { provider },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     if (request.method !== "POST") return respond(405);
     const authorization = request.headers.get("Authorization");
     if (
@@ -61,12 +69,30 @@ export default {
         !["owner", "admin"].includes(profile.role)
       )
         return respond(403);
-      if (!env.AI?.run) return respond(503, "", "binding");
+      // Never forward audio to a provider different from the one shown on screen.
+      if ((request.headers.get("X-Voice-Provider") ?? "whisper") !== provider)
+        return respond(409);
+      if (!keyGoogle && !env.AI?.run) return respond(503, "", "binding");
       const bytes = new Uint8Array(await request.arrayBuffer());
       if (bytes.length !== size) return respond(413);
       let binary = "";
       for (let i = 0; i < size; i += 8192)
         binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      if (keyGoogle) {
+        stage = "google";
+        const { status, ...body } = await readProduct(
+          keyGoogle,
+          btoa(binary),
+          request.headers.get("Content-Type").split(";")[0].toLowerCase(),
+          url.searchParams.get("language"),
+          url.searchParams.get("field"),
+          profile.role === "owner",
+        );
+        return Response.json(body, {
+          status,
+          headers: { "Cache-Control": "no-store" },
+        });
+      }
       stage = "inference";
       const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
         audio: btoa(binary),
