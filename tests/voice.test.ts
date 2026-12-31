@@ -104,4 +104,22 @@ test("Voice API checks identity and active role before inference, keeps response
   assert.equal(result.headers.get("Cache-Control"), "no-store");
   assert.deepEqual(await result.json(), { text: "ഫാൻ" });
   assert.equal(calls, 1);
+  for (const [code, overrides] of Object.entries({
+    settings: { ASSETS: { fetch: async () => new Response("missing") } },
+    binding: { AI: undefined },
+    inference: {
+      AI: {
+        run: async () => {
+          throw Error("private");
+        },
+      },
+    },
+  })) {
+    const failed = await worker.fetch(request("Bearer example"), {
+      ...env,
+      ...overrides,
+    });
+    assert.equal(failed.status, 503);
+    assert.deepEqual(await failed.json(), { text: "", code });
+  }
 });

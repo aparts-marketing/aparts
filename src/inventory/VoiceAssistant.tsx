@@ -1,3 +1,4 @@
+import { prepareVoice, voiceError } from "./voiceAudio";
 import { useEffect, useRef, useState } from "react";
 import {
   Mic,
@@ -178,20 +179,29 @@ export function VoiceAssistant({
     try {
       const token = (await getSupabaseClient()?.auth.getSession())?.data.session
         ?.access_token;
-      if (!token) throw Error();
+      if (!token) {
+        say(voiceError(401));
+        return;
+      }
       const result = await fetch("/api/product-voice?language=" + language, {
         method: "POST",
         headers: { Authorization: "Bearer " + token },
-        body: audio,
+        body: await prepareVoice(audio),
         signal: abort.signal,
       });
-      if (!result.ok) throw Error();
-      const data = await result.json();
-      if (!data.text) throw Error();
+      const data = await result.json().catch(() => null);
+      if (!result.ok || typeof data?.text !== "string" || !data.text.trim()) {
+        say(voiceError(result.status, data?.code));
+        return;
+      }
       answer(false, [input, data.text].filter(Boolean).join(" "), true);
       setAudio(undefined);
     } catch {
-      say("Could not transcribe. Try again, or discard the audio and type.");
+      say(
+        abort.signal.aborted
+          ? "Voice request timed out. Retry with a shorter note."
+          : "Could not reach the voice service. Check your connection and retry.",
+      );
     } finally {
       clearTimeout(timeout);
       setState("idle");

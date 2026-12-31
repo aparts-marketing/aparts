@@ -54,7 +54,14 @@ try {
     const req = r.request();
     expect(req.headers().authorization).toBe("Bearer fake");
     expect(req.headers()["content-type"]).toMatch(/^audio\//);
+    expect(req.headers()["content-type"]).toBe("audio/wav");
+    const bytes = req.postDataBuffer();
+    expect(bytes.toString("ascii", 0, 4)).toBe("RIFF");
+    expect(bytes.readUInt32LE(24)).toBe(16000);
+    expect(bytes.readUInt32LE(40)).toBe(bytes.length - 44);
     sent++;
+    if (sent === 1)
+      return r.fulfill({ status: 503, json: { code: "binding" } });
     return r.fulfill({
       json: {
         text: "ഫാൻ മോട്ടോർ, category Fans, റീട്ടെയിൽ അഞ്ഞൂറ്, wholesale 400, purchase 300, stock 10 or 12, low stock 3",
@@ -128,6 +135,8 @@ try {
   await p.getByRole("button", { name: "Send voice note" }).waitFor();
   expect(sent).toBe(0);
   await click("Send voice note");
+  await p.getByText(/Check the AI binding/).waitFor();
+  await click("Send voice note");
   await p.getByText(/How many pieces/).waitFor();
   await fit();
   await p.getByLabel("Product message").fill("പത്ത്");
@@ -149,7 +158,7 @@ try {
 
   await click("Confirm product");
   await p.waitForURL("**/inventory?q=AP-123");
-  expect(sent).toBe(1);
+  expect(sent).toBe(2);
   expect(posts).toHaveLength(5);
   expect(posts[4].p_values.photos).toHaveLength(4);
   expect(posts[4].p_values).toMatchObject({

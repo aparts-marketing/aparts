@@ -1,8 +1,8 @@
 // The client can submit a voice note, never a model, service URL or database command.
 const maxBytes = 1500000;
-function respond(status, text = "") {
+function respond(status, text = "", code) {
   return Response.json(
-    { text },
+    { text, code },
     { status, headers: { "Cache-Control": "no-store" } },
   );
 }
@@ -25,6 +25,7 @@ export default {
       return respond(415);
     const size = Number(request.headers.get("Content-Length"));
     if (!size || size > maxBytes) return respond(413);
+    let stage = "settings";
     try {
       const config = await env.ASSETS.fetch(
         new URL("/voice-settings.json", url).href,
@@ -34,7 +35,8 @@ export default {
         !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(base) ||
         !key.startsWith("sb_publishable_")
       )
-        return respond(503);
+        return respond(503, "", stage);
+      stage = "auth";
       const get = (path) =>
         fetch(base + path, {
           headers: { Authorization: authorization, apikey: key },
@@ -57,11 +59,13 @@ export default {
         !["owner", "admin"].includes(profile.role)
       )
         return respond(403);
+      if (!env.AI?.run) return respond(503, "", "binding");
       const bytes = new Uint8Array(await request.arrayBuffer());
       if (bytes.length !== size) return respond(413);
       let binary = "";
       for (let i = 0; i < size; i += 8192)
         binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      stage = "inference";
       const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
         audio: btoa(binary),
         language: url.searchParams.get("language") === "en" ? "en" : "ml",
@@ -69,8 +73,9 @@ export default {
       });
       const text = result.text?.trim();
       return text ? respond(200, text.slice(0, 1000)) : respond(422);
-    } catch {
-      return respond(503);
+    } catch (error) {
+      if (error?.status === 429) return respond(429);
+      return respond(503, "", stage);
     }
   },
 };
