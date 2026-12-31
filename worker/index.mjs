@@ -40,7 +40,9 @@ export default {
       const get = (path) =>
         fetch(base + path, {
           headers: { Authorization: authorization, apikey: key },
-          redirect: "error",
+          // workerd rejects "error" without a compatibility flag. Never
+          // forward the bearer token on redirects. Both checks require 2xx.
+          redirect: "manual",
           signal: AbortSignal.timeout(8000),
         });
       const user = await get("/auth/v1/user");

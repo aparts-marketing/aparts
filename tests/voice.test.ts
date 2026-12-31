@@ -73,11 +73,15 @@ test("Voice API checks identity and active role before inference, keeps response
       },
     },
   };
-  t.mock.method(globalThis, "fetch", async (url: string) =>
-    url.endsWith("/auth/v1/user")
+  let redirectPath = "";
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(init.redirect, "manual");
+    if (redirectPath && url.includes(redirectPath))
+      return Response.redirect("https://other.example/", 307);
+    return url.endsWith("/auth/v1/user")
       ? Response.json({ id: "a" })
-      : Response.json([{ id: "a", role: "owner", active }]),
-  );
+      : Response.json([{ id: "a", role: "owner", active }]);
+  });
   const request = (auth: string, size = "3") =>
     new Request("https://shop.example/api/product-voice", {
       method: "POST",
@@ -100,6 +104,18 @@ test("Voice API checks identity and active role before inference, keeps response
   );
   assert.equal(calls, 0);
   active = true;
+  redirectPath = "/auth/v1/user";
+  assert.equal(
+    (await worker.fetch(request("Bearer example"), env)).status,
+    401,
+  );
+  redirectPath = "/rest/v1/profiles";
+  assert.equal(
+    (await worker.fetch(request("Bearer example"), env)).status,
+    403,
+  );
+  assert.equal(calls, 0);
+  redirectPath = "";
   const result = await worker.fetch(request("Bearer example"), env);
   assert.equal(result.headers.get("Cache-Control"), "no-store");
   assert.deepEqual(await result.json(), { text: "ഫാൻ" });

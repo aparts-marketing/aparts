@@ -27,3 +27,5 @@ Stop ചെയ്ത ശേഷം പ്ലേ ചെയ്ത് ശബ്ദ�
 - Check the AI binding കാണിച്ചാൽ Cloudflare Workers → aparts → Bindings എന്നിടത്ത് Workers AI എന്നതിന്റെ പേര് AI ആണോ പരിശോധിക്കുക.
 - Check the Cloudflare build settings കാണിച്ചാൽ VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY എന്നിവ ബിൽഡിൽ ലഭിക്കുന്നുണ്ടോ എന്നും prepareWorkersAssets.mjs പ്രവർത്തിക്കുന്നുണ്ടോ എന്നും പരിശോധിക്കുക.
 - No speech detected വന്നാൽ വ്യക്തമായി ചെറിയ വാചകം വീണ്ടും റെക്കോർഡ് ചെയ്യുക. സ്ക്രീൻഷോട്ടിൽ കീകളോ ടോക്കണുകളോ ഉൾപ്പെടുത്തരുത്.
+
+Cloudflare Worker-ൽ സെഷനും പ്രൊഫൈലും പരിശോധിക്കുന്ന രണ്ട് അഭ്യർഥനകൾക്കും `redirect: "manual"` ഉപയോഗിക്കുക. ആപ്പിന്റെ നിലവിലെ compatibility date-ൽ `redirect: "error"` ഉപയോഗിച്ചാൽ workerd അഭ്യർഥന അയയ്ക്കുന്നതിന് മുമ്പുതന്നെ പിശക് നൽകും. 3xx മറുപടി വന്നാൽ ലോഗിൻ ടോക്കൺ മറ്റൊരു വിലാസത്തിലേക്ക് അയയ്ക്കാതെ പരിശോധന നിർത്തണം.
