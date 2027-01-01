@@ -1,3 +1,5 @@
+import { matchingCategories } from "./CloudAttributes";
+import { referenceFile, type SparePart } from "./PartBrowser";
 import { VoiceAssistant } from "./VoiceAssistant";
 import {
   FormActions,
@@ -19,6 +21,7 @@ import type { AuthSessionUser } from "../auth/authTypes";
 export { deviceId };
 
 export function CreateCloudProduct({
+  part,
   chat = false,
   aboveNav,
   user,
@@ -27,6 +30,7 @@ export function CreateCloudProduct({
   onSaved,
   onCancel,
 }: {
+  part?: SparePart;
   chat?: boolean;
   aboveNav: boolean;
   user: AuthSessionUser;
@@ -36,7 +40,21 @@ export function CreateCloudProduct({
   onCancel: () => void;
 }) {
   const live = useOffline();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(part?.name ?? "");
+  const [illustrated, markIllustrated] = useState(false);
+  async function useIllustration() {
+    if (!part || busy || illustrated) return;
+    setBusy(true);
+    try {
+      setError("");
+      await gallery.current?.addFiles([await referenceFile(part)]);
+      markIllustrated(true);
+    } catch {
+      setError("Reference unavailable. Choose a product photo.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const [manual, setManual] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -68,6 +86,32 @@ export function CreateCloudProduct({
   }
   async function persist(fields: FormData, name: string, manual: boolean) {
     if (busy || running.current) return;
+    const newName = String(fields.get("newCategory") ?? "")
+      .trim()
+      .toLowerCase();
+    if (
+      part &&
+      live?.cached?.queue.some(
+        (job) =>
+          job.kind === "catalog" &&
+          ((newName &&
+            String(job.input.values.newCategory ?? "")
+              .trim()
+              .toLowerCase() === newName) ||
+            (fields.has("valueref") &&
+              fields.get("category") !== "new" &&
+              job.input.values.category === fields.get("category") &&
+              Array.isArray(job.input.values.addFields) &&
+              job.input.values.addFields.some(
+                (f) => f.label === "Part reference",
+              ))),
+      )
+    ) {
+      setError(
+        "Sync the pending category or part reference before adding another item here.",
+      );
+      return;
+    }
     running.current = true;
     setBusy(true);
     setError("");
@@ -188,8 +232,41 @@ export function CreateCloudProduct({
               </p>
             )
           )}
+          {part && (
+            <div className="rounded-xl bg-slate-50 p-3 text-sm">
+              <p>{part.check}</p>
+              <p className="mt-2">
+                {part.photo
+                  ? "Choose your own photo or use the catalog photo if authorised."
+                  : "Choose your own photo or attach a labelled AI illustration."}
+              </p>
+              {!illustrated && (
+                <button
+                  type="button"
+                  className="min-h-11 font-bold text-teal-800"
+                  onClick={useIllustration}
+                >
+                  {part.photo ? "Use catalog photo" : "Use AI illustration"}
+                </button>
+              )}
+            </div>
+          )}
           <GalleryEditor ref={gallery} actor={user.id} onBusy={setBusy} />
-          <Attributes categories={categories} owner={user.role === "owner"} />
+          <Attributes
+            categories={categories}
+            owner={user.role === "owner"}
+            draft={part ? { category: part.category } : undefined}
+            newCategory={
+              part && !matchingCategories(categories, part.category).length
+                ? part.category
+                : undefined
+            }
+            reference={
+              part
+                ? [part.code, part.fit].filter(Boolean).join(" · ")
+                : undefined
+            }
+          />
         </FormPanel>
         <FormPanel>
           <FormTitle section="Stock" />
@@ -259,7 +336,7 @@ export function CreateCloudProduct({
           disabled={!key || duplicate}
           onCancel={onCancel}
         >
-          {busy ? "Saving…" : "Save product"}
+          {busy ? "Saving…" : part ? "Confirm & add product" : "Save product"}
         </FormActions>
       </fieldset>
     </form>

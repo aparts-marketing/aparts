@@ -1,3 +1,5 @@
+import { PartBrowser, cards, type SparePart } from "./PartBrowser";
+import { normalizeProductNameKey } from "../products/DuplicateProductDetector";
 import { ProductChatButton } from "../app/ProductChatButton";
 import { useOffline } from "../offline/Offline";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
@@ -39,6 +41,22 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
   const { pathname, search: query, state } = useLocation();
   const params = new URLSearchParams(query);
   const chat = pathname === "/inventory/new" && params.get("chat") === "1";
+  const catalog =
+    pathname === "/inventory/new" && params.has("catalog") && !chat;
+  const [part, setPart] = useState<SparePart>();
+  const [start, setStart] = useState(() => ({
+    query: "",
+    cat: 0,
+    family: "",
+    index: Math.max(
+      0,
+      cards.findIndex(
+        (c) =>
+          c.part.name === params.get("part") &&
+          (!params.get("size") || c.size === params.get("size")),
+      ),
+    ),
+  }));
   const cached = useOffline()?.cached;
   const [filters, showFilters] = useState(false);
   const { mode, setMode } = usePriceVisibility();
@@ -216,6 +234,16 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
           )}
         </header>
       )}
+      {!creating && (
+        <Link
+          className="flex min-h-12 items-center gap-2 rounded-xl border border-teal-100 bg-teal-50 px-3 text-sm font-semibold text-teal-800"
+          to="/inventory/new?catalog=1"
+        >
+          <PackageSearch size={19} />
+          Spare parts catalog
+          <ChevronRight size={18} className="ml-auto" />
+        </Link>
+      )}
       {cached && (
         <Link
           className="flex min-h-11 items-center text-sm text-teal-700"
@@ -248,21 +276,54 @@ export function LiveInventory({ user }: { user: AuthSessionUser }) {
         </div>
       ) : !rows ? (
         <p role="status">Loading cloud inventory…</p>
+      ) : catalog && !part ? (
+        <PartBrowser
+          initial={start}
+          existing={(p) =>
+            rows.find(
+              (item) =>
+                normalizeProductNameKey(item.name) ===
+                normalizeProductNameKey(p.name),
+            )?.sku
+          }
+          onReview={(selected, id) => {
+            setStart(id);
+            setSaved("");
+            setPart(selected);
+            window.scrollTo(0, 0);
+          }}
+        />
       ) : creating ? (
         <CreateCloudProduct
           chat={chat}
+          part={part}
           aboveNav={pathname !== "/inventory/new"}
           categories={categories}
           user={user}
           products={rows}
           onCancel={() =>
-            chat && state?.fromProductChatButton
-              ? navigate(-1)
-              : pathname === "/inventory/new"
-                ? navigate("/inventory", { replace: true })
-                : setCreating(false)
+            part
+              ? setPart(undefined)
+              : chat && state?.fromProductChatButton
+                ? navigate(-1)
+                : pathname === "/inventory/new"
+                  ? navigate("/inventory", { replace: true })
+                  : setCreating(false)
           }
           onSaved={(sku) => {
+            if (part) {
+              setSaved(
+                (cached ? "Queued for sync" : "Product saved") + " · " + sku,
+              );
+              setStart((s) => ({ ...s, index: s.index + 1 }));
+              setPart(undefined);
+              if (!cached) {
+                setRows(null);
+                setRefresh((n) => n + 1);
+              }
+              window.scrollTo(0, 0);
+              return;
+            }
             if (pathname === "/inventory/new") {
               navigate("/inventory?q=" + encodeURIComponent(sku), {
                 replace: true,

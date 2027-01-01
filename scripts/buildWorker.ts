@@ -31,6 +31,7 @@ export function offlineShell(live = false): Plugin {
       if (live)
         for (const file of [
           "branding",
+          "parts",
           "logo.svg",
           "_headers",
           "_redirects",

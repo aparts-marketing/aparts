@@ -114,13 +114,20 @@ function AppShellInner({ syncState, onSyncNow, queueInfo }: AppShellProps) {
 
   const activePrimary: NavItemId = routeMeta?.primaryTab ?? "home";
   const activeFeatureId = routeMeta?.featureItem?.id ?? null;
-  const headerTitle = routeMeta?.title ?? "Page not found";
+  const catalog =
+    isAddProductRoute &&
+    !user.isDemo &&
+    new URLSearchParams(location.search).has("catalog");
+  const headerTitle = catalog
+    ? "Spare parts catalog"
+    : (routeMeta?.title ?? "Page not found");
 
   // Keep browser tab title synchronized with the active route.
   useEffect(() => {
-    document.title =
-      routeMeta?.documentTitle ?? "Page not found | APARTS Marketing";
-  }, [routeMeta]);
+    document.title = catalog
+      ? "Spare parts catalog | APARTS Marketing"
+      : (routeMeta?.documentTitle ?? "Page not found | APARTS Marketing");
+  }, [routeMeta, catalog]);
 
   useEffect(() => {
     try {

@@ -52,6 +52,7 @@ try {
     "cloud-stock",
     "cloud-product",
     "voice",
+    "parts",
     "cloud-purchasing",
     "directories",
   ])

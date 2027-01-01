@@ -182,6 +182,7 @@ export function matchingCategories(categories: Category[], name?: string) {
 }
 
 export function Attributes({
+  reference,
   newCategory,
   draft,
   categories,
@@ -192,6 +193,7 @@ export function Attributes({
   categories: Category[];
   draft?: Draft;
   newCategory?: string;
+  reference?: string;
   product?: Product;
   owner: boolean;
   cost?: number | null;
@@ -201,6 +203,8 @@ export function Attributes({
     product?.category_id ??
       (matches.length === 1 ? matches[0].id : newCategory ? "new" : ""),
   );
+  const defs = categories.find((c) => c.id === category)?.field_defs ?? [];
+  const refLabel = "Part reference";
   return (
     <>
       <label className="block">
@@ -239,7 +243,18 @@ export function Attributes({
           Choose or create a category to add fields.
         </p>
       )}
-      {(categories.find((c) => c.id === category)?.field_defs ?? [])
+      {reference &&
+        category &&
+        !defs.some((d) => d.label.toLowerCase() === refLabel.toLowerCase()) && (
+          <label className="block">
+            {refLabel}
+            <input type="hidden" name="added" value="ref" />
+            <input type="hidden" name="labelref" value={refLabel} />
+            <input type="hidden" name="kindref" value="text" />
+            <input className={input} name="valueref" defaultValue={reference} />
+          </label>
+        )}
+      {defs
         .filter((f) => !f.archived)
         .map((f) => (
           <label key={f.id} className="block">
@@ -249,7 +264,12 @@ export function Attributes({
               kind={f.kind}
               options={f.options}
               value={
-                product?.field_values?.find((x) => x.field_id === f.id)?.value
+                product?.field_values?.find((x) => x.field_id === f.id)
+                  ?.value ??
+                (f.kind === "text" &&
+                f.label.toLowerCase() === refLabel.toLowerCase()
+                  ? reference
+                  : undefined)
               }
             />
           </label>
