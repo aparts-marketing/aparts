@@ -175,7 +175,14 @@ function ExtraFields() {
     </>
   );
 }
+export function matchingCategories(categories: Category[], name?: string) {
+  const key = (s: string) =>
+    s.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  return name ? categories.filter((c) => key(c.name) === key(name)) : [];
+}
+
 export function Attributes({
+  newCategory,
   draft,
   categories,
   product,
@@ -184,15 +191,15 @@ export function Attributes({
 }: {
   categories: Category[];
   draft?: Draft;
+  newCategory?: string;
   product?: Product;
   owner: boolean;
   cost?: number | null;
 }) {
-  const matches = categories.filter(
-    (c) => c.name.toLowerCase() === draft?.category?.toLowerCase(),
-  );
+  const matches = matchingCategories(categories, draft?.category);
   const [category, setCategory] = useState(
-    product?.category_id ?? (matches.length === 1 ? matches[0].id : ""),
+    product?.category_id ??
+      (matches.length === 1 ? matches[0].id : newCategory ? "new" : ""),
   );
   return (
     <>
@@ -219,6 +226,7 @@ export function Attributes({
           <input
             className={input}
             name="newCategory"
+            defaultValue={newCategory}
             maxLength={80}
             required
             pattern=".*\S.*"

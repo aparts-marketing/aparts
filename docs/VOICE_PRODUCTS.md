@@ -12,6 +12,14 @@ Home, Inventory അല്ലെങ്കിൽ More തുറന്ന് താ
 4. Confirm product അമർത്തി അവസാനമായി ഉറപ്പാക്കിയാലേ ചിത്രം അപ്‌ലോഡ് ചെയ്യുകയോ ഉൽപ്പന്നം സേവ് ചെയ്യുകയോ സിങ്ക് ക്യൂവിൽ ചേർക്കുകയോ ചെയ്യൂ. സ്ഥിരീകരണം കിട്ടാത്തപ്പോൾ വീണ്ടും പുതിയ ഇനം സൃഷ്ടിക്കുന്നതിന് മുമ്പ് ഇൻവെന്ററിയിൽ തിരയുക.
 5. നിലവിലുള്ള ഉൽപ്പന്നത്തിന് Inventory → ഉൽപ്പന്നം → Update stock വഴി യഥാർഥ ആകെ എണ്ണവും കാരണവും നൽകുക. അധികമായി ലഭിച്ച എണ്ണം മാത്രം കൂട്ടാൻ Stock Adjustments → Add pieces ഉപയോഗിക്കുക. വാങ്ങൽ വഴി സ്റ്റോക്കിൽ ചേർന്ന എണ്ണം വീണ്ടും ചേർക്കരുത്.
 
+## പുതിയ കാറ്റഗറി
+
+“Fan motor, category Motors, retail 500, stock 10” എന്ന് പറയുകയോ ടൈപ്പ് ചെയ്യുകയോ ചെയ്യാം. Motors നിലവിലുണ്ടെങ്കിൽ അതുതന്നെ തിരഞ്ഞെടുക്കും. ഇല്ലെങ്കിൽ “Create ‘Motors’ as a new category?” എന്ന് ചോദിക്കും.
+
+- Yes, create category തിരഞ്ഞെടുത്താൽ അവലോകനത്തിൽ New എന്ന് കാണും. പേര് തിരുത്താൻ Edit details ഉപയോഗിക്കുക.
+- Choose another category വഴി വേറെ വിഭാഗം തിരഞ്ഞെടുക്കാം. Leave uncategorized വഴി വിഭാഗം ഒഴിവാക്കാം.
+- Confirm product അമർത്തുമ്പോൾ ഉൽപ്പന്നവും പുതിയ വിഭാഗവും ഒന്നിച്ച് സേവ് ചെയ്യും. ഓഫ്‌ലൈനിൽ സിങ്ക് പൂർത്തിയാകുമ്പോഴാണ് ക്ലൗഡിൽ കാണുക.
+
 ## Google Gemini പ്രവർത്തിപ്പിക്കാൻ
 
 Google AI Studio-യിൽ ബില്ലിങ് ചേർക്കാത്ത പ്രോജക്റ്റിന് ലഭ്യമായ സൗജന്യ പരിധിയും gemini-3.1-flash-lite ലഭ്യതയും പരിശോധിക്കുക. [API key](https://aistudio.google.com/apikey) സൃഷ്ടിച്ച് Cloudflare → Workers & Pages → aparts → Settings → Variables and Secrets എന്നിടത്ത് Secret ആയി GEMINI_API_KEY ചേർത്ത് Deploy ചെയ്യുക. Build variables, VITE_ പേരുകൾ, Git, ചാറ്റ് എന്നിവയിൽ ഈ കീ ഇടരുത്.

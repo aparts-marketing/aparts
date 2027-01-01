@@ -67,10 +67,10 @@ try {
     if (sent === 1) return r.fulfill({ status: 503, json: { code: "google" } });
     return r.fulfill({
       json: {
-        text: "Fan motor, category Fans, purchase 300, wholesale 400, retail 500, low stock 3",
+        text: "Fan motor, category Motors, purchase 300, wholesale 400, retail 500, low stock 3",
         fields: {
           name: "Fan motor",
-          category: "Fans",
+          category: "Motors",
           retail: "500",
           wholesale: "400",
           purchase: "300",
@@ -155,9 +155,18 @@ try {
   await fit();
   await p.getByLabel("Product message").fill("10");
   await click("Send message");
+  await p.getByText("Create “Motors” as a new category?").waitFor();
+  await expect(p.getByRole("button", { name: "Confirm product" })).toHaveCount(
+    0,
+  );
+  await fit();
+  await shot("category-prompt");
+  await click("Yes, create category");
+  expect(posts).toHaveLength(0);
   await click("Edit details");
   await expect(p.getByLabel("Product name")).toHaveValue("Fan motor");
-  await expect(p.locator("[name=category]")).toHaveValue("cat");
+  await expect(p.locator("[name=category]")).toHaveValue("new");
+  await expect(p.locator("[name=newCategory]")).toHaveValue("Motors");
   await expect(p.getByLabel(/Opening stock/)).toHaveValue("10");
   await expect(p.getByLabel(/Low stock threshold/)).toHaveValue("3");
   await expect(p.locator("[name=retail]")).toHaveValue("500");
@@ -177,7 +186,8 @@ try {
   expect(posts[4].p_values.photos).toHaveLength(4);
   expect(posts[4].p_values).toMatchObject({
     name: "Fan motor",
-    category: "cat",
+    category: null,
+    newCategory: "Motors",
     qty: 10,
     threshold: 3,
     retail: 52500,
@@ -202,6 +212,39 @@ try {
     qty: 0,
     retail: 50000,
   });
+  for (const [label, category, expected] of [
+    [
+      "Yes, create category",
+      "Burners",
+      { category: null, newCategory: "Burners" },
+    ],
+    [
+      "Choose another category",
+      "Burners",
+      { category: "cat", newCategory: "" },
+    ],
+    ["Leave uncategorized", "Burners", { category: null, newCategory: "" }],
+    ["", "fAnS", { category: "cat", newCategory: "" }],
+  ]) {
+    const before = posts.length;
+    await launch.tap();
+    await photos.setInputFiles("public/sample-photos/ap-1001-1-full.jpg");
+    await p.getByText("1 photo · One product").waitFor();
+    await p
+      .getByLabel("Product message")
+      .fill("Gas burner, category " + category + ", retail 500, stock 1");
+    await click("Send message");
+    if (label) await click(label);
+    if (label === "Choose another category") {
+      await p.locator("[name=category]").selectOption("cat");
+      await click("Update preview");
+    }
+    await p.getByText("₹500.00").waitFor();
+    expect(posts).toHaveLength(before);
+    await click("Confirm product");
+    await p.waitForURL("**/inventory?q=AP-123");
+    expect(posts.at(-1).p_values).toMatchObject(expected);
+  }
   expect(errors).toEqual([]);
   console.log(
     "Mobile voice, clarification, photo, edits, cancel and confirmed catalog save passed",

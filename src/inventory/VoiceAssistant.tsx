@@ -27,7 +27,7 @@ import type { Category } from "./CloudDetails";
 
 import { GalleryEditor, type GalleryRef } from "./CloudGallery";
 import type { RefObject } from "react";
-import { Attributes } from "./CloudAttributes";
+import { Attributes, matchingCategories } from "./CloudAttributes";
 import { normalizeProductNameKey } from "../products/DuplicateProductDetector";
 
 const icon =
@@ -80,6 +80,7 @@ export function VoiceAssistant({
   const dialog = useRef<HTMLDialogElement>(null);
   const feed = useRef<HTMLDivElement>(null);
   const [photos, count] = useState(0);
+  const [approvedCategory, approveCategory] = useState<string>();
   const [editing, edit] = useState(false);
   const [seconds, tick] = useState(0);
   const [review, setReview] = useState<FormData>();
@@ -295,7 +296,17 @@ export function VoiceAssistant({
     const el = feed.current!;
     if (editing) el.querySelector("form")?.scrollIntoView({ block: "start" });
     else el.scrollTop = el.scrollHeight;
-  }, [history, photos, state, message, error, editing, review]);
+  }, [
+    history,
+    photos,
+    state,
+    message,
+    error,
+    editing,
+    review,
+    approvedCategory,
+    draft,
+  ]);
   function leave() {
     if (busy) return;
     if (
@@ -305,10 +316,12 @@ export function VoiceAssistant({
       return;
     close();
   }
-  const matches = categories.filter(
-    (c) => c.name.toLowerCase() === draft?.category?.toLowerCase(),
-  );
-  const unknownCategory = draft?.category && matches.length !== 1 && !review;
+  const suggested = draft?.category?.trim().replace(/\s+/g, " ");
+  const matches = matchingCategories(categories, suggested);
+  const missing = !review && matches.length === 0 ? suggested : undefined;
+  const pendingCategory = ready && missing && missing !== approvedCategory;
+  const ambiguous = !review && matches.length > 1;
+  const unknownCategory = pendingCategory || ambiguous;
   const value = (key: VoiceKey) =>
     review ? String(review.get(key) ?? "").trim() : (draft?.[key] ?? "");
   const productName = value("name");
@@ -322,7 +335,7 @@ export function VoiceAssistant({
       : categories.find((c) => c.id === review.get("category"))?.name
     : matches.length === 1
       ? matches[0].name
-      : undefined;
+      : missing;
   function confirm() {
     if (
       !idle ||
@@ -335,11 +348,16 @@ export function VoiceAssistant({
       return;
     const fields = review ?? new FormData();
     if (!review) {
+      if (missing) fields.set("newCategory", missing);
       for (const key of Object.keys(labels) as VoiceKey[]) {
         if (!owner && (key === "purchase" || key === "limit")) continue;
         fields.set(
           key,
-          key === "category" ? (matches[0]?.id ?? "") : value(key),
+          key === "category"
+            ? missing
+              ? "new"
+              : (matches[0]?.id ?? "")
+            : value(key),
         );
       }
     }
@@ -466,7 +484,44 @@ export function VoiceAssistant({
               {prompt}
             </p>
           )}
-          {ready && (
+          {pendingCategory && (
+            <div className={bubble}>
+              <p role="status" className="font-semibold">
+                Create “{missing}” as a new category?
+              </p>
+              <p className="mt-1 text-sm text-slate-600">
+                It will be added when you confirm the product.
+              </p>
+              <button
+                type="button"
+                className={primary + " mt-3 w-full"}
+                disabled={!idle}
+                onClick={() => approveCategory(missing)}
+              >
+                Yes, create category
+              </button>
+              <button
+                type="button"
+                className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 font-semibold text-teal-800"
+                disabled={!idle}
+                onClick={() => {
+                  setDraft({ ...draft, category: undefined });
+                  edit(true);
+                }}
+              >
+                Choose another category
+              </button>
+              <button
+                type="button"
+                className="min-h-11 w-full text-slate-600"
+                disabled={!idle}
+                onClick={() => setDraft({ ...draft, category: undefined })}
+              >
+                Leave uncategorized
+              </button>
+            </div>
+          )}
+          {ready && !pendingCategory && (
             <form
               hidden={!editing}
               className="space-y-3 rounded-2xl bg-white p-4 [&_label]:block"
@@ -488,7 +543,12 @@ export function VoiceAssistant({
                   className="mt-1 block min-h-11 w-full rounded-xl border border-slate-200 px-3 text-base"
                 />
               </label>
-              <Attributes draft={draft} owner={owner} categories={categories} />
+              <Attributes
+                newCategory={missing}
+                draft={draft}
+                owner={owner}
+                categories={categories}
+              />
               <label>
                 Stock tracking
                 <select
@@ -542,7 +602,7 @@ export function VoiceAssistant({
               </button>
             </form>
           )}
-          {ready && !editing && (
+          {ready && !pendingCategory && !editing && (
             <div className="space-y-2 rounded-2xl rounded-tl-sm border border-slate-200 bg-white p-4 shadow-sm">
               <h2 className="text-xs font-bold uppercase tracking-wide text-teal-700">
                 Review product
@@ -551,7 +611,14 @@ export function VoiceAssistant({
               <dl className="space-y-2 border-t border-slate-100 pt-3">
                 <div className="flex justify-between gap-2">
                   <dt>Category</dt>
-                  <dd>{category || "Uncategorized"}</dd>
+                  <dd className="min-w-0 text-right">
+                    {category || "Uncategorized"}
+                    {(missing || review?.get("category") === "new") && (
+                      <span className="ml-2 text-xs font-semibold text-teal-700">
+                        New
+                      </span>
+                    )}
+                  </dd>
                 </div>
                 {(
                   ["retail", "wholesale", "purchase", "qty", "limit"] as const
@@ -578,8 +645,8 @@ export function VoiceAssistant({
               </dl>
               {unknownCategory && (
                 <p className="text-amber-800">
-                  Check “{draft?.category}” in Edit details. Choose or create
-                  the category.
+                  Multiple categories match “{draft?.category}”. Choose one in
+                  Edit details.
                 </p>
               )}
               {duplicate && (
@@ -606,7 +673,7 @@ export function VoiceAssistant({
           )}
         </div>
         <footer className="shrink-0 bg-white px-2 pt-2 pb-[calc(10px+env(safe-area-inset-bottom))] shadow-[0_-1px_0_#dce7e5]">
-          {ready && !editing ? (
+          {pendingCategory ? null : ready && !editing ? (
             <div className="flex items-center gap-1">
               {picker(false)}
               <button
