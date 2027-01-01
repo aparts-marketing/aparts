@@ -54,6 +54,7 @@ try {
     const req = r.request();
     if (req.method() === "GET")
       return r.fulfill({ json: { provider: "gemini" } });
+    expect(new URL(req.url()).searchParams.has("language")).toBe(false);
     expect(req.headers()["x-voice-provider"]).toBe("gemini");
     expect(req.headers().authorization).toBe("Bearer fake");
     expect(req.headers()["content-type"]).toMatch(/^audio\//);
@@ -66,9 +67,9 @@ try {
     if (sent === 1) return r.fulfill({ status: 503, json: { code: "google" } });
     return r.fulfill({
       json: {
-        text: "ഫാൻ മോട്ടോർ മുന്നൂറിന് വാങ്ങി കടക്കാർക്ക് നാനൂറ് സാധാരണ അഞ്ഞൂറ്",
+        text: "Fan motor, category Fans, purchase 300, wholesale 400, retail 500, low stock 3",
         fields: {
-          name: "ഫാൻ മോട്ടോർ",
+          name: "Fan motor",
           category: "Fans",
           retail: "500",
           wholesale: "400",
@@ -96,6 +97,8 @@ try {
   await shot("chat-button");
   await launch.tap();
   await p.getByRole("dialog", { name: "Product chat" }).waitFor();
+  await expect(p.getByLabel("Voice language")).toHaveCount(0);
+  await expect(p.getByText(/voice note in English/)).toBeVisible();
   await shot("chat-start");
   const chat = p.getByRole("dialog", { name: "Product chat" });
   const chatURL = p.url();
@@ -150,10 +153,10 @@ try {
   await click("Send voice note");
   await p.getByText(/How many pieces/).waitFor();
   await fit();
-  await p.getByLabel("Product message").fill("പത്ത്");
+  await p.getByLabel("Product message").fill("10");
   await click("Send message");
   await click("Edit details");
-  await expect(p.getByLabel("Product name")).toHaveValue("ഫാൻ മോട്ടോർ");
+  await expect(p.getByLabel("Product name")).toHaveValue("Fan motor");
   await expect(p.locator("[name=category]")).toHaveValue("cat");
   await expect(p.getByLabel(/Opening stock/)).toHaveValue("10");
   await expect(p.getByLabel(/Low stock threshold/)).toHaveValue("3");
@@ -173,7 +176,7 @@ try {
   expect(posts).toHaveLength(5);
   expect(posts[4].p_values.photos).toHaveLength(4);
   expect(posts[4].p_values).toMatchObject({
-    name: "ഫാൻ മോട്ടോർ",
+    name: "Fan motor",
     category: "cat",
     qty: 10,
     threshold: 3,

@@ -84,7 +84,6 @@ export default {
           keyGoogle,
           btoa(binary),
           request.headers.get("Content-Type").split(";")[0].toLowerCase(),
-          url.searchParams.get("language"),
           url.searchParams.get("field"),
           profile.role === "owner",
         );
@@ -96,7 +95,7 @@ export default {
       stage = "inference";
       const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
         audio: btoa(binary),
-        language: url.searchParams.get("language") === "en" ? "en" : "ml",
+        language: "en",
         task: "transcribe",
       });
       const text = result.text?.trim();

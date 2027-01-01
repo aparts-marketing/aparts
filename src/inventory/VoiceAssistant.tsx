@@ -102,7 +102,6 @@ export function VoiceAssistant({
       .catch(() => {});
     return () => controller.abort();
   }, []);
-  const [language, setLanguage] = useState("ml");
   const [audio, setAudio] = useState<Blob>();
   const [input, setInput] = useState("");
   const [message, say] = useState("");
@@ -206,9 +205,7 @@ export function VoiceAssistant({
         return;
       }
       const result = await fetch(
-        "/api/product-voice?language=" +
-          language +
-          (question ? "&field=" + question : ""),
+        "/api/product-voice" + (question ? "?field=" + question : ""),
         {
           method: "POST",
           headers: {
@@ -396,16 +393,6 @@ export function VoiceAssistant({
             <h1 className="text-base font-bold">Product chat</h1>
             <p className="text-xs text-teal-100">APARTS Marketing</p>
           </div>
-          <select
-            className="min-h-11 max-w-24 rounded-xl bg-teal-900 px-1.5 text-xs text-white"
-            aria-label="Voice language"
-            value={language}
-            disabled={!idle}
-            onChange={(e) => setLanguage(e.target.value)}
-          >
-            <option value="ml">Malayalam</option>
-            <option value="en">English</option>
-          </select>
         </header>
         <div
           ref={feed}
@@ -417,8 +404,8 @@ export function VoiceAssistant({
           <div className={bubble}>
             <strong className="text-teal-800">Let’s add one product</strong>
             <p className="mt-1">
-              Send one or more photos, then record a voice note or type the
-              details.
+              Send one or more photos, then record a voice note in English or
+              type the details.
             </p>
           </div>
           <fieldset disabled={!idle} className="min-w-0">

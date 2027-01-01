@@ -71,9 +71,9 @@ test("Voice API checks identity and active role before inference, keeps response
     AI: {
       run: async (model: string, args: Record<string, string>) => {
         calls++;
-        assert.equal(args.language, "ml");
+        assert.equal(args.language, "en");
         assert.equal(args.audio, "AQID");
-        return { text: "ഫാൻ" };
+        return { text: "Fan" };
       },
     },
   };
@@ -122,7 +122,7 @@ test("Voice API checks identity and active role before inference, keeps response
   redirectPath = "";
   const result = await worker.fetch(request("Bearer example"), env);
   assert.equal(result.headers.get("Cache-Control"), "no-store");
-  assert.deepEqual(await result.json(), { text: "ഫാൻ" });
+  assert.deepEqual(await result.json(), { text: "Fan" });
   assert.equal(calls, 1);
   for (const [code, overrides] of Object.entries({
     settings: { ASSETS: { fetch: async () => new Response("missing") } },
@@ -202,6 +202,7 @@ test("Gemini uses authenticated audio only, respects provider and does not fall 
     );
     assert.equal(new Headers(init.headers).has("authorization"), false);
     const parts = JSON.parse(String(init.body)).contents[0].parts;
+    assert.match(parts[0].text, /product fields in English only/);
     assert.match(parts[0].text, /answer for qty/);
     assert.deepEqual(parts[1].inlineData, {
       mimeType: "audio/wav",
@@ -215,7 +216,7 @@ test("Gemini uses authenticated audio only, respects provider and does not fall 
             parts: [
               {
                 text: JSON.stringify({
-                  text: "പത്ത്",
+                  text: "ten",
                   qty: "10",
                   retail: "",
                   wholesale: "",
@@ -237,7 +238,7 @@ test("Gemini uses authenticated audio only, respects provider and does not fall 
   assert.equal((await worker.fetch(req("whisper"), env)).status, 409);
   assert.equal(calls, 0);
   assert.deepEqual(await (await worker.fetch(req(), env)).json(), {
-    text: "പത്ത്",
+    text: "ten",
     fields: { qty: "10" },
     uncertain: [],
   });
